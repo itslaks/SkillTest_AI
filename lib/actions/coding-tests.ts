@@ -3,6 +3,94 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { requireTrainingStaff } from '@/lib/rbac'
+import {
+  exactIlikePattern,
+  mapTmsRoleToStRole,
+  placeholderEmail,
+  planStProfileReconcile,
+  splitFullName,
+} from '@/lib/coding-test-profile'
+
+type AdminClient = ReturnType<typeof createAdminClient>
+
+async function ensureStProfile(
+  supabase: AdminClient,
+  input: { id: string; email?: string; role?: string; fullName?: string },
+) {
+  let email = input.email?.toLowerCase().trim() || ''
+  let fullName = input.fullName
+  let tmsRole = input.role
+
+  if (!email || fullName == null || !tmsRole) {
+    const { data: tms, error } = await supabase
+      .from('profiles')
+      .select('id, email, full_name, role')
+      .eq('id', input.id)
+      .maybeSingle()
+    if (error) throw new Error(error.message)
+    email = email || String(tms?.email || '').toLowerCase().trim()
+    fullName = fullName ?? tms?.full_name ?? ''
+    tmsRole = tmsRole || tms?.role || 'employee'
+  }
+
+  if (!email) throw new Error('Email is required to create a coding-test profile')
+
+  const [{ data: byId, error: byIdError }, { data: byEmail, error: byEmailError }] = await Promise.all([
+    supabase.from('st_profiles').select('id').eq('id', input.id).maybeSingle(),
+    supabase.from('st_profiles').select('id').ilike('email', exactIlikePattern(email)).maybeSingle(),
+  ])
+  if (byIdError) throw new Error(byIdError.message)
+  if (byEmailError) throw new Error(byEmailError.message)
+
+  const plan = planStProfileReconcile(byId, byEmail, input.id)
+  if (plan.action === 'reuse') return input.id
+
+  if (plan.action === 'repoint') {
+    const { error: parkError } = await supabase
+      .from('st_profiles')
+      .update({ email: placeholderEmail(plan.oldId) })
+      .eq('id', plan.oldId)
+    if (parkError) throw new Error(parkError.message)
+  }
+
+  const names = splitFullName(fullName, email)
+  const stRole = mapTmsRoleToStRole(tmsRole)
+  const { error: insertError } = await supabase.from('st_profiles').insert({
+    id: input.id,
+    email,
+    role: stRole,
+    first_name: names.firstName,
+    last_name: names.lastName,
+    skills: stRole === 'candidate' ? ['Python', 'JavaScript'] : [],
+    onboarded: true,
+    active: true,
+    email_verified: true,
+  })
+
+  if (insertError) {
+    if (plan.action === 'repoint') {
+      await supabase.from('st_profiles').update({ email }).eq('id', plan.oldId)
+    }
+    throw new Error(insertError.message)
+  }
+
+  if (plan.action === 'repoint') {
+    const oldId = plan.oldId
+    const updates = await Promise.all([
+      supabase.from('st_assignments').update({ candidate_id: input.id }).eq('candidate_id', oldId),
+      supabase.from('st_assignments').update({ assigned_by: input.id }).eq('assigned_by', oldId),
+      supabase.from('st_sessions').update({ candidate_id: input.id }).eq('candidate_id', oldId),
+      supabase.from('st_challenges').update({ created_by: input.id }).eq('created_by', oldId),
+    ])
+    const failed = updates.find((result) => result.error)
+    if (failed?.error) throw new Error(failed.error.message)
+
+    const { error: deleteError } = await supabase.from('st_profiles').delete().eq('id', oldId)
+    if (deleteError) throw new Error(deleteError.message)
+  }
+
+  return input.id
+}
 
 export interface CreateCodingTestInput {
   title: string
@@ -24,27 +112,7 @@ export interface CreateCodingTestInput {
 export async function getEmployeeCodingTests(userId: string, email: string) {
   try {
     const supabase = createAdminClient()
-
-    // Ensure candidate profile exists in st_profiles
-    const { data: existingProfile } = await supabase
-      .from('st_profiles')
-      .select('id')
-      .eq('id', userId)
-      .maybeSingle()
-
-    if (!existingProfile) {
-      await supabase.from('st_profiles').upsert({
-        id: userId,
-        email: email.toLowerCase().trim(),
-        role: 'candidate',
-        first_name: email.split('@')[0],
-        last_name: 'Learner',
-        skills: ['Python', 'JavaScript'],
-        onboarded: true,
-        active: true,
-        email_verified: true,
-      }, { onConflict: 'email' })
-    }
+    await ensureStProfile(supabase, { id: userId, email, role: 'employee' })
 
     // Get all challenges
     const { data: challenges, error } = await supabase
@@ -102,19 +170,7 @@ export async function getEmployeeCodingTests(userId: string, email: string) {
 export async function startEmployeeCodingSession(challengeId: string, userId: string, email: string) {
   try {
     const supabase = createAdminClient()
-
-    // 1. Ensure profile in st_profiles
-    await supabase.from('st_profiles').upsert({
-      id: userId,
-      email: email.toLowerCase().trim(),
-      role: 'candidate',
-      first_name: email.split('@')[0],
-      last_name: 'Learner',
-      skills: ['Python', 'JavaScript'],
-      onboarded: true,
-      active: true,
-      email_verified: true,
-    }, { onConflict: 'email' })
+    await ensureStProfile(supabase, { id: userId, email, role: 'employee' })
 
     // 2. Fetch challenge
     const { data: ch } = await supabase
@@ -144,7 +200,7 @@ export async function startEmployeeCodingSession(challengeId: string, userId: st
     const lang = (ch.languages || ['python'])[0] || 'python'
     const starter = (ch.starter_code || {})[lang] || ''
 
-    await supabase.from('st_sessions').insert({
+    const { error: sessionError } = await supabase.from('st_sessions').insert({
       id: sessionId,
       challenge_id: challengeId,
       candidate_id: userId,
@@ -155,8 +211,9 @@ export async function startEmployeeCodingSession(challengeId: string, userId: st
       token_budget: tokenBudget,
       state_snapshot: { split_ratio: 30, draft_prompt: '' },
     })
+    if (sessionError) return { error: sessionError.message }
 
-    await supabase.from('st_code_revisions').insert({
+    const { error: revisionError } = await supabase.from('st_code_revisions').insert({
       id: crypto.randomUUID(),
       session_id: sessionId,
       revision_index: 1,
@@ -164,6 +221,7 @@ export async function startEmployeeCodingSession(challengeId: string, userId: st
       code: starter,
       trigger: 'initial',
     })
+    if (revisionError) return { error: revisionError.message }
 
     await supabase.from('st_integrity_logs').insert({
       id: crypto.randomUUID(),
@@ -229,6 +287,8 @@ export async function createCodingTest(input: CreateCodingTestInput) {
     if (!input.statement?.trim()) return { error: 'Problem statement is required' }
     if (!input.public_tests || !input.public_tests.length) return { error: 'At least one public test case is required' }
     if (!input.hidden_tests || !input.hidden_tests.length) return { error: 'At least one hidden test case is required' }
+
+    await ensureStProfile(supabase, { id: userId })
 
     const slug = input.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')
     const id = crypto.randomUUID()
@@ -298,6 +358,8 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
       return { error: 'Challenge and at least one candidate email are required' }
     }
 
+    await ensureStProfile(supabase, { id: userId })
+
     let createdCount = 0
     const dueAt = dueDate ? new Date(dueDate).toISOString() : null
 
@@ -305,30 +367,22 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
       const email = rawEmail.trim().toLowerCase()
       if (!email) continue
 
-      // Find or create profile in st_profiles
-      let { data: profile } = await supabase
-        .from('st_profiles')
-        .select('id')
-        .eq('email', email)
+      const { data: tmsProfile, error: tmsError } = await supabase
+        .from('profiles')
+        .select('id, full_name, role')
+        .ilike('email', exactIlikePattern(email))
         .maybeSingle()
+      if (tmsError) return { error: tmsError.message }
 
-      let profileId = profile?.id
-      if (!profileId) {
-        profileId = crypto.randomUUID()
-        await supabase.from('st_profiles').insert({
-          id: profileId,
-          email,
-          role: 'candidate',
-          first_name: email.split('@')[0],
-          last_name: 'Candidate',
-          skills: [],
-          onboarded: true,
-          active: true,
-          email_verified: true,
-        })
-      }
+      const profileId = tmsProfile?.id || crypto.randomUUID()
+      await ensureStProfile(supabase, {
+        id: profileId,
+        email,
+        role: tmsProfile?.role || 'employee',
+        fullName: tmsProfile?.full_name || '',
+      })
 
-      await supabase.from('st_assignments').insert({
+      const { error: assignError } = await supabase.from('st_assignments').insert({
         id: crypto.randomUUID(),
         challenge_id: challengeId,
         candidate_id: profileId,
@@ -336,6 +390,7 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
         due_at: dueAt,
         status: 'assigned',
       })
+      if (assignError) return { error: assignError.message }
       createdCount++
     }
 
