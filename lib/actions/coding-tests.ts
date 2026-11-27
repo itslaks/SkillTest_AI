@@ -21,6 +21,165 @@ export interface CreateCodingTestInput {
   bug_mutations?: Array<{ id: string; find: string; replace: string; description?: string }>
 }
 
+export async function getEmployeeCodingTests(userId: string, email: string) {
+  try {
+    const supabase = createAdminClient()
+
+    // Ensure candidate profile exists in st_profiles
+    const { data: existingProfile } = await supabase
+      .from('st_profiles')
+      .select('id')
+      .eq('id', userId)
+      .maybeSingle()
+
+    if (!existingProfile) {
+      await supabase.from('st_profiles').upsert({
+        id: userId,
+        email: email.toLowerCase().trim(),
+        role: 'candidate',
+        first_name: email.split('@')[0],
+        last_name: 'Learner',
+        skills: ['Python', 'JavaScript'],
+        onboarded: true,
+        active: true,
+        email_verified: true,
+      }, { onConflict: 'email' })
+    }
+
+    // Get all challenges
+    const { data: challenges, error } = await supabase
+      .from('st_challenges')
+      .select('*')
+      .order('created_at', { ascending: false })
+
+    if (error) return { data: [] }
+
+    // Get assignments for this user
+    const { data: assignments } = await supabase
+      .from('st_assignments')
+      .select('*')
+      .eq('candidate_id', userId)
+
+    // Get sessions for this user
+    const { data: sessions } = await supabase
+      .from('st_sessions')
+      .select('*')
+      .eq('candidate_id', userId)
+
+    // Get scorecards
+    const sessionIds = (sessions || []).map((s: any) => s.id)
+    const { data: scorecards } = sessionIds.length
+      ? await supabase.from('st_scorecards').select('*').in('session_id', sessionIds)
+      : { data: [] }
+
+    const result = (challenges || []).map((ch: any) => {
+      const assignment = (assignments || []).find((a: any) => a.challenge_id === ch.id)
+      const session = (sessions || []).find((s: any) => s.challenge_id === ch.id)
+      const scorecard = session ? (scorecards || []).find((sc: any) => sc.session_id === session.id) : null
+
+      // Dynamic token budget according to difficulty
+      const tokenBudget = ch.token_budget || (ch.difficulty === 'easy' ? 8000 : ch.difficulty === 'hard' ? 16000 : 12000)
+
+      return {
+        ...ch,
+        token_budget: tokenBudget,
+        is_assigned: Boolean(assignment),
+        due_at: assignment?.due_at || null,
+        session_id: session?.id || null,
+        session_status: session?.status || null,
+        tokens_used: session?.tokens_used || 0,
+        scorecard: scorecard || null,
+      }
+    })
+
+    return { data: result }
+  } catch (err: any) {
+    console.error('getEmployeeCodingTests error:', err)
+    return { data: [] }
+  }
+}
+
+export async function startEmployeeCodingSession(challengeId: string, userId: string, email: string) {
+  try {
+    const supabase = createAdminClient()
+
+    // 1. Ensure profile in st_profiles
+    await supabase.from('st_profiles').upsert({
+      id: userId,
+      email: email.toLowerCase().trim(),
+      role: 'candidate',
+      first_name: email.split('@')[0],
+      last_name: 'Learner',
+      skills: ['Python', 'JavaScript'],
+      onboarded: true,
+      active: true,
+      email_verified: true,
+    }, { onConflict: 'email' })
+
+    // 2. Fetch challenge
+    const { data: ch } = await supabase
+      .from('st_challenges')
+      .select('*')
+      .eq('id', challengeId)
+      .single()
+
+    if (!ch) return { error: 'Challenge not found' }
+
+    // 3. Check for existing active or pending session
+    const { data: existing } = await supabase
+      .from('st_sessions')
+      .select('id, status')
+      .eq('candidate_id', userId)
+      .eq('challenge_id', challengeId)
+      .in('status', ['pending', 'active'])
+      .maybeSingle()
+
+    if (existing) {
+      return { sessionId: existing.id, resumed: true }
+    }
+
+    // 4. Token budget strictly scaled by difficulty
+    const tokenBudget = ch.token_budget || (ch.difficulty === 'easy' ? 8000 : ch.difficulty === 'hard' ? 16000 : 12000)
+    const sessionId = crypto.randomUUID()
+    const lang = (ch.languages || ['python'])[0] || 'python'
+    const starter = (ch.starter_code || {})[lang] || ''
+
+    await supabase.from('st_sessions').insert({
+      id: sessionId,
+      challenge_id: challengeId,
+      candidate_id: userId,
+      language: lang,
+      status: 'pending',
+      phase: 'pre_check',
+      tokens_used: 0,
+      token_budget: tokenBudget,
+      state_snapshot: { split_ratio: 30, draft_prompt: '' },
+    })
+
+    await supabase.from('st_code_revisions').insert({
+      id: crypto.randomUUID(),
+      session_id: sessionId,
+      revision_index: 1,
+      language: lang,
+      code: starter,
+      trigger: 'initial',
+    })
+
+    await supabase.from('st_integrity_logs').insert({
+      id: crypto.randomUUID(),
+      session_id: sessionId,
+      event_type: 'session_created',
+      severity: 'info',
+      payload: { challenge_slug: ch.slug, source: 'employee_portal' },
+    })
+
+    return { sessionId, resumed: false }
+  } catch (err: any) {
+    console.error('startEmployeeCodingSession error:', err)
+    return { error: err.message || 'Failed to start session' }
+  }
+}
+
 export async function getCodingChallenges() {
   try {
     const supabase = createAdminClient()
@@ -85,7 +244,7 @@ export async function createCodingTest(input: CreateCodingTestInput) {
         constraints: input.constraints || [],
         languages: input.languages || ['python', 'javascript'],
         time_limit_minutes: input.time_limit_minutes || 30,
-        token_budget: input.token_budget || 12000,
+        token_budget: input.token_budget || (input.difficulty === 'easy' ? 8000 : input.difficulty === 'hard' ? 16000 : 12000),
         starter_code: input.starter_code || {},
         sample_io: input.sample_io || [],
         public_tests: input.public_tests,

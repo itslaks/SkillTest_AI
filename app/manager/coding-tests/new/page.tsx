@@ -350,7 +350,10 @@ export default function NewCodingTestPage() {
                     <button
                       key={d}
                       type="button"
-                      onClick={() => setDifficulty(d)}
+                      onClick={() => {
+                        setDifficulty(d)
+                        setTokenBudget(d === 'easy' ? 8000 : d === 'hard' ? 16000 : 12000)
+                      }}
                       className={`flex-1 py-1 text-xs font-medium rounded-lg capitalize transition-colors ${
                         difficulty === d ? 'bg-white shadow-sm font-semibold text-foreground' : 'text-muted-foreground'
                       }`}

@@ -12,6 +12,7 @@ import {
   LogOut,
   Star,
   Trophy,
+  Code2,
 } from 'lucide-react'
 import { AvatarView } from '@/components/avatar/avatar-view'
 import { LogoutForm } from '@/components/auth/logout-form'
@@ -20,6 +21,7 @@ const navigation = [
   { name: 'Dashboard', mobileName: 'Home', href: '/employee', icon: LayoutDashboard },
   { name: 'Training', mobileName: 'Training', href: '/employee/training', icon: CalendarDays },
   { name: 'Quizzes', mobileName: 'Quizzes', href: '/employee/quizzes', icon: FileQuestion },
+  { name: 'Coding Tests', mobileName: 'Coding', href: '/employee/coding-tests', icon: Code2 },
   { name: 'Leaderboard', mobileName: 'Ranks', href: '/employee/leaderboard', icon: Trophy },
   { name: 'Accomplishments', mobileName: 'Badges', href: '/employee/badges', icon: Award },
 ]

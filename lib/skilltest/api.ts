@@ -16,7 +16,27 @@ export interface StProfile {
 
 export function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null
-  return window.localStorage.getItem('st_access_token')
+  const direct = window.localStorage.getItem('st_access_token')
+  if (direct) return direct
+
+  // Check cookie
+  const match = document.cookie.match(/(?:^|;\s*)st_access_token=([^;]+)/)
+  if (match) return decodeURIComponent(match[1])
+
+  // Check Supabase auth session token in localStorage
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i)
+      if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
+        const item = window.localStorage.getItem(key)
+        if (item) {
+          const parsed = JSON.parse(item)
+          if (parsed?.access_token) return parsed.access_token
+        }
+      }
+    }
+  } catch {}
+  return null
 }
 
 export function setAuthToken(token: string, profile: StProfile) {
@@ -36,12 +56,38 @@ export function clearAuthToken() {
 export function getStoredProfile(): StProfile | null {
   if (typeof window === 'undefined') return null
   const raw = window.localStorage.getItem('st_profile')
-  if (!raw) return null
-  try {
-    return JSON.parse(raw) as StProfile
-  } catch {
-    return null
+  if (raw) {
+    try {
+      return JSON.parse(raw) as StProfile
+    } catch {}
   }
+  // Fallback to Supabase user from localStorage if logged in via TMS
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i)
+      if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
+        const item = window.localStorage.getItem(key)
+        if (item) {
+          const parsed = JSON.parse(item)
+          if (parsed?.user) {
+            const u = parsed.user
+            return {
+              id: u.id,
+              email: u.email || '',
+              role: (u.user_metadata?.role as any) || 'candidate',
+              first_name: u.user_metadata?.first_name || u.email?.split('@')[0] || 'Learner',
+              last_name: u.user_metadata?.last_name || '',
+              skills: [],
+              onboarded: true,
+              active: true,
+              email_verified: true,
+            }
+          }
+        }
+      }
+    }
+  } catch {}
+  return null
 }
 
 export async function apiFetch<T>(
