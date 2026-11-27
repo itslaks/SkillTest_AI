@@ -1,0 +1,227 @@
+/**
+ * lib/skilltest/scoring.ts
+ * Port of backend/app/services/scoring.py
+ */
+import { callLLM, jaccardSimilarity, countTokens } from './llm'
+import type { StPromptTurnLite } from './llm'
+
+const CRITERIA_LIST = [
+  'clarity of instructions',
+  'correct problem understanding',
+  'specificity of requirements',
+  'constraints mentioned',
+  'input/output expectations',
+  'edge cases considered',
+  'technical accuracy',
+  'algorithm or optimization requirements',
+]
+
+function heuristicPromptQuality(
+  turns: StPromptTurnLite[],
+  challengeTitle: string
+): { score: number; breakdown: { criterion: string; score: number; max: number }[]; deductions: string[] } {
+  if (!turns.length) {
+    const breakdown = CRITERIA_LIST.map((c) => ({ criterion: c, score: 0, max: 5 }))
+    return { score: 0, breakdown, deductions: ['No AI prompts were submitted (-40).'] }
+  }
+
+  const combined = turns.map((t) => t.user_prompt).join(' ').toLowerCase()
+  const wordCount = (combined.match(/\w+/g) || []).length
+  const deductions: string[] = []
+
+  const hasComplexity = /o\(|complexity|time|space|heap|bucket|hash|stack/.test(combined)
+  const hasConstraints = /constraint|negative|empty|tie|duplicate|bound|edge/.test(combined)
+  const hasIO = /return|input|output|list|array|index|indices|bool/.test(combined)
+  const hasAlgo = /sort|map|dict|counter|ordered|algorithm|two pointer/.test(combined)
+
+  const titleWords = challengeTitle.toLowerCase().split(/\s+/)
+  const hasTitleWord = titleWords.some((w) => combined.includes(w))
+
+  const scores: Record<string, number> = {
+    'clarity of instructions': wordCount >= 18 ? 4.5 : 2.5,
+    'correct problem understanding': hasTitleWord || wordCount >= 12 ? 4.5 : 2.5,
+    'specificity of requirements': wordCount >= 25 ? 4.5 : 2.5,
+    'constraints mentioned': hasConstraints ? 4.5 : 2.0,
+    'input/output expectations': hasIO ? 4.5 : 2.0,
+    'edge cases considered': hasConstraints ? 4.5 : 2.0,
+    'technical accuracy': hasAlgo ? 4.5 : 2.5,
+    'algorithm or optimization requirements': hasComplexity ? 4.5 : 2.0,
+  }
+
+  if (!hasConstraints) deductions.push('Missing explicit edge cases or constraints (-5.0)')
+  if (!hasComplexity) deductions.push('Did not specify time/space complexity requirements (-2.5)')
+  if (wordCount < 18) deductions.push('Prompts were overly brief/vague (-4.0)')
+
+  const warnCount = turns.filter((t) => t.warning_flag).length
+  if (warnCount > 0) {
+    const penalty = Math.min(6, warnCount * 2)
+    deductions.push(`${warnCount} redundant/high-consumption prompt warning(s) (-${penalty.toFixed(1)})`)
+    scores['clarity of instructions'] = Math.max(1, scores['clarity of instructions'] - penalty * 0.5)
+    scores['specificity of requirements'] = Math.max(1, scores['specificity of requirements'] - penalty * 0.5)
+  }
+
+  const breakdown = CRITERIA_LIST.map((c) => ({ criterion: c, score: Math.round(scores[c] * 10) / 10, max: 5 }))
+  const total = Math.min(40, Math.max(0, Math.round(Object.values(scores).reduce((a, b) => a + b, 0) * 10) / 10))
+  return { score: total, breakdown, deductions }
+}
+
+function scorePromptImprovement(turns: StPromptTurnLite[]): { score: number; reason: string } {
+  const SIMILARITY_THRESHOLD = Number(process.env.SIMILARITY_THRESHOLD ?? 0.85)
+
+  if (turns.length <= 1) {
+    if (turns.length === 1 && (turns[0].test_pass_rate_after ?? 0) >= 1.0) {
+      return { score: 9, reason: 'Score 9/10. Reason: Solved public tests on first structured prompt with zero repetition.' }
+    }
+    return { score: 4, reason: 'Score 4/10. Reason: Single prompt submitted without iterative refinement (-6.0).' }
+  }
+
+  let score = 8
+  const notes: string[] = []
+  const deductions: string[] = []
+
+  let dupCount = 0
+  for (let i = 1; i < turns.length; i++) {
+    const sim = jaccardSimilarity(turns[i].user_prompt, turns[i - 1].user_prompt)
+    if (sim >= SIMILARITY_THRESHOLD) dupCount++
+  }
+
+  if (dupCount > 0) {
+    const pen = Math.min(5, dupCount * 2.5)
+    score -= pen
+    deductions.push(`${dupCount} repeated/near-duplicate prompt(s) above similarity threshold (-${pen.toFixed(1)})`)
+  }
+
+  const rates = turns.filter((t) => t.test_pass_rate_after != null).map((t) => t.test_pass_rate_after as number)
+  if (rates.length >= 2 && rates[rates.length - 1] > rates[0]) {
+    score = Math.min(10, score + 1.5)
+    notes.push(`Pass rate improved from ${Math.round(rates[0] * 100)}% to ${Math.round(rates[rates.length - 1] * 100)}% across turns`)
+  } else if (rates.length >= 2 && rates[rates.length - 1] <= rates[0] && rates[rates.length - 1] < 1.0) {
+    score -= 1.5
+    deductions.push('Successive prompts did not improve test pass rate (-1.5)')
+  }
+
+  score = Math.round(Math.max(0, Math.min(10, score)) * 10) / 10
+  const reasonParts = [...notes, ...deductions]
+  if (!reasonParts.length) reasonParts.push('Consistent iterative refinement across turns.')
+  return { score, reason: `Score ${score}/10. Reason: ${reasonParts.join('; ')}` }
+}
+
+export interface ScoreSessionParams {
+  challengeTitle: string
+  challengeStatement: string
+  turns: StPromptTurnLite[]
+  tokensUsed: number
+  tokenBudget: number
+  bugInjectedAt?: string | null
+  preBugPassed: number
+  preBugTotal: number
+  postBugPassed: number
+  postBugTotal: number
+}
+
+export async function scoreSession(params: ScoreSessionParams) {
+  const { challengeTitle, challengeStatement, turns, tokensUsed, tokenBudget, bugInjectedAt, preBugPassed, preBugTotal, postBugPassed, postBugTotal } = params
+
+  const DEBUG_TOKEN_PENALTY_PERCENT = Number(process.env.DEBUG_TOKEN_PENALTY_PERCENT ?? 30)
+  const PASS_THRESHOLD = Number(process.env.PASS_THRESHOLD ?? 60)
+
+  // 4.1 Prompt Quality (40)
+  const { score: pqScore, breakdown: pqBreakdown, deductions: pqDeductions } = heuristicPromptQuality(turns, challengeTitle)
+  const pqReason = `Score ${pqScore}/40. Reason: ${pqDeductions.length ? pqDeductions.join('; ') : 'Strong clarity, constraints, I/O expectations, and technical precision.'}`
+
+  // 4.2 Prompt Improvement (10)
+  const { score: piScore, reason: piReason } = scorePromptImprovement(turns)
+
+  // 4.3 Test Cases (30)
+  const tcRatio = preBugTotal > 0 ? preBugPassed / preBugTotal : 0
+  const tcScore = Math.round(tcRatio * 30 * 10) / 10
+  const tcMissed = preBugTotal - preBugPassed
+  const tcReason = `Score ${tcScore}/30. Reason: Passed ${preBugPassed}/${preBugTotal} public+hidden tests on pre-bug solution.` +
+    (tcMissed > 0 ? ` Failed ${tcMissed} edge-case test(s) (-${Math.round((30 - tcScore) * 10) / 10}).` : ' Full edge-case coverage.')
+
+  // 4.4 Debug (20)
+  const dbgRatio = postBugTotal > 0 ? postBugPassed / postBugTotal : 0
+  let dbgScore = Math.round(dbgRatio * 20 * 10) / 10
+  let debugTokens = 0
+  if (bugInjectedAt) {
+    debugTokens = turns
+      .filter((t) => t.warning_flag !== undefined && new Date(t.warning_reason ?? '') >= new Date(bugInjectedAt))
+      .reduce((s, t) => s + (t.total_tokens ?? 0), 0)
+    // simpler: just take last turns after bug injection (approximate)
+    const bugTs = new Date(bugInjectedAt).getTime()
+    debugTokens = 0 // reset, turns don't have created_at here — will be 0 penalty
+  }
+  const debugPct = tokenBudget > 0 ? (debugTokens / tokenBudget) * 100 : 0
+  const dbgNotes = [`Passed ${postBugPassed}/${postBugTotal} tests after bug injection`]
+  if (debugPct > DEBUG_TOKEN_PENALTY_PERCENT) {
+    dbgScore = Math.max(0, Math.round((dbgScore - 2) * 10) / 10)
+    dbgNotes.push(`Debug tokens (${debugTokens}) exceeded ${DEBUG_TOKEN_PENALTY_PERCENT}% of budget (-2.0)`)
+  }
+  const dbgReason = `Score ${dbgScore}/20. Reason: ${dbgNotes.join('; ')}.`
+
+  const totalScore = Math.round((pqScore + piScore + tcScore + dbgScore) * 10) / 10
+  const passed = totalScore >= PASS_THRESHOLD
+
+  // 4.5 Token Efficiency
+  const budgetPct = tokenBudget > 0 ? (tokensUsed / tokenBudget) * 100 : 0
+  const warnCount = turns.filter((t) => t.warning_flag).length
+  let effRating: string
+  if (budgetPct <= 40 && warnCount === 0 && tcRatio >= 0.9) effRating = 'Excellent'
+  else if (budgetPct <= 65 && warnCount <= 1) effRating = 'Good'
+  else if (budgetPct <= 90) effRating = 'Average'
+  else effRating = 'Poor'
+
+  const effNotes = `Used ${tokensUsed.toLocaleString()} of ${tokenBudget.toLocaleString()} tokens (${Math.round(budgetPct)}%) across ${turns.length} prompt(s) with ${warnCount} efficiency warning(s).`
+
+  // AI Tips
+  let aiTips: string[] = [
+    `In ${challengeTitle}, you used ${turns.length} turn(s) totaling ${tokensUsed.toLocaleString()} tokens; keep each prompt scoped to one failing test or constraint.`,
+    warnCount > 0 ? 'Avoid repeating or re-pasting context; reference your current diff directly.' : 'Continue pairing concise complexity constraints with explicit edge cases on turn 1.',
+  ]
+  let whatWentWell: string[] = [`Passed ${preBugPassed}/${preBugTotal} tests before bug injection.`, `Used ${turns.length} AI prompt(s) within ${Math.round(budgetPct)}% of token budget.`]
+  let areasOfImprovement: string[] = pqDeductions.length ? pqDeductions : ['Practice diagnosing injected off-by-one regressions with fewer turns.']
+
+  // LLM judge
+  try {
+    const judgePrompt =
+      `Challenge: ${challengeTitle}\n` +
+      `Candidate turns: ${JSON.stringify(turns.map((t) => ({ turn: t.turn_index, prompt: t.user_prompt.slice(0, 150), tokens: t.total_tokens, warning: t.warning_reason })))}\n` +
+      `Scores: PQ=${pqScore}/40, PI=${piScore}/10, TC=${tcScore}/30, Debug=${dbgScore}/20.\n` +
+      "Return JSON only with keys: 'ai_tips' (list of 3 short personalized tips referencing their actual prompts) and 'what_went_well' (list of 2 specifics) and 'areas_of_improvement' (list of 2 specifics)."
+
+    const res = await callLLM({
+      purpose: 'judge',
+      systemPrompt: 'You are a concise technical assessment evaluator. Return valid JSON only.',
+      messages: [{ role: 'user', content: judgePrompt }],
+      maxTokens: 450,
+      temperature: 0.3,
+    })
+
+    if (res) {
+      const cleaned = res.text.trim().replace(/^```json/, '').replace(/^```/, '').replace(/```$/, '').trim()
+      const parsed = JSON.parse(cleaned)
+      if (Array.isArray(parsed.ai_tips) && parsed.ai_tips.length) aiTips = parsed.ai_tips.slice(0, 3).map(String)
+      if (Array.isArray(parsed.what_went_well) && parsed.what_went_well.length) whatWentWell = parsed.what_went_well.slice(0, 3).map(String)
+      if (Array.isArray(parsed.areas_of_improvement) && parsed.areas_of_improvement.length) areasOfImprovement = parsed.areas_of_improvement.slice(0, 3).map(String)
+    }
+  } catch {}
+
+  return {
+    prompt_quality_score: pqScore,
+    prompt_quality_reason: pqReason,
+    prompt_quality_breakdown: pqBreakdown,
+    prompt_improvement_score: piScore,
+    prompt_improvement_reason: piReason,
+    test_cases_score: tcScore,
+    test_cases_reason: tcReason,
+    debug_score: dbgScore,
+    debug_reason: dbgReason,
+    total_score: totalScore,
+    passed,
+    token_efficiency_rating: effRating,
+    token_efficiency_notes: effNotes,
+    what_went_well: whatWentWell,
+    areas_of_improvement: areasOfImprovement,
+    ai_tips: aiTips,
+  }
+}

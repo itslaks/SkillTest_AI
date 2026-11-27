@@ -1,0 +1,162 @@
+/* skilltest Design System - Scoped dark bento workspace (#0B0C0F) */
+.skilltest-theme {
+  --st-bg-base: #0B0C0F;
+  --st-bg-surface-1: #111318;
+  --st-bg-surface-2: #171A21;
+  --st-bg-surface-3: #1E222B;
+  --st-bg-hover: #242934;
+
+  --st-border-hairline: rgba(255, 255, 255, 0.08);
+  --st-border-strong: rgba(255, 255, 255, 0.14);
+  --st-inset-highlight: rgba(255, 255, 255, 0.06);
+
+  --st-text-primary: #F3F4F6;
+  --st-text-secondary: #9CA3AF;
+  --st-text-muted: #7C8494;
+
+  /* Single primary accent: signal green */
+  --st-accent: #2EA043;
+  --st-accent-hover: #3FB950;
+  --st-accent-subtle: rgba(46, 160, 67, 0.14);
+
+  /* Semantic state colors */
+  --st-pass: #3FB950;
+  --st-warn: #D29922;
+  --st-fail: #F85149;
+
+  --st-radius-card: 10px;
+  --st-radius-control: 6px;
+
+  font-family: var(--font-geist-sans), 'Geist', system-ui, -apple-system, sans-serif;
+  background-color: var(--st-bg-base);
+  color: var(--st-text-primary);
+  min-height: 100vh;
+}
+
+.skilltest-theme code,
+.skilltest-theme pre,
+.skilltest-theme .st-mono {
+  font-family: var(--font-jetbrains), var(--font-geist-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.skilltest-theme .st-num {
+  font-family: var(--font-jetbrains), var(--font-geist-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.skilltest-theme h1,
+.skilltest-theme h2,
+.skilltest-theme h3,
+.skilltest-theme h4 {
+  text-wrap: balance;
+}
+
+.skilltest-theme .st-card {
+  background-color: var(--st-bg-surface-1);
+  border: 1px solid var(--st-border-hairline);
+  border-radius: var(--st-radius-card);
+}
+
+@supports (corner-shape: superellipse(1.5)) {
+  .skilltest-theme .st-card {
+    corner-shape: superellipse(1.5);
+  }
+  .skilltest-theme .st-control {
+    corner-shape: superellipse(1.5);
+  }
+}
+
+.skilltest-theme .st-tile {
+  background-color: var(--st-bg-surface-2);
+  border: 1px solid var(--st-border-hairline);
+  border-radius: var(--st-radius-card);
+}
+
+.skilltest-theme .st-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--st-radius-control);
+  border: 1px solid var(--st-border-hairline);
+  background-color: var(--st-bg-surface-2);
+  color: var(--st-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.skilltest-theme .st-btn:hover:not(:disabled) {
+  background-color: var(--st-bg-hover);
+  border-color: var(--st-border-strong);
+  box-shadow: inset 0 1px 0 0 var(--st-inset-highlight);
+}
+
+.skilltest-theme .st-btn-primary {
+  background-color: var(--st-accent);
+  border-color: var(--st-accent);
+  color: #FFFFFF;
+}
+
+.skilltest-theme .st-btn-primary:hover:not(:disabled) {
+  background-color: var(--st-accent-hover);
+  border-color: var(--st-accent-hover);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
+}
+
+.skilltest-theme .st-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.skilltest-theme .st-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--st-radius-control);
+  border: 1px solid var(--st-border-hairline);
+  background-color: var(--st-bg-base);
+  color: var(--st-text-primary);
+  font-size: 14px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.skilltest-theme .st-input:focus {
+  outline: none;
+  border-color: var(--st-accent);
+  background-color: var(--st-bg-surface-1);
+}
+
+.skilltest-theme .st-input::placeholder {
+  color: var(--st-text-muted);
+}
+
+.skilltest-theme .st-table-row {
+  height: 36px;
+  border-bottom: 1px solid var(--st-border-hairline);
+}
+
+.skilltest-theme .st-table-row:hover {
+  background-color: var(--st-bg-surface-2);
+}
+
+/* Transient floating layer blur only (command menu, modals, sheets) */
+.skilltest-theme .st-floating {
+  background-color: rgba(17, 19, 24, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--st-border-strong);
+  border-radius: var(--st-radius-card);
+}
+
+/* Safe area insets on fixed bars and sheets */
+.skilltest-theme .st-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.skilltest-theme .st-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

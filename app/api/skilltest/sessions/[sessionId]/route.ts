@@ -1,0 +1,63 @@
+import { NextRequest } from 'next/server'
+import { ok, err, handleError, crypto_uuid } from '@/lib/skilltest/helpers'
+import { requireAuth } from '@/lib/skilltest/auth'
+import { svc } from '@/lib/skilltest/db'
+
+// GET /api/skilltest/sessions/[sessionId]
+export async function GET(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
+  try {
+    const { sessionId } = await params
+    const profile = await requireAuth(req)
+
+    const { data: session, error: sErr } = await svc().from('st_sessions').select('*').eq('id', sessionId).maybeSingle()
+    if (sErr || !session) return err('Session not found', 404)
+    if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
+
+    const { data: ch } = await svc().from('st_challenges').select('*').eq('id', session.challenge_id).maybeSingle()
+    const { data: turns } = await svc().from('st_prompt_turns').select('*').eq('session_id', sessionId).order('turn_index', { ascending: true })
+    const { data: revisions } = await svc().from('st_code_revisions').select('*').eq('session_id', sessionId).order('revision_index', { ascending: true })
+    const { data: latestRun } = await svc().from('st_test_runs').select('*').eq('session_id', sessionId).eq('scope', 'public').order('created_at', { ascending: false }).limit(1).maybeSingle()
+
+    return ok({
+      session: {
+        id: session.id,
+        status: session.status,
+        phase: session.phase,
+        language: session.language,
+        started_at: session.started_at,
+        ends_at: session.ends_at,
+        server_time: new Date().toISOString(),
+        tokens_used: session.tokens_used,
+        token_budget: session.token_budget,
+        bug_injected_at: session.bug_injected_at,
+        state_snapshot: session.state_snapshot ?? {},
+      },
+      challenge: ch ? {
+        id: ch.id, slug: ch.slug, title: ch.title, difficulty: ch.difficulty, statement: ch.statement,
+        constraints: ch.constraints ?? [], languages: ch.languages ?? ['python'], starter_code: ch.starter_code ?? {},
+        sample_io: ch.sample_io ?? [], time_limit_minutes: ch.time_limit_minutes, token_budget: ch.token_budget,
+      } : null,
+      turns: (turns ?? []).map((t: Record<string, unknown>) => ({
+        id: t.id, turn_index: t.turn_index, user_prompt: t.user_prompt, ai_response: t.ai_response,
+        prompt_tokens: t.prompt_tokens, completion_tokens: t.completion_tokens, total_tokens: t.total_tokens,
+        context_before_tokens: t.context_before_tokens, context_after_tokens: t.context_after_tokens,
+        warning_flag: t.warning_flag, warning_reason: t.warning_reason, test_pass_rate_after: t.test_pass_rate_after,
+        is_summarized: t.is_summarized, created_at: t.created_at,
+      })),
+      revisions: (revisions ?? []).map((r: Record<string, unknown>) => ({
+        id: r.id, revision_index: r.revision_index, language: r.language, code: r.code,
+        diff_from_prev: r.diff_from_prev, trigger: r.trigger, created_at: r.created_at,
+      })),
+      latest_test_run: latestRun ? { passed_count: latestRun.passed_count, total_count: latestRun.total_count, results: latestRun.results } : null,
+      config: {
+        ai_hotkey: process.env.NEXT_PUBLIC_AI_HOTKEY || 'Ctrl+Shift+L',
+        idle_prompt_seconds: Number(process.env.NEXT_PUBLIC_IDLE_PROMPT_SECONDS ?? 120),
+        gaze_away_seconds: Number(process.env.NEXT_PUBLIC_GAZE_AWAY_SECONDS ?? 5),
+        proctor_sensitivity: process.env.NEXT_PUBLIC_PROCTOR_SENSITIVITY || 'medium',
+        proctor_confirm_frames: Number(process.env.NEXT_PUBLIC_PROCTOR_CONFIRM_FRAMES ?? 5),
+        token_amber_percent: Number(process.env.NEXT_PUBLIC_TOKEN_AMBER_PERCENT ?? 70),
+        token_red_percent: Number(process.env.NEXT_PUBLIC_TOKEN_RED_PERCENT ?? 90),
+      },
+    })
+  } catch (e) { return handleError(e) }
+}

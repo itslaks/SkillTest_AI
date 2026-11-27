@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Users, Building2, History, Trophy, Flame, Download, FileSpreadsheet, ClipboardList } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { AvatarView } from '@/components/avatar/avatar-view'
 
 export default async function ManagerEmployeesPage() {
   const supabase = await createClient()
@@ -205,7 +206,12 @@ export default async function ManagerEmployeesPage() {
                             <td className="p-3">
                               <div className="flex items-center gap-3">
                                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-sm font-bold shrink-0">
-                                  {emp.full_name?.charAt(0) || emp.email?.charAt(0) || '?'}
+                                  <AvatarView
+                                    src={emp.avatar_url}
+                                    alt={`${emp.full_name || emp.email} avatar`}
+                                    size={36}
+                                    className="h-9 w-9 rounded-full object-cover"
+                                  />
                                 </div>
                                 <a href={`/profiles/${emp.id}`} className="font-semibold hover:underline">{emp.full_name || 'Unnamed'}</a>
                               </div>
@@ -247,6 +253,7 @@ export default async function ManagerEmployeesPage() {
                                     employee_id: emp.employee_id,
                                     department: emp.department,
                                     domain: emp.domain,
+                                    avatar_url: emp.avatar_url,
                                   }}
                                 />
                                 <DeleteEmployeeButton

@@ -46,7 +46,12 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 
-# ─── Testing ─────────────────────────────────────────────────────
+# ─── Python / Skilltest Backend ───────────────────────────────
+backend/.venv/
+.venv/
+__pycache__/
+*.pyc
+recordings/
 /coverage
 
 # ─── Misc ────────────────────────────────────────────────────────

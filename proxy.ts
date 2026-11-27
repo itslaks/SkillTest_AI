@@ -48,6 +48,7 @@ const AUTH_POST_IP_LIMIT: RateLimitConfig = { maxRequests: 40, windowSeconds: 30
 
 /** Route prefixes that must never render without a valid session. */
 const PROTECTED_PREFIXES = ['/manager', '/employee', '/profile', '/profiles', '/certificates']
+const SKILLTEST_PROTECTED_PREFIXES = ['/candidate', '/reviewer', '/admin', '/test', '/onboarding']
 
 /** Auth entry pages that authenticated users should be bounced away from. */
 const AUTH_ENTRY_PAGES = ['/auth/login', '/auth/sign-up']
@@ -120,6 +121,19 @@ export async function proxy(request: NextRequest) {
   if (path.startsWith('/auth/') && request.method === 'POST') {
     const result = checkIpRateLimit(`authpost:${ip}`, AUTH_POST_IP_LIMIT)
     if (!result.allowed) return rateLimitResponse(result)
+  }
+
+  const isSkilltestProtected = SKILLTEST_PROTECTED_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  )
+  if (isSkilltestProtected) {
+    const stToken = request.cookies.get('st_access_token')?.value
+    if (!stToken) {
+      const loginUrl = new URL('/login', request.url)
+      loginUrl.searchParams.set('redirect', path)
+      return applyNoStoreHeaders(NextResponse.redirect(loginUrl))
+    }
+    return applyNoStoreHeaders(NextResponse.next())
   }
 
   const protectedPath = isProtectedPath(path)
@@ -201,5 +215,10 @@ export const config = {
     '/profile/:path*',
     '/profiles/:path*',
     '/certificates/:path*',
+    '/candidate/:path*',
+    '/reviewer/:path*',
+    '/admin/:path*',
+    '/test/:path*',
+    '/onboarding/:path*',
   ],
 }

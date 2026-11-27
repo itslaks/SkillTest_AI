@@ -21,8 +21,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Pencil, Loader2 } from 'lucide-react'
+import { Pencil, Loader2, Camera } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { AvatarView } from '@/components/avatar/avatar-view'
+import { AvatarPickerDialog } from '@/components/avatar/avatar-picker-dialog'
+import { getAvatar3DId, toAvatar3DValue, type Avatar3DId } from '@/lib/avatar-options'
 
 interface EditEmployeeDialogProps {
   employee: {
@@ -32,6 +35,7 @@ interface EditEmployeeDialogProps {
     employee_id: string | null
     department: string | null
     domain: string | null
+    avatar_url: string | null
   }
 }
 
@@ -60,7 +64,39 @@ export function EditEmployeeDialog({ employee }: EditEmployeeDialogProps) {
     employee_id: employee.employee_id || '',
     department: employee.department || '',
     domain: employee.domain || 'General',
+    avatar_url: employee.avatar_url || '',
   })
+
+  function handleAvatarUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: 'Invalid avatar',
+        description: 'Please choose an image file.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (file.size > 750 * 1024) {
+      toast({
+        title: 'Avatar too large',
+        description: 'Please choose an image below 750 KB.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setFormData((current) => ({ ...current, avatar_url: reader.result as string }))
+      }
+    }
+    reader.readAsDataURL(file)
+  }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -116,7 +152,7 @@ export function EditEmployeeDialog({ employee }: EditEmployeeDialogProps) {
           Edit
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-lg">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>Edit Employee</DialogTitle>
@@ -126,6 +162,44 @@ export function EditEmployeeDialog({ employee }: EditEmployeeDialogProps) {
           </DialogHeader>
 
           <div className="space-y-4 py-4">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <AvatarView
+                  src={formData.avatar_url}
+                  alt={`${formData.full_name || employee.email} avatar preview`}
+                  size={72}
+                  className="h-[72px] w-[72px] rounded-2xl border border-white bg-white object-cover shadow-sm"
+                  interactive
+                />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Label htmlFor={`avatar-${employee.id}`} className="flex items-center gap-2 font-semibold">
+                    <Camera className="h-4 w-4" />
+                    Employee avatar
+                  </Label>
+                  <Input
+                    id={`avatar-${employee.id}`}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handleAvatarUpload}
+                    className="bg-white"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Managers can choose a preset or upload a small image for this employee.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4">
+                <AvatarPickerDialog
+                  value={getAvatar3DId(formData.avatar_url)}
+                  onChange={(id: Avatar3DId | null) => {
+                    setFormData((current) => ({
+                      ...current,
+                      avatar_url: id ? toAvatar3DValue(id) : '',
+                    }))
+                  }}
+                />
+              </div>
+            </div>
             <div className="space-y-2">
               <Label>Email</Label>
               <Input value={employee.email} disabled />
