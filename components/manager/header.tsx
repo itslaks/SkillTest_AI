@@ -159,26 +159,29 @@ export function ManagerHeader({ profile, notifications = [] }: ManagerHeaderProp
                 </Avatar>
               )}
               <div className="hidden md:block text-left leading-none">
-                <p className="text-[13px] font-semibold text-foreground">{profile?.full_name?.split(' ')[0] || 'Manager'}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Manager</p>
+                <p className="text-[13px] font-semibold text-foreground">{profile?.full_name?.split(' ')[0] || (profile?.role === 'admin' ? 'Admin' : 'Reviewer')}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">
+                  {profile?.email ? `${profile.email} · ${profile?.role === 'admin' ? 'Admin' : 'Reviewer'}` : (profile?.role === 'admin' ? 'Admin' : 'Reviewer')}
+                </p>
               </div>
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground/60 hidden md:block" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-60 rounded-xl shadow-xl border-border/60 p-1.5">
+          <DropdownMenuContent align="end" className="w-64 rounded-xl shadow-xl border-border/60 p-1.5">
             <div className="flex items-center gap-3 px-2 py-2 mb-1">
               {avatarId ? (
                 <Avatar3D avatarId={avatarId} size={40} className="ring-2 ring-border" />
               ) : (
                 <Avatar className="h-10 w-10 ring-2 ring-border">
                   <AvatarImage src={(profile as any)?.avatar_url || undefined} />
-                  <AvatarFallback className="bg-gradient-to-br from-blue-500 to-violet-600 text-white font-bold">{profile?.full_name?.charAt(0) || 'M'}</AvatarFallback>
+                  <AvatarFallback className="bg-gradient-to-br from-blue-500 to-violet-600 text-white font-bold">{profile?.full_name?.charAt(0) || 'A'}</AvatarFallback>
                 </Avatar>
               )}
               <div className="min-w-0">
-                <p className="font-semibold text-sm truncate">{profile?.full_name || 'Manager'}</p>
-                <p className="text-xs text-muted-foreground truncate">{profile?.email}</p>
-                <Badge variant="secondary" className="mt-1 text-[10px] h-4 px-1.5">Manager</Badge>
+                <p className="font-semibold text-sm truncate">{profile?.full_name || (profile?.role === 'admin' ? 'Admin' : 'Reviewer')}</p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {profile?.email} · {profile?.role === 'admin' ? 'Admin' : 'Reviewer'}
+                </p>
               </div>
             </div>
             <DropdownMenuSeparator className="my-1" />

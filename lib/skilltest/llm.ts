@@ -106,36 +106,60 @@ export interface LLMCallParams {
 export async function callLLM(params: LLMCallParams): Promise<LLMResult | null> {
   const { purpose, systemPrompt, messages, maxTokens = 800, temperature = 0.2 } = params
 
-  const provider = (process.env.LLM_PROVIDER || 'gemini').toLowerCase()
+  const geminiFallbackKey =
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    ''
+  const openaiFallbackKey = process.env.OPENAI_API_KEY || ''
 
   let apiKey: string
   let model: string
 
   if (purpose === 'candidate') {
-    apiKey = process.env.CANDIDATE_AI_API_KEY || process.env.OPENAI_API_KEY || ''
+    apiKey = process.env.CANDIDATE_AI_API_KEY || geminiFallbackKey || openaiFallbackKey
     model = process.env.CANDIDATE_AI_MODEL || ''
   } else if (purpose === 'judge') {
     apiKey =
       process.env.ADMIN_REVIEWER_AI_API_KEY ||
       process.env.CANDIDATE_AI_API_KEY ||
-      process.env.OPENAI_API_KEY ||
-      ''
+      geminiFallbackKey ||
+      openaiFallbackKey
     model = process.env.JUDGE_MODEL || process.env.ADMIN_REVIEWER_AI_MODEL || ''
   } else {
     apiKey =
       process.env.ADMIN_REVIEWER_AI_API_KEY ||
       process.env.CANDIDATE_AI_API_KEY ||
-      process.env.OPENAI_API_KEY ||
-      ''
+      geminiFallbackKey ||
+      openaiFallbackKey
     model = process.env.ADMIN_REVIEWER_AI_MODEL || ''
   }
 
-  if (!apiKey || !model) return null
+  if (!apiKey) return null
 
-  if (provider === 'openai') {
-    return callOpenAI(apiKey, model, systemPrompt, messages, maxTokens, temperature)
+  // Auto-detect provider from key prefix when possible, else use LLM_PROVIDER
+  const envProvider = (process.env.LLM_PROVIDER || 'gemini').toLowerCase()
+  const useOpenAI =
+    apiKey.startsWith('sk-') || (envProvider === 'openai' && !apiKey.startsWith('AIza'))
+
+  const resolvedModel =
+    model || (useOpenAI ? 'gpt-4o-mini' : 'gemini-2.5-flash')
+
+  try {
+    if (useOpenAI) {
+      return await callOpenAI(apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
+    }
+    return await callGemini(apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
+  } catch (primaryErr) {
+    // Fallback to alternate provider if a second key is available
+    if (!useOpenAI && openaiFallbackKey) {
+      return callOpenAI(openaiFallbackKey, 'gpt-4o-mini', systemPrompt, messages, maxTokens, temperature)
+    }
+    if (useOpenAI && geminiFallbackKey) {
+      return callGemini(geminiFallbackKey, 'gemini-2.5-flash', systemPrompt, messages, maxTokens, temperature)
+    }
+    throw primaryErr
   }
-  return callGemini(apiKey, model, systemPrompt, messages, maxTokens, temperature)
 }
 
 // ── Token Optimizer (port of token_optimizer.py) ─────────────────────────────

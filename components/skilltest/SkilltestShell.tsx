@@ -89,12 +89,12 @@ export function SkilltestShell({
 
             {userEmail && (
               <div className="hidden sm:flex items-center gap-2 text-[12px] text-[#9CA3AF] pl-2 border-l border-white/[0.08]">
-                <span className="st-mono truncate max-w-[180px]">{userEmail}</span>
-                {role && (
-                  <span className="px-2 py-0.5 rounded bg-[#171A21] border border-white/[0.08] text-[#F3F4F6] uppercase text-[10px] tracking-wider">
-                    {role}
-                  </span>
-                )}
+                <span className="st-mono truncate max-w-[220px]">
+                  {userEmail}
+                  {(role === 'admin' || role === 'reviewer') && (
+                    <> · {role === 'admin' ? 'Admin' : 'Reviewer'}</>
+                  )}
+                </span>
               </div>
             )}
 

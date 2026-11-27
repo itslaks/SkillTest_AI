@@ -462,6 +462,19 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
   </div>
 </div></body></html>`,
       }).catch(() => {}) // non-blocking
+
+      // Also create an in-app notification for the candidate (non-blocking)
+      void Promise.resolve(
+        supabase.from('training_notifications').insert({
+          title: `Coding Test Assigned: ${ch?.title || 'Coding Test'}`,
+          message: `You have been assigned "${ch?.title || 'Coding Test'}" (${(ch?.difficulty || 'medium').toUpperCase()}, ${ch?.time_limit_minutes || 30} min).`,
+          audience: 'employee',
+          channel: 'in_app',
+          delivery_status: 'sent',
+          recipient_user_id: profileId,
+          metadata: { category: 'coding_test_assigned', challenge_id: challengeId },
+        })
+      ).catch(() => {})
     }
 
     revalidatePath('/manager/coding-tests')
@@ -501,9 +514,14 @@ export async function aiGenerateCodingChallenge(prompt: string, difficulty: 'eas
       temperature: 0.4,
     })
 
-    if (!res) return { error: 'AI generation failed. Check GEMINI_API_KEY configuration.' }
+    if (!res) return { error: 'AI generation failed. Check GEMINI_API_KEY or OPENAI_API_KEY configuration.' }
 
-    const cleaned = res.text.replace(/^```json?\s*/m, '').replace(/```\s*$/m, '').trim()
+    let cleaned = res.text.replace(/```json?\s*/gi, '').replace(/```/g, '').trim()
+    const firstBrace = cleaned.indexOf('{')
+    const lastBrace = cleaned.lastIndexOf('}')
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      cleaned = cleaned.slice(firstBrace, lastBrace + 1)
+    }
     const parsed = JSON.parse(cleaned)
 
     const tokenBudget = difficulty === 'easy' ? TOKEN_BUDGETS.easy : difficulty === 'hard' ? TOKEN_BUDGETS.hard : TOKEN_BUDGETS.medium

@@ -32,17 +32,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     const allTests = [...(ch?.public_tests ?? []), ...(ch?.hidden_tests ?? [])]
 
     const preCode = session.pre_bug_code ?? code
-    const [preRes, postRes] = await Promise.all([
+    const sameCode = preCode === code
+
+    const [preRes, postResOrNull, turnsResp] = await Promise.all([
       executeTests(preCode, language, allTests),
-      executeTests(code, language, allTests),
+      sameCode ? Promise.resolve(null) : executeTests(code, language, allTests),
+      svc().from('st_prompt_turns').select('*').eq('session_id', sessionId).order('turn_index', { ascending: true }),
     ])
+    const postRes = postResOrNull ?? preRes
+    const turnsData = turnsResp.data
 
-    await svc().from('st_test_runs').insert([
-      { id: crypto_uuid(), session_id: sessionId, scope: 'hidden_pre_bug', passed_count: preRes.passed_count, total_count: preRes.total_count, results: preRes.results },
-      { id: crypto_uuid(), session_id: sessionId, scope: 'hidden_post_bug', passed_count: postRes.passed_count, total_count: postRes.total_count, results: postRes.results },
-    ])
-
-    const { data: turnsData } = await svc().from('st_prompt_turns').select('*').eq('session_id', sessionId).order('turn_index', { ascending: true })
     const turns: StPromptTurnLite[] = (turnsData ?? []).map((t: Record<string, unknown>) => ({
       turn_index: t.turn_index as number, user_prompt: t.user_prompt as string, ai_response: t.ai_response as string,
       total_tokens: t.total_tokens as number, test_pass_rate_after: t.test_pass_rate_after as number | null,
@@ -63,23 +62,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     })
 
     const now = new Date().toISOString()
-    await svc().from('st_sessions').update({
-      final_code: code, submitted_at: now, status: 'completed', phase: 'scored',
-    }).eq('id', sessionId)
-
-    if (session.assignment_id) {
-      await svc().from('st_assignments').update({ status: 'completed' }).eq('id', session.assignment_id)
-    }
-
     const scorecardId = crypto_uuid()
-    await svc().from('st_scorecards').upsert({
-      id: scorecardId, session_id: sessionId, ...scored,
-    }, { onConflict: 'session_id' })
-
-    await svc().from('st_integrity_logs').insert({
-      id: crypto_uuid(), session_id: sessionId, event_type: 'session_submitted', severity: 'info',
-      payload: { total_score: scored.total_score, passed: scored.passed },
-    })
+    await Promise.all([
+      svc().from('st_test_runs').insert([
+        { id: crypto_uuid(), session_id: sessionId, scope: 'hidden_pre_bug', passed_count: preRes.passed_count, total_count: preRes.total_count, results: preRes.results },
+        { id: crypto_uuid(), session_id: sessionId, scope: 'hidden_post_bug', passed_count: postRes.passed_count, total_count: postRes.total_count, results: postRes.results },
+      ]),
+      svc().from('st_sessions').update({
+        final_code: code, submitted_at: now, status: 'completed', phase: 'scored',
+      }).eq('id', sessionId),
+      session.assignment_id
+        ? svc().from('st_assignments').update({ status: 'completed' }).eq('id', session.assignment_id)
+        : Promise.resolve(),
+      svc().from('st_scorecards').upsert({
+        id: scorecardId, session_id: sessionId, ...scored,
+      }, { onConflict: 'session_id' }),
+      svc().from('st_integrity_logs').insert({
+        id: crypto_uuid(), session_id: sessionId, event_type: 'session_submitted', severity: 'info',
+        payload: { total_score: scored.total_score, passed: scored.passed },
+      }),
+    ])
 
     // Email candidate — rich HTML scorecard report
     const statusLabel = scored.passed ? '✅ PASSED' : '❌ NOT PASSED'

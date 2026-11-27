@@ -12,12 +12,12 @@ export async function sendEmail(params: {
   textBody?: string
 }): Promise<boolean> {
   const { toEmail, subject, htmlBody, textBody } = params
-  const host = process.env.SMTP_HOST
-  const port = Number(process.env.SMTP_PORT ?? 587)
-  const user = process.env.SMTP_USER
-  const pass = (process.env.SMTP_PASS || '').replace(/\s+/g, '')
+  const host = process.env.SMTP_HOST || process.env.EMAIL_HOST
+  const port = Number(process.env.SMTP_PORT || process.env.EMAIL_PORT || 587)
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER
+  const pass = (process.env.SMTP_PASS || process.env.EMAIL_PASS || '').replace(/\s+/g, '')
   const from = process.env.SMTP_FROM || process.env.EMAIL_FROM || user || ''
-  const secure = process.env.SMTP_SECURE === 'true'
+  const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465
 
   if (!host || !user || !pass) {
     console.warn('[skilltest email] SMTP not configured — skipping email to', toEmail)
@@ -28,7 +28,13 @@ export async function sendEmail(params: {
   }
 
   try {
-    const transporter = nodemailer.createTransport({ host, port, secure, auth: { user, pass } })
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      auth: { user, pass },
+      tls: { rejectUnauthorized: false },
+    })
     await transporter.sendMail({ from, to: toEmail, subject, html: htmlBody, text: textBody })
     return true
   } catch (err) {

@@ -48,7 +48,7 @@ export default async function EmployeeLayout({
           <BrandLogo variant="mark" tone="light" className="w-8" imageClassName="aspect-square" />
           <div>
             <p className="text-white font-bold text-sm leading-none tracking-tight">SkillTest_AI</p>
-            <p className="text-white/55 text-[10px] mt-0.5 uppercase tracking-widest">Learner</p>
+            <p className="text-white/55 text-[10px] mt-0.5 truncate max-w-[140px]">{profile?.email || user.email || ''}</p>
           </div>
         </div>
 

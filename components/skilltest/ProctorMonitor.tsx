@@ -32,7 +32,9 @@ export function ProctorMonitor({
   pasteTrigger?: { size: number; seq: number } | null
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const detectCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const [warningMsg, setWarningMsg] = useState<string | null>(null)
+  const [multiPersonAlert, setMultiPersonAlert] = useState<number>(0)
   const frameCounters = useRef<Record<string, number>>({})
   const gazeAwayStartRef = useRef<number | null>(null)
   const lastLogTimeRef = useRef<Record<string, number>>({})
@@ -188,33 +190,59 @@ export function ProctorMonitor({
         if (cancelled) return
         const vidEl = videoRef.current
         if (!vidEl || !cocoModel || vidEl.readyState < 2 || vidEl.videoWidth === 0) {
-          timerId = setTimeout(tick, 1500)
+          timerId = setTimeout(tick, 2000)
           return
         }
 
         try {
-          const preds = await cocoModel.detect(vidEl)
+          // Downscale to 256x192 offscreen canvas so TF.js inference does not lag the UI/Monaco editor
+          if (!detectCanvasRef.current) {
+            detectCanvasRef.current = document.createElement('canvas')
+            detectCanvasRef.current.width = 256
+            detectCanvasRef.current.height = 192
+          }
+          const dCanvas = detectCanvasRef.current
+          const dCtx = dCanvas.getContext('2d')
+          if (dCtx) {
+            dCtx.drawImage(vidEl, 0, 0, dCanvas.width, dCanvas.height)
+          }
+
+          const preds = await cocoModel.detect((dCtx ? dCanvas : vidEl) as HTMLVideoElement)
           const people = preds.filter((p) => p.class === 'person' && p.score >= thresholds.personScore)
+          const strongPeople = preds.filter((p) => p.class === 'person' && p.score >= Math.max(0.32, thresholds.personScore - 0.08))
           const devices = preds.filter(
             (p) => ['cell phone', 'laptop', 'tv', 'remote'].includes(p.class) && p.score >= thresholds.deviceScore,
           )
 
-          const bump = (key: string, cond: boolean) => {
+          const bump = (key: string, cond: boolean, requiredFrames = confirmFrames) => {
             frameCounters.current[key] = cond ? (frameCounters.current[key] || 0) + 1 : 0
-            return frameCounters.current[key] >= confirmFrames
+            return frameCounters.current[key] >= requiredFrames
           }
 
-          if (bump('multi_person', people.length > 1))
-            emitEvent('other_person_in_frame', { count: people.length }, true)
+          // Stricter multiple-face / multiple-person enforcement (2 consecutive frames or lower threshold)
+          if (strongPeople.length > 1) {
+            setMultiPersonAlert(strongPeople.length)
+            if (bump('multi_person', true, 2)) {
+              lastLogTimeRef.current['other_person_in_frame'] = Math.min(
+                lastLogTimeRef.current['other_person_in_frame'] || 0,
+                Date.now() - 4000,
+              )
+              emitEvent('other_person_in_frame', { count: strongPeople.length, strict: true }, true)
+            }
+          } else {
+            frameCounters.current['multi_person'] = 0
+            setMultiPersonAlert(0)
+          }
+
           if (bump('device', devices.length > 0))
             emitEvent('electronic_device_in_frame', { devices: devices.map((d) => d.class) }, true)
           if (bump('no_face', people.length === 0))
             emitEvent('face_not_visible', { count: 0 }, true)
 
           // Gaze detection from bbox center
-          if (people.length === 1 && vidEl.videoWidth > 0) {
+          if (people.length === 1 && dCanvas.width > 0) {
             const [x, , w] = people[0].bbox
-            const centerX = (x + w / 2) / vidEl.videoWidth
+            const centerX = (x + w / 2) / dCanvas.width
             const offCenter = Math.abs(centerX - 0.5) > thresholds.gazeRatio
             if (offCenter) {
               if (!gazeAwayStartRef.current) gazeAwayStartRef.current = Date.now()
@@ -230,7 +258,7 @@ export function ProctorMonitor({
           // ignore transient frame error
         }
 
-        if (!cancelled) timerId = setTimeout(tick, 1200)
+        if (!cancelled) timerId = setTimeout(tick, 2500)
       }
 
       timerId = setTimeout(tick, 2500) // give model warmup time
@@ -252,6 +280,13 @@ export function ProctorMonitor({
         <div className="fixed bottom-4 left-16 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#111318] border border-white/[0.08] text-[11px] text-[#9CA3AF]">
           <RecordIcon size={12} weight="fill" className="text-[#F85149]" />
           <span>REC · PROCTORED</span>
+        </div>
+      )}
+
+      {multiPersonAlert > 1 && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-lg bg-[#F85149] text-white shadow-xl flex items-center gap-2.5 text-[13px] font-semibold animate-pulse">
+          <Warning size={18} weight="fill" />
+          <span>Multiple faces/people detected ({multiPersonAlert})! Ensure only you are visible on camera.</span>
         </div>
       )}
 

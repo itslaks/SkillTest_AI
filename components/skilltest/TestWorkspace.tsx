@@ -158,7 +158,7 @@ export function TestWorkspace({
   const [dragging, setDragging] = useState(false)
   const [showDiff, setShowDiff] = useState(false)
   const [selectedRevIdx, setSelectedRevIdx] = useState<number | null>(null)
-  const [sidebarExpanded, setSidebarExpanded] = useState(false)
+  const [sidebarExpanded, setSidebarExpanded] = useState(true)
   const [showIdleHelper, setShowIdleHelper] = useState(false)
 
   // Server-anchored countdown timer
@@ -342,6 +342,12 @@ export function TestWorkspace({
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
   }
 
+  const availableLanguages = useMemo(() => {
+    const base = ['python', 'javascript', 'typescript', 'java', 'cpp']
+    const fromCh = Array.isArray(data.challenge.languages) ? data.challenge.languages : []
+    return Array.from(new Set([...fromCh, ...base]))
+  }, [data.challenge.languages])
+
   const budgetExhausted = tokensUsed >= data.session.token_budget
   const lastTurn = turns[turns.length - 1]
   const maxTurnTokens = Math.max(1, ...turns.map((t) => t.total_tokens))
@@ -420,16 +426,22 @@ export function TestWorkspace({
 
       {/* Main Workspace */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Left Icon Rail Sidebar (expands on hover) */}
+        {/* Left Sidebar (toggleable, expanded by default) */}
         <aside
-          onMouseEnter={() => setSidebarExpanded(true)}
-          onMouseLeave={() => setSidebarExpanded(false)}
           className={`shrink-0 border-r border-white/[0.08] bg-[#111318] transition-all duration-150 flex flex-col overflow-hidden ${
             sidebarExpanded ? 'w-60' : 'w-12'
           }`}
         >
-          <div className="p-2.5 border-b border-white/[0.08] flex items-center gap-2.5">
-            <Code size={18} weight="regular" className="text-[#9CA3AF] shrink-0" />
+          <div className="p-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setSidebarExpanded((v) => !v)}
+              title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+              className="flex items-center gap-2 text-[#9CA3AF] hover:text-[#F3F4F6] shrink-0"
+            >
+              <Code size={18} weight="regular" />
+              {sidebarExpanded && <span className="text-[11px] font-semibold uppercase tracking-wider">Workspace</span>}
+            </button>
             {sidebarExpanded && (
               <select
                 aria-label="Language"
@@ -441,9 +453,9 @@ export function TestWorkspace({
                     setCode(data.challenge.starter_code[nextLang])
                   }
                 }}
-                className="st-input py-1 min-h-[32px] text-[12px]"
+                className="st-input py-1 min-h-[30px] text-[12px] max-w-[120px]"
               >
-                {(data.challenge.languages || ['python']).map((l) => (
+                {availableLanguages.map((l) => (
                   <option key={l} value={l}>
                     {l}
                   </option>
@@ -455,7 +467,12 @@ export function TestWorkspace({
           <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
             {sidebarExpanded && (
               <p className="text-[10px] uppercase tracking-wider text-[#7C8494] px-1.5 py-1">
-                Prompt History
+                Prompt History ({turns.length})
+              </p>
+            )}
+            {sidebarExpanded && turns.length === 0 && (
+              <p className="text-[11px] text-[#7C8494] px-2 py-2">
+                No prompts sent yet.
               </p>
             )}
             {turns.map((t) => {
@@ -464,11 +481,11 @@ export function TestWorkspace({
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => turnRefs.current[t.id]?.scrollIntoView({ behavior: 'smooth' })}
+                  onClick={() => turnRefs.current[t.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
                   className="w-full text-left p-2 rounded-[6px] hover:bg-[#171A21] border border-transparent hover:border-white/[0.08] space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="st-num text-[11px] text-[#F3F4F6]">#{t.turn_index}</span>
+                    <span className="st-num text-[11px] font-semibold text-[#F3F4F6]">#{t.turn_index}</span>
                     {sidebarExpanded && (
                       <span className="st-num text-[11px] text-[#9CA3AF]">
                         {t.total_tokens} tok
@@ -478,6 +495,9 @@ export function TestWorkspace({
                       </span>
                     )}
                   </div>
+                  {sidebarExpanded && (
+                    <p className="text-[11px] text-[#9CA3AF] truncate">{t.user_prompt}</p>
+                  )}
                   {sidebarExpanded && (
                     <div className="h-1 w-full rounded bg-white/[0.08] overflow-hidden">
                       <div

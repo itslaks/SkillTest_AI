@@ -143,12 +143,12 @@ function getRoleBadge(role: string | undefined) {
     case 'admin':
       return { label: 'Admin', icon: Crown, color: 'text-yellow-400', bg: 'bg-yellow-500/15 border-yellow-500/30' }
     case 'trainer':
-      return { label: 'Trainer', icon: BookOpen, color: 'text-violet-400', bg: 'bg-violet-500/15 border-violet-500/30' }
+    case 'reviewer':
     case 'manager':
     case 'training_coordinator':
-      return { label: 'Manager', icon: LayoutDashboard, color: 'text-sky-400', bg: 'bg-sky-500/15 border-sky-500/30' }
+      return { label: 'Reviewer', icon: BookOpen, color: 'text-violet-400', bg: 'bg-violet-500/15 border-violet-500/30' }
     default:
-      return { label: 'Staff', icon: Users, color: 'text-zinc-400', bg: 'bg-zinc-500/15 border-zinc-500/30' }
+      return { label: 'Reviewer', icon: Users, color: 'text-zinc-400', bg: 'bg-zinc-500/15 border-zinc-500/30' }
   }
 }
 
@@ -210,7 +210,7 @@ export function ManagerSidebar({ profile }: ManagerSidebarProps) {
             <div className="leading-none">
               <span className="font-bold text-[15px] text-white tracking-tight">SkillTest_AI</span>
               <p className="text-[10px] text-white/55 mt-0.5 font-medium tracking-wide uppercase">
-                {profile?.role === 'trainer' ? 'Mavericks Trainer Portal' : profile?.role === 'admin' ? 'Mavericks Governance' : 'Mavericks Console'}
+                {profile?.role === 'admin' ? 'Admin Portal' : 'Reviewer Portal'}
               </p>
             </div>
           )}

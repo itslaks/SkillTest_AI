@@ -189,13 +189,16 @@ export async function scoreSession(params: ScoreSessionParams) {
       `Scores: PQ=${pqScore}/40, PI=${piScore}/10, TC=${tcScore}/30, Debug=${dbgScore}/20.\n` +
       "Return JSON only with keys: 'ai_tips' (list of 3 short personalized tips referencing their actual prompts) and 'what_went_well' (list of 2 specifics) and 'areas_of_improvement' (list of 2 specifics)."
 
-    const res = await callLLM({
-      purpose: 'judge',
-      systemPrompt: 'You are a concise technical assessment evaluator. Return valid JSON only.',
-      messages: [{ role: 'user', content: judgePrompt }],
-      maxTokens: 450,
-      temperature: 0.3,
-    })
+    const res = await Promise.race([
+      callLLM({
+        purpose: 'judge',
+        systemPrompt: 'You are a concise technical assessment evaluator. Return valid JSON only.',
+        messages: [{ role: 'user', content: judgePrompt }],
+        maxTokens: 450,
+        temperature: 0.3,
+      }),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+    ])
 
     if (res) {
       const cleaned = res.text.trim().replace(/^```json/, '').replace(/^```/, '').replace(/```$/, '').trim()
