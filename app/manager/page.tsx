@@ -21,6 +21,7 @@ import {
   ShieldAlert,
   CalendarDays,
   Activity,
+  Code2,
 } from 'lucide-react'
 import { getQuizStats } from '@/lib/actions/quiz'
 import { getTrainingOpsManagerData } from '@/lib/actions/training'
@@ -233,6 +234,16 @@ export default async function ManagerDashboard() {
                 <Link href="/manager/quizzes/new">
                   <Plus className="mr-2 h-5 w-5" />
                   Create Quiz
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                className="rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 hover:from-emerald-300 hover:to-teal-300 shadow-lg font-semibold border-0"
+              >
+                <Link href="/manager/coding-tests/new">
+                  <Code2 className="mr-2 h-5 w-5" />
+                  Create Coding Test
                 </Link>
               </Button>
               <Button

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Bell, Search, Plus, HelpCircle, FileQuestion, CalendarDays, FileSpreadsheet, BarChart3, ChevronDown, ShieldAlert } from 'lucide-react'
+import { Bell, Search, Plus, HelpCircle, FileQuestion, CalendarDays, FileSpreadsheet, BarChart3, ChevronDown, ShieldAlert, Code2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -80,6 +80,7 @@ export function ManagerHeader({ profile, notifications = [] }: ManagerHeaderProp
           <HeaderAction href="/manager/operations" icon={CalendarDays} label="Create Batch" hint="Ops" />
           <HeaderAction href="/manager/operations#attendance" icon={FileSpreadsheet} label="Upload Attendance" hint="Daily" />
           <HeaderAction href="/manager/operations#assessment" icon={FileQuestion} label="Upload Scores" hint="Excel" />
+          <HeaderAction href="/manager/coding-tests/new" icon={Code2} label="Coding Test" hint="AI Code" />
           <HeaderAction href="/manager/reports" icon={BarChart3} label="Reports" hint="Export" />
         </div>
         <Button size="sm" className="h-9 gap-1.5 rounded-xl bg-black text-white hover:bg-black/85 shadow-sm 2xl:hidden" asChild>

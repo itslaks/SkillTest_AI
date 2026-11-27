@@ -31,6 +31,7 @@ import {
   Workflow,
   ServerCog,
   MessageSquareText,
+  Code2,
 } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { LogoutForm } from '@/components/auth/logout-form'
@@ -66,6 +67,7 @@ const navigation = [
     section: 'Assessments',
     items: [
       { name: 'Question Bank', href: '/manager/quizzes', icon: FileQuestion, color: 'text-violet-400', bg: 'bg-violet-400/10', activeBg: 'bg-violet-500', description: 'Questions & topics' },
+      { name: 'Coding Tests', href: '/manager/coding-tests', icon: Code2, color: 'text-emerald-400', bg: 'bg-emerald-400/10', activeBg: 'bg-emerald-500', description: 'AI Coding Tests' },
       { name: 'Quiz Studio', href: '/manager/quizzes/new', icon: Sparkles, color: 'text-fuchsia-300', bg: 'bg-fuchsia-300/10', activeBg: 'bg-fuchsia-400', description: 'Create assessments' },
       { name: 'Assignments', href: '/manager/quizzes', icon: ClipboardCheck, color: 'text-purple-300', bg: 'bg-purple-300/10', activeBg: 'bg-purple-400', description: 'Assign quizzes' },
       { name: 'Results', href: '/manager/leaderboard', icon: Trophy, color: 'text-amber-400', bg: 'bg-amber-400/10', activeBg: 'bg-amber-500', description: 'Scores & ranks' },
