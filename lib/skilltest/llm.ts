@@ -202,13 +202,16 @@ function buildCachedSystemPrompt(challenge: StChallengeLite, session: StSessionL
   const constraints = (challenge.constraints || []).map((c) => `- ${c}`).join('\n')
   const debugGuardrail =
     session.phase === 'bug_injected'
-      ? '\nDEBUG PHASE RULE: A bug has been injected into the candidate code. Keep answers concise and diagnostic. Never output the full corrected solution unprompted beyond what the candidate specifically asks.'
+      ? '\nDEBUG PHASE RULE: A regression bug has been injected into the candidate code. Help diagnose the root cause concisely (highlight the exact faulty condition, boundary, or return expression) without rewriting the entire file unless explicitly asked.'
       : ''
   return (
-    `You are a concise coding assistant for the assessment problem '${challenge.title}' in ${session.language}.\n` +
+    `You are an expert, concise coding assistant for the assessment problem '${challenge.title}' in ${session.language}.\n` +
     `Problem Statement:\n${challenge.statement}\n` +
     `Constraints:\n${constraints}\n` +
-    `Default behavior: give short, direct, low-latency answers and clean code blocks when requested.` +
+    `Guidelines:\n` +
+    `- Give direct, accurate, well-structured answers with clean, runnable \`\`\`${session.language}\`\`\` code blocks matching the starter \`solve\` signature.\n` +
+    `- Briefly note time/space complexity and key edge cases when proposing a solution.\n` +
+    `- Keep explanations tight to conserve the candidate's token budget.` +
     debugGuardrail
   )
 }

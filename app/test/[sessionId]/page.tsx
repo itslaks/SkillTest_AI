@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { apiFetch, getAuthToken } from '@/lib/skilltest/api'
 import { PreTestChecks } from '@/components/skilltest/PreTestChecks'
@@ -18,6 +18,8 @@ export default function TestSessionPage() {
   const [proctorStatus, setProctorStatus] = useState<'active' | 'warning' | 'idle'>('idle')
   const [pasteTrigger, setPasteTrigger] = useState<{ size: number; seq: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [submitState, setSubmitState] = useState<'idle' | 'submitting' | 'done'>('idle')
+  const submitCalledRef = useRef(false)
 
   useEffect(() => {
     if (!getAuthToken()) {
@@ -50,30 +52,74 @@ export default function TestSessionPage() {
 
   const handleSubmitSession = useCallback(
     async (finalCode: string) => {
-      const idemKey = `submit-${sessionId}-${Date.now()}`
-      await apiFetch(`/sessions/${sessionId}/submit`, {
-        method: 'POST',
-        idempotencyKey: idemKey,
-        body: JSON.stringify({
-          code: finalCode,
-          language: sessionData?.session.language || 'python',
-        }),
-      })
-      stream?.getTracks().forEach((t) => t.stop())
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {})
+      if (submitCalledRef.current) return
+      submitCalledRef.current = true
+      setSubmitState('submitting')
+
+      try {
+        const idemKey = `submit-${sessionId}-${Date.now()}`
+        await apiFetch(`/sessions/${sessionId}/submit`, {
+          method: 'POST',
+          idempotencyKey: idemKey,
+          body: JSON.stringify({
+            code: finalCode,
+            language: sessionData?.session.language || 'python',
+          }),
+        })
+      } catch (e) {
+        console.error('[Submit] error (non-fatal, redirecting anyway):', e)
+      } finally {
+        // Stop camera/mic
+        stream?.getTracks().forEach((t) => t.stop())
+        // Exit fullscreen
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {})
+        }
+        setSubmitState('done')
+        // Always redirect to report
+        router.push(`/candidate/reports/${sessionId}`)
       }
-      router.push(`/candidate/reports/${sessionId}`)
     },
     [sessionId, sessionData?.session.language, stream, router],
   )
 
+  // Submitting spinner screen
+  if (submitState === 'submitting') {
+    return (
+      <div className="skilltest-theme flex flex-col items-center justify-center min-h-screen gap-5">
+        <div className="animate-spin rounded-full h-12 w-12 border-2 border-[#3FB950] border-t-transparent" />
+        <div className="text-center space-y-1">
+          <p className="text-[15px] font-semibold text-[#F3F4F6]">Submitting & Scoring...</p>
+          <p className="text-[13px] text-[#9CA3AF]">Running hidden test suite and generating your AI scorecard.</p>
+          <p className="text-[12px] text-[#7C8494]">This takes 10–30 seconds. Please wait.</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (submitState === 'done') {
+    return (
+      <div className="skilltest-theme flex flex-col items-center justify-center min-h-screen gap-4">
+        <div className="text-[#3FB950] text-5xl">✓</div>
+        <p className="text-[16px] font-semibold text-[#F3F4F6]">Assessment Submitted</p>
+        <p className="text-[13px] text-[#9CA3AF]">Redirecting to your scorecard...</p>
+      </div>
+    )
+  }
+
   if (error) {
     return (
       <div className="skilltest-theme flex items-center justify-center min-h-screen px-4">
-        <div className="st-card p-6 max-w-md w-full space-y-3">
+        <div className="st-card p-6 max-w-md w-full space-y-4">
           <h1 className="text-[16px] font-semibold text-[#F85149]">Session error</h1>
           <p className="text-[13px] text-[#9CA3AF]">{error}</p>
+          <button
+            type="button"
+            onClick={() => router.push('/employee/coding-tests')}
+            className="st-btn st-btn-primary w-full"
+          >
+            Back to Coding Tests
+          </button>
         </div>
       </div>
     )
@@ -81,7 +127,8 @@ export default function TestSessionPage() {
 
   if (!sessionData) {
     return (
-      <div className="skilltest-theme flex items-center justify-center min-h-screen text-[13px] text-[#9CA3AF]">
+      <div className="skilltest-theme flex items-center justify-center min-h-screen gap-3 text-[13px] text-[#9CA3AF]">
+        <div className="animate-spin rounded-full h-7 w-7 border-2 border-[#3FB950] border-t-transparent" />
         Loading assessment session...
       </div>
     )
@@ -114,7 +161,7 @@ export default function TestSessionPage() {
         config={{
           gaze_away_seconds: (sessionData.config as unknown as { gaze_away_seconds?: number }).gaze_away_seconds || 5,
           proctor_sensitivity: (sessionData.config as unknown as { proctor_sensitivity?: string }).proctor_sensitivity || 'medium',
-          proctor_confirm_frames: (sessionData.config as unknown as { proctor_confirm_frames?: number }).proctor_confirm_frames || 5,
+          proctor_confirm_frames: (sessionData.config as unknown as { proctor_confirm_frames?: number }).proctor_confirm_frames || 3,
         }}
         onStatusChange={setProctorStatus}
         pasteTrigger={pasteTrigger}

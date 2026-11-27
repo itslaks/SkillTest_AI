@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     let cTok: number
     let tTok: number
 
-    const llmRes = await callLLM({ purpose: 'candidate', systemPrompt: opt.systemPrompt, messages: opt.messages, maxTokens: 700, temperature: 0.2 })
+    const llmRes = await callLLM({ purpose: 'candidate', systemPrompt: opt.systemPrompt, messages: opt.messages, maxTokens: 900, temperature: 0.2 })
 
     if (llmRes) {
       aiText = llmRes.text

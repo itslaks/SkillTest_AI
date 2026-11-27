@@ -10,6 +10,10 @@ import {
   planStProfileReconcile,
   splitFullName,
 } from '@/lib/coding-test-profile'
+import { sendEmail } from '@/lib/skilltest/email'
+
+// Token budgets per difficulty
+const TOKEN_BUDGETS = { easy: 4000, medium: 12000, hard: 16000 }
 
 type AdminClient = ReturnType<typeof createAdminClient>
 
@@ -76,77 +80,68 @@ async function ensureStProfile(
 
   if (plan.action === 'repoint') {
     const oldId = plan.oldId
-    const updates = await Promise.all([
+    await Promise.all([
       supabase.from('st_assignments').update({ candidate_id: input.id }).eq('candidate_id', oldId),
-      supabase.from('st_assignments').update({ assigned_by: input.id }).eq('assigned_by', oldId),
       supabase.from('st_sessions').update({ candidate_id: input.id }).eq('candidate_id', oldId),
-      supabase.from('st_challenges').update({ created_by: input.id }).eq('created_by', oldId),
     ])
-    const failed = updates.find((result) => result.error)
-    if (failed?.error) throw new Error(failed.error.message)
-
-    const { error: deleteError } = await supabase.from('st_profiles').delete().eq('id', oldId)
-    if (deleteError) throw new Error(deleteError.message)
   }
 
   return input.id
 }
 
-export interface CreateCodingTestInput {
-  title: string
-  slug: string
-  difficulty: 'easy' | 'medium' | 'hard'
-  statement: string
-  constraints?: string[]
-  languages?: string[]
-  time_limit_minutes?: number
-  token_budget?: number
-  starter_code?: Record<string, string>
-  sample_io?: Array<{ input: any; output: any }>
-  public_tests: Array<{ id: string; input: any; expected: any }>
-  hidden_tests: Array<{ id: string; input: any; expected: any }>
-  reference_solution?: Record<string, string>
-  bug_mutations?: Array<{ id: string; find: string; replace: string; description?: string }>
+// ─── Get employees for coding test assignment dropdown ─────────────────────
+export async function getEmployeesForCodingAssign() {
+  try {
+    await requireTrainingStaff()
+    const supabase = createAdminClient()
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, email, full_name, role, employee_id')
+      .in('role', ['employee', 'candidate', 'trainee'])
+      .order('full_name', { ascending: true })
+    if (error) return { data: [] }
+    return { data: data || [] }
+  } catch {
+    return { data: [] }
+  }
 }
 
+// ─── Get employee coding tests ─────────────────────────────────────────────
 export async function getEmployeeCodingTests(userId: string, email: string) {
   try {
+    if (!userId && !email) return { data: [] }
     const supabase = createAdminClient()
-    await ensureStProfile(supabase, { id: userId, email, role: 'employee' })
 
-    // Get all challenges
-    const { data: challenges, error } = await supabase
+    const { data: challenges } = await supabase
       .from('st_challenges')
       .select('*')
       .order('created_at', { ascending: false })
 
-    if (error) return { data: [] }
+    if (!challenges?.length) return { data: [] }
 
-    // Get assignments for this user
     const { data: assignments } = await supabase
       .from('st_assignments')
-      .select('*')
+      .select('challenge_id, status, due_at, id')
       .eq('candidate_id', userId)
 
-    // Get sessions for this user
     const { data: sessions } = await supabase
       .from('st_sessions')
-      .select('*')
+      .select('id, challenge_id, status, tokens_used')
       .eq('candidate_id', userId)
 
-    // Get scorecards
-    const sessionIds = (sessions || []).map((s: any) => s.id)
-    const { data: scorecards } = sessionIds.length
-      ? await supabase.from('st_scorecards').select('*').in('session_id', sessionIds)
-      : { data: [] }
+    const { data: scorecards } = await supabase
+      .from('st_scorecards')
+      .select('session_id, total_score, passed')
+      .in('session_id', (sessions || []).map((s: any) => s.id))
 
-    const result = (challenges || []).map((ch: any) => {
+    const result = challenges.map((ch: any) => {
       const assignment = (assignments || []).find((a: any) => a.challenge_id === ch.id)
       const session = (sessions || []).find((s: any) => s.challenge_id === ch.id)
       const scorecard = session ? (scorecards || []).find((sc: any) => sc.session_id === session.id) : null
 
-      // Dynamic token budget according to difficulty
-      const tokenBudget = ch.token_budget || (ch.difficulty === 'easy' ? 8000 : ch.difficulty === 'hard' ? 16000 : 12000)
+      const tokenBudget =
+        ch.token_budget ||
+        (ch.difficulty === 'easy' ? TOKEN_BUDGETS.easy : ch.difficulty === 'hard' ? TOKEN_BUDGETS.hard : TOKEN_BUDGETS.medium)
 
       return {
         ...ch,
@@ -167,12 +162,23 @@ export async function getEmployeeCodingTests(userId: string, email: string) {
   }
 }
 
+// ─── Start employee coding session ────────────────────────────────────────
 export async function startEmployeeCodingSession(challengeId: string, userId: string, email: string) {
   try {
     const supabase = createAdminClient()
-    await ensureStProfile(supabase, { id: userId, email, role: 'employee' })
 
-    // 2. Fetch challenge
+    await supabase.from('st_profiles').upsert({
+      id: userId,
+      email: email.toLowerCase().trim(),
+      role: 'candidate',
+      first_name: email.split('@')[0],
+      last_name: 'Learner',
+      skills: ['Python', 'JavaScript'],
+      onboarded: true,
+      active: true,
+      email_verified: true,
+    }, { onConflict: 'email' })
+
     const { data: ch } = await supabase
       .from('st_challenges')
       .select('*')
@@ -181,7 +187,6 @@ export async function startEmployeeCodingSession(challengeId: string, userId: st
 
     if (!ch) return { error: 'Challenge not found' }
 
-    // 3. Check for existing active or pending session
     const { data: existing } = await supabase
       .from('st_sessions')
       .select('id, status')
@@ -194,13 +199,14 @@ export async function startEmployeeCodingSession(challengeId: string, userId: st
       return { sessionId: existing.id, resumed: true }
     }
 
-    // 4. Token budget strictly scaled by difficulty
-    const tokenBudget = ch.token_budget || (ch.difficulty === 'easy' ? 8000 : ch.difficulty === 'hard' ? 16000 : 12000)
+    const tokenBudget =
+      ch.token_budget ||
+      (ch.difficulty === 'easy' ? TOKEN_BUDGETS.easy : ch.difficulty === 'hard' ? TOKEN_BUDGETS.hard : TOKEN_BUDGETS.medium)
     const sessionId = crypto.randomUUID()
     const lang = (ch.languages || ['python'])[0] || 'python'
     const starter = (ch.starter_code || {})[lang] || ''
 
-    const { error: sessionError } = await supabase.from('st_sessions').insert({
+    await supabase.from('st_sessions').insert({
       id: sessionId,
       challenge_id: challengeId,
       candidate_id: userId,
@@ -211,9 +217,8 @@ export async function startEmployeeCodingSession(challengeId: string, userId: st
       token_budget: tokenBudget,
       state_snapshot: { split_ratio: 30, draft_prompt: '' },
     })
-    if (sessionError) return { error: sessionError.message }
 
-    const { error: revisionError } = await supabase.from('st_code_revisions').insert({
+    await supabase.from('st_code_revisions').insert({
       id: crypto.randomUUID(),
       session_id: sessionId,
       revision_index: 1,
@@ -221,7 +226,6 @@ export async function startEmployeeCodingSession(challengeId: string, userId: st
       code: starter,
       trigger: 'initial',
     })
-    if (revisionError) return { error: revisionError.message }
 
     await supabase.from('st_integrity_logs').insert({
       id: crypto.randomUUID(),
@@ -238,6 +242,7 @@ export async function startEmployeeCodingSession(challengeId: string, userId: st
   }
 }
 
+// ─── Get all coding challenges (trainer view) ──────────────────────────────
 export async function getCodingChallenges() {
   try {
     const supabase = createAdminClient()
@@ -251,7 +256,6 @@ export async function getCodingChallenges() {
       return { data: [] }
     }
 
-    // Also get assignment & attempt counts
     const { data: assignments } = await supabase
       .from('st_assignments')
       .select('challenge_id')
@@ -277,6 +281,25 @@ export async function getCodingChallenges() {
   }
 }
 
+// ─── Type for coding test creation ────────────────────────────────────────
+export interface CreateCodingTestInput {
+  title: string
+  slug: string
+  difficulty?: 'easy' | 'medium' | 'hard'
+  statement: string
+  constraints?: string[]
+  languages?: string[]
+  time_limit_minutes?: number
+  token_budget?: number
+  starter_code?: Record<string, string>
+  sample_io?: Array<{ input: unknown; output: unknown }>
+  public_tests: Array<{ id: string; input: unknown; expected: unknown }>
+  hidden_tests: Array<{ id: string; input: unknown; expected: unknown }>
+  reference_solution?: Record<string, string>
+  bug_mutations?: Array<{ id: string; find: string; replace: string; description?: string }>
+}
+
+// ─── Create coding test ────────────────────────────────────────────────────
 export async function createCodingTest(input: CreateCodingTestInput) {
   try {
     const { userId } = await requireTrainingStaff()
@@ -292,6 +315,7 @@ export async function createCodingTest(input: CreateCodingTestInput) {
 
     const slug = input.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-')
     const id = crypto.randomUUID()
+    const diff = input.difficulty || 'medium'
 
     const { data, error } = await supabase
       .from('st_challenges')
@@ -299,12 +323,12 @@ export async function createCodingTest(input: CreateCodingTestInput) {
         id,
         slug,
         title: input.title.trim(),
-        difficulty: input.difficulty || 'medium',
+        difficulty: diff,
         statement: input.statement.trim(),
         constraints: input.constraints || [],
         languages: input.languages || ['python', 'javascript'],
         time_limit_minutes: input.time_limit_minutes || 30,
-        token_budget: input.token_budget || (input.difficulty === 'easy' ? 8000 : input.difficulty === 'hard' ? 16000 : 12000),
+        token_budget: input.token_budget || (diff === 'easy' ? TOKEN_BUDGETS.easy : diff === 'hard' ? TOKEN_BUDGETS.hard : TOKEN_BUDGETS.medium),
         starter_code: input.starter_code || {},
         sample_io: input.sample_io || [],
         public_tests: input.public_tests,
@@ -330,12 +354,12 @@ export async function createCodingTest(input: CreateCodingTestInput) {
   }
 }
 
+// ─── Delete coding test ────────────────────────────────────────────────────
 export async function deleteCodingTest(id: string) {
   try {
     await requireTrainingStaff()
     const supabase = createAdminClient()
 
-    // Delete related assignments and sessions
     await supabase.from('st_assignments').delete().eq('challenge_id', id)
     const { error } = await supabase.from('st_challenges').delete().eq('id', id)
 
@@ -349,6 +373,7 @@ export async function deleteCodingTest(id: string) {
   }
 }
 
+// ─── Assign coding test with email notification ────────────────────────────
 export async function assignCodingTest(challengeId: string, candidateEmails: string[], dueDate?: string) {
   try {
     const { userId } = await requireTrainingStaff()
@@ -359,6 +384,12 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
     }
 
     await ensureStProfile(supabase, { id: userId })
+
+    const { data: ch } = await supabase
+      .from('st_challenges')
+      .select('title, difficulty, time_limit_minutes')
+      .eq('id', challengeId)
+      .maybeSingle()
 
     let createdCount = 0
     const dueAt = dueDate ? new Date(dueDate).toISOString() : null
@@ -382,6 +413,15 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
         fullName: tmsProfile?.full_name || '',
       })
 
+      // Skip duplicates
+      const { data: existing } = await supabase
+        .from('st_assignments')
+        .select('id')
+        .eq('challenge_id', challengeId)
+        .eq('candidate_id', profileId)
+        .maybeSingle()
+      if (existing) continue
+
       const { error: assignError } = await supabase.from('st_assignments').insert({
         id: crypto.randomUUID(),
         challenge_id: challengeId,
@@ -392,11 +432,197 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
       })
       if (assignError) return { error: assignError.message }
       createdCount++
+
+      // Send notification email
+      const candidateName = tmsProfile?.full_name?.split(' ')[0] || 'Candidate'
+      const dueStr = dueAt ? ` (Due: ${new Date(dueAt).toLocaleDateString()})` : ''
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || ''
+      await sendEmail({
+        toEmail: email,
+        subject: `SkillTest_AI: Coding Assessment Assigned — ${ch?.title || 'New Challenge'}`,
+        htmlBody: `<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#f4f4f7;margin:0;padding:24px">
+<div style="max-width:580px;margin:auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 16px rgba(0,0,0,0.08)">
+  <div style="background:linear-gradient(135deg,#111318,#1e2230);padding:32px;text-align:center">
+    <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.2em;color:#9ca3af">SkillTest_AI · Mavericks Platform</p>
+    <h1 style="margin:12px 0 0;font-size:24px;color:#f3f4f6;font-weight:700">New Coding Assessment</h1>
+  </div>
+  <div style="padding:28px 32px">
+    <p style="color:#374151;font-size:15px">Hi ${candidateName},</p>
+    <p style="color:#374151;font-size:14px;line-height:1.6">A new AI-assisted coding assessment has been assigned to you${dueStr}.</p>
+    <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin:20px 0">
+      <p style="margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:0.1em;color:#6b7280">Assessment Details</p>
+      <p style="margin:0 0 6px;font-size:16px;font-weight:600;color:#111827">${ch?.title || 'Coding Challenge'}</p>
+      <p style="margin:0;font-size:13px;color:#6b7280">Difficulty: <strong>${(ch?.difficulty || 'medium').toUpperCase()}</strong> · Duration: ${ch?.time_limit_minutes || 30} minutes</p>
+      ${dueAt ? `<p style="margin:4px 0 0;font-size:13px;color:#d97706">⏰ Due: ${new Date(dueAt).toLocaleString()}</p>` : ''}
+    </div>
+    <p style="color:#374151;font-size:14px;line-height:1.6">You will solve in a live Monaco IDE with an AI assistant (limited tokens), ML proctoring enabled, and a bug-diagnosis round. Your prompt engineering and debugging skills contribute to your score.</p>
+    <div style="text-align:center;margin:28px 0">
+      <a href="${siteUrl}/employee/coding-tests" style="background:linear-gradient(135deg,#059669,#0d9488);color:#fff;text-decoration:none;padding:14px 32px;border-radius:10px;font-size:14px;font-weight:600;display:inline-block">Start Assessment →</a>
+    </div>
+  </div>
+</div></body></html>`,
+      }).catch(() => {}) // non-blocking
     }
 
     revalidatePath('/manager/coding-tests')
     return { success: true, count: createdCount }
   } catch (err: any) {
     return { error: err.message || 'Assignment failed' }
+  }
+}
+
+// ─── AI-generate a coding challenge ───────────────────────────────────────
+export async function aiGenerateCodingChallenge(prompt: string, difficulty: 'easy' | 'medium' | 'hard' = 'medium') {
+  try {
+    await requireTrainingStaff()
+    const { callLLM } = await import('@/lib/skilltest/llm')
+
+    const systemPrompt = `You are a technical interviewer creating coding challenges. Return ONLY valid JSON (no markdown code fences) matching this exact structure:
+{
+  "title": "string",
+  "slug": "lowercase-hyphenated-no-spaces",
+  "statement": "Full problem description with examples",
+  "constraints": ["constraint 1", "constraint 2"],
+  "python_starter": "def solve(...):\\n    pass",
+  "js_starter": "function solve(...) {\\n  // Write your solution\\n}\\nmodule.exports = { solve };",
+  "sample_io": [{"input": {}, "output": null}],
+  "public_tests": [{"id": "pub-1", "input": {}, "expected": null}, {"id": "pub-2", "input": {}, "expected": null}],
+  "hidden_tests": [{"id": "hid-1", "input": {}, "expected": null}, {"id": "hid-2", "input": {}, "expected": null}],
+  "bug_find": "exact string to find in solution code",
+  "bug_replace": "replacement that subtly breaks it",
+  "bug_description": "one-line description of the bug"
+}`
+
+    const res = await callLLM({
+      purpose: 'admin',
+      systemPrompt,
+      messages: [{ role: 'user', content: `Create a ${difficulty} difficulty coding challenge about: ${prompt}. Include exactly 3 public and 3 hidden test cases with real JSON inputs and expected outputs.` }],
+      maxTokens: 2000,
+      temperature: 0.4,
+    })
+
+    if (!res) return { error: 'AI generation failed. Check GEMINI_API_KEY configuration.' }
+
+    const cleaned = res.text.replace(/^```json?\s*/m, '').replace(/```\s*$/m, '').trim()
+    const parsed = JSON.parse(cleaned)
+
+    const tokenBudget = difficulty === 'easy' ? TOKEN_BUDGETS.easy : difficulty === 'hard' ? TOKEN_BUDGETS.hard : TOKEN_BUDGETS.medium
+
+    return {
+      data: {
+        title: parsed.title || '',
+        slug: parsed.slug || '',
+        difficulty,
+        statement: parsed.statement || '',
+        constraints: parsed.constraints || [],
+        token_budget: tokenBudget,
+        python_starter: parsed.python_starter || 'def solve(*args):\n    pass\n',
+        js_starter: parsed.js_starter || 'function solve(...args) {\n}\nmodule.exports = { solve };',
+        sample_io: parsed.sample_io || [],
+        public_tests: parsed.public_tests || [],
+        hidden_tests: parsed.hidden_tests || [],
+        bug_find: parsed.bug_find || '<=',
+        bug_replace: parsed.bug_replace || '<',
+        bug_description: parsed.bug_description || 'Off-by-one mutation',
+      },
+    }
+  } catch (err: any) {
+    return { error: err.message || 'AI generation failed' }
+  }
+}
+
+// ─── Parse uploaded challenge file (CSV, TXT, PDF, XLSX, JSON) ─────────────
+export async function parseCodingChallengeFile(formData: FormData) {
+  try {
+    await requireTrainingStaff()
+    const file = formData.get('file') as File | null
+    if (!file) return { error: 'No file provided' }
+
+    const ext = file.name.split('.').pop()?.toLowerCase() || ''
+    const buf = Buffer.from(await file.arrayBuffer())
+    let rawText = ''
+
+    if (ext === 'pdf') {
+      const pdfMod = await import('pdf-parse')
+      const pdfParse = (pdfMod as any).default ?? pdfMod
+      const parsed = typeof pdfParse === 'function' ? await pdfParse(buf) : await new (pdfMod as any).PDFParse(buf).getText()
+      rawText = typeof parsed === 'string' ? parsed : parsed?.text || ''
+    } else if (ext === 'xlsx' || ext === 'xls') {
+      const XLSX = await import('xlsx')
+      const wb = XLSX.read(buf, { type: 'buffer' })
+      const firstSheet = wb.SheetNames[0]
+      if (!firstSheet) return { error: 'Empty workbook' }
+      const rows = XLSX.utils.sheet_to_json<Record<string, any>>(wb.Sheets[firstSheet])
+      if (rows.length > 0 && rows[0].title && rows[0].statement) {
+        const r = rows[0]
+        const diff = (['easy', 'medium', 'hard'].includes(String(r.difficulty).toLowerCase())
+          ? String(r.difficulty).toLowerCase()
+          : 'medium') as 'easy' | 'medium' | 'hard'
+        const tryJson = (v: any, fallback: any) => {
+          if (typeof v !== 'string') return v ?? fallback
+          try { return JSON.parse(v) } catch { return fallback }
+        }
+        return {
+          data: {
+            title: String(r.title),
+            slug: String(r.slug || r.title).toLowerCase().trim().replace(/[^a-z0-9_-]+/g, '-'),
+            difficulty: diff,
+            statement: String(r.statement),
+            constraints: typeof r.constraints === 'string' ? r.constraints.split(/\n|;/).map((s: string) => s.trim()).filter(Boolean) : [],
+            token_budget: TOKEN_BUDGETS[diff],
+            python_starter: r.python_starter ? String(r.python_starter) : 'def solve(*args):\n    pass\n',
+            js_starter: r.js_starter ? String(r.js_starter) : 'function solve(...args) {\n}\nmodule.exports = { solve };',
+            public_tests: tryJson(r.public_tests, []),
+            hidden_tests: tryJson(r.hidden_tests, []),
+            bug_find: r.bug_find ? String(r.bug_find) : '<=',
+            bug_replace: r.bug_replace ? String(r.bug_replace) : '<',
+            bug_description: r.bug_description ? String(r.bug_description) : 'Off-by-one mutation',
+          },
+        }
+      }
+      rawText = XLSX.utils.sheet_to_csv(wb.Sheets[firstSheet])
+    } else {
+      rawText = buf.toString('utf-8')
+    }
+
+    if (!rawText.trim()) return { error: 'File appears to be empty or unreadable' }
+
+    // Try direct JSON first
+    try {
+      const parsed = JSON.parse(rawText)
+      const d = Array.isArray(parsed) ? parsed[0] : parsed
+      if (d?.title && d?.statement) {
+        const diff = (['easy', 'medium', 'hard'].includes(String(d.difficulty).toLowerCase())
+          ? String(d.difficulty).toLowerCase()
+          : 'medium') as 'easy' | 'medium' | 'hard'
+        return {
+          data: {
+            title: d.title,
+            slug: d.slug || d.title.toLowerCase().trim().replace(/[^a-z0-9_-]+/g, '-'),
+            difficulty: diff,
+            statement: d.statement,
+            constraints: Array.isArray(d.constraints) ? d.constraints : [],
+            token_budget: TOKEN_BUDGETS[diff],
+            python_starter: d.python_starter || 'def solve(*args):\n    pass\n',
+            js_starter: d.js_starter || 'function solve(...args) {\n}\nmodule.exports = { solve };',
+            public_tests: d.public_tests || [],
+            hidden_tests: d.hidden_tests || [],
+            bug_find: d.bug_find || '<=',
+            bug_replace: d.bug_replace || '<',
+            bug_description: d.bug_description || 'Off-by-one mutation',
+          },
+        }
+      }
+    } catch {
+      // Not JSON — fall through to AI extraction from TXT / CSV / PDF / XLSX text
+    }
+
+    // Use AI to structure TXT/CSV/PDF content into a full coding challenge
+    return await aiGenerateCodingChallenge(
+      `Extract and structure a complete coding challenge from this uploaded ${ext.toUpperCase()} document:\n\n${rawText.slice(0, 6000)}`,
+      'medium',
+    )
+  } catch (err: any) {
+    return { error: err.message || 'Failed to parse challenge file' }
   }
 }

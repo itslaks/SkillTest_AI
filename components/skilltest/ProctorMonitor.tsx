@@ -13,9 +13,9 @@ interface ProctorConfig {
 
 function getThresholds(sensitivity: string) {
   const s = (sensitivity || 'medium').toLowerCase()
-  if (s === 'high') return { personScore: 0.35, deviceScore: 0.35, gazeRatio: 0.22 }
-  if (s === 'low') return { personScore: 0.65, deviceScore: 0.65, gazeRatio: 0.42 }
-  return { personScore: 0.48, deviceScore: 0.48, gazeRatio: 0.32 }
+  if (s === 'high') return { personScore: 0.30, deviceScore: 0.30, gazeRatio: 0.20 }
+  if (s === 'low') return { personScore: 0.60, deviceScore: 0.60, gazeRatio: 0.40 }
+  return { personScore: 0.42, deviceScore: 0.42, gazeRatio: 0.30 }
 }
 
 export function ProctorMonitor({
@@ -36,6 +36,7 @@ export function ProctorMonitor({
   const frameCounters = useRef<Record<string, number>>({})
   const gazeAwayStartRef = useRef<number | null>(null)
   const lastLogTimeRef = useRef<Record<string, number>>({})
+  const detectionStartedRef = useRef(false)
 
   const captureSnapshot = useCallback((): string | undefined => {
     const vid = videoRef.current
@@ -53,7 +54,7 @@ export function ProctorMonitor({
     async (eventType: string, payload: Record<string, unknown>, withSnapshot = false) => {
       const now = Date.now()
       const last = lastLogTimeRef.current[eventType] || 0
-      if (now - last < 8000) return // debounce 8s per event type
+      if (now - last < 8000) return
       lastLogTimeRef.current[eventType] = now
 
       try {
@@ -80,29 +81,20 @@ export function ProctorMonitor({
     [sessionId, captureSnapshot, onStatusChange],
   )
 
-  // Log paste events forwarded from workspace
+  // Paste events
   useEffect(() => {
     if (!pasteTrigger || pasteTrigger.seq === 0) return
-    emitEvent('paste_event', {
-      size: pasteTrigger.size,
-      visibility: document.visibilityState,
-    })
+    emitEvent('paste_event', { size: pasteTrigger.size, visibility: document.visibilityState })
   }, [pasteTrigger, emitEvent])
 
-  // Browser events: tab switch, blur, fullscreen exit, device disconnect
+  // Browser events: tab switch, blur, fullscreen exit
   useEffect(() => {
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        emitEvent('tab_switch', { hidden: true })
-      }
+      if (document.visibilityState === 'hidden') emitEvent('tab_switch', { hidden: true })
     }
-    const onBlur = () => {
-      emitEvent('window_blur', { focused: false })
-    }
+    const onBlur = () => emitEvent('window_blur', { focused: false })
     const onFullscreen = () => {
-      if (!document.fullscreenElement) {
-        emitEvent('fullscreen_exit', { fullscreen: false })
-      }
+      if (!document.fullscreenElement) emitEvent('fullscreen_exit', { fullscreen: false })
     }
 
     document.addEventListener('visibilitychange', onVisibility)
@@ -111,9 +103,7 @@ export function ProctorMonitor({
 
     if (stream) {
       stream.getTracks().forEach((track) => {
-        track.onended = () => {
-          emitEvent('device_disconnected', { kind: track.kind })
-        }
+        track.onended = () => emitEvent('device_disconnected', { kind: track.kind })
       })
     }
 
@@ -132,11 +122,7 @@ export function ProctorMonitor({
     try {
       recorder = new MediaRecorder(stream, { mimeType: 'video/webm' })
     } catch {
-      try {
-        recorder = new MediaRecorder(stream)
-      } catch {
-        return
-      }
+      try { recorder = new MediaRecorder(stream) } catch { return }
     }
 
     recorder.ondataavailable = async (ev) => {
@@ -155,50 +141,62 @@ export function ProctorMonitor({
 
     recorder.start(10000)
     return () => {
-      if (recorder && recorder.state !== 'inactive') {
-        recorder.stop()
-      }
+      if (recorder && recorder.state !== 'inactive') recorder.stop()
     }
   }, [stream, sessionId])
 
-  // Client-side ML detection loop (COCO-SSD + Face Detection)
+  // Attach stream to video element
   useEffect(() => {
-    if (!stream) return
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream
+    if (!stream || !videoRef.current) return
+    const vid = videoRef.current
+    if (vid.srcObject !== stream) {
+      vid.srcObject = stream
+      vid.play().catch(() => {})
     }
+  }, [stream])
+
+  // ML detection loop — separate effect so it runs once per stream
+  useEffect(() => {
+    if (!stream || detectionStartedRef.current) return
+    detectionStartedRef.current = true
 
     let cancelled = false
-    let timerId: number | null = null
+    let timerId: ReturnType<typeof setTimeout> | null = null
 
     async function startDetection() {
       const thresholds = getThresholds(config.proctor_sensitivity)
-      const confirmFrames = Math.max(1, config.proctor_confirm_frames || 5)
+      const confirmFrames = Math.max(1, config.proctor_confirm_frames || 3)
       const gazeLimitMs = (config.gaze_away_seconds || 5) * 1000
 
-      let cocoModel: { detect: (v: HTMLVideoElement) => Promise<Array<{ class: string; score: number; bbox: number[] }>> } | null = null
+      let cocoModel: {
+        detect: (v: HTMLVideoElement) => Promise<Array<{ class: string; score: number; bbox: number[] }>>
+      } | null = null
+
       try {
         const tf = await import('@tensorflow/tfjs')
+        try { await tf.setBackend('webgl') } catch { await tf.setBackend('cpu') }
         await tf.ready()
         const cocoSsd = await import('@tensorflow-models/coco-ssd')
         cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' })
-      } catch {
+      } catch (e) {
+        console.warn('[Proctor] COCO-SSD unavailable, running browser-only monitoring:', e)
+        detectionStartedRef.current = false
         return
       }
 
       const tick = async () => {
-        if (cancelled || !videoRef.current || !cocoModel || videoRef.current.readyState < 2) {
-          if (!cancelled) timerId = window.setTimeout(tick, 1200)
+        if (cancelled) return
+        const vidEl = videoRef.current
+        if (!vidEl || !cocoModel || vidEl.readyState < 2 || vidEl.videoWidth === 0) {
+          timerId = setTimeout(tick, 1500)
           return
         }
 
         try {
-          const preds = await cocoModel.detect(videoRef.current)
+          const preds = await cocoModel.detect(vidEl)
           const people = preds.filter((p) => p.class === 'person' && p.score >= thresholds.personScore)
           const devices = preds.filter(
-            (p) =>
-              ['cell phone', 'laptop', 'tv', 'remote'].includes(p.class) &&
-              p.score >= thresholds.deviceScore,
+            (p) => ['cell phone', 'laptop', 'tv', 'remote'].includes(p.class) && p.score >= thresholds.deviceScore,
           )
 
           const bump = (key: string, cond: boolean) => {
@@ -206,20 +204,17 @@ export function ProctorMonitor({
             return frameCounters.current[key] >= confirmFrames
           }
 
-          if (bump('multi_person', people.length > 1)) {
+          if (bump('multi_person', people.length > 1))
             emitEvent('other_person_in_frame', { count: people.length }, true)
-          }
-          if (bump('device', devices.length > 0)) {
+          if (bump('device', devices.length > 0))
             emitEvent('electronic_device_in_frame', { devices: devices.map((d) => d.class) }, true)
-          }
-          if (bump('no_face', people.length === 0)) {
+          if (bump('no_face', people.length === 0))
             emitEvent('face_not_visible', { count: 0 }, true)
-          }
 
-          // Approximate gaze-away using person bbox center offset from frame center
-          if (people.length === 1 && videoRef.current.videoWidth > 0) {
+          // Gaze detection from bbox center
+          if (people.length === 1 && vidEl.videoWidth > 0) {
             const [x, , w] = people[0].bbox
-            const centerX = (x + w / 2) / videoRef.current.videoWidth
+            const centerX = (x + w / 2) / vidEl.videoWidth
             const offCenter = Math.abs(centerX - 0.5) > thresholds.gazeRatio
             if (offCenter) {
               if (!gazeAwayStartRef.current) gazeAwayStartRef.current = Date.now()
@@ -235,16 +230,17 @@ export function ProctorMonitor({
           // ignore transient frame error
         }
 
-        if (!cancelled) timerId = window.setTimeout(tick, 1000)
+        if (!cancelled) timerId = setTimeout(tick, 1200)
       }
 
-      timerId = window.setTimeout(tick, 1000)
+      timerId = setTimeout(tick, 2500) // give model warmup time
     }
 
     startDetection()
     return () => {
       cancelled = true
-      if (timerId) window.clearTimeout(timerId)
+      detectionStartedRef.current = false
+      if (timerId) clearTimeout(timerId)
     }
   }, [stream, config, emitEvent])
 
@@ -252,15 +248,13 @@ export function ProctorMonitor({
     <>
       <video ref={videoRef} autoPlay muted playsInline className="hidden" />
 
-      {/* Small recording indicator */}
       {stream && (
         <div className="fixed bottom-4 left-16 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#111318] border border-white/[0.08] text-[11px] text-[#9CA3AF]">
           <RecordIcon size={12} weight="fill" className="text-[#F85149]" />
-          <span>REC</span>
+          <span>REC · PROCTORED</span>
         </div>
       )}
 
-      {/* Gentle first-occurrence warning */}
       {warningMsg && (
         <div className="st-floating fixed top-16 right-4 z-40 px-4 py-2.5 flex items-center gap-2 text-[12px] text-[#D29922]">
           <Warning size={15} weight="regular" />

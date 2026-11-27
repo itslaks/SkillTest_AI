@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useTransition } from 'react'
+import React, { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { useToast } from '@/hooks/use-toast'
-import { createCodingTest } from '@/lib/actions/coding-tests'
+import { createCodingTest, aiGenerateCodingChallenge, parseCodingChallengeFile } from '@/lib/actions/coding-tests'
 import {
   Code2,
   ArrowLeft,
@@ -19,11 +19,11 @@ import {
   Trash2,
   CheckCircle2,
   Bug,
-  ShieldCheck,
   Coins,
   Clock,
-  Terminal,
   FileCode,
+  Upload,
+  Wand2,
 } from 'lucide-react'
 
 interface TestCaseItem {
@@ -39,7 +39,7 @@ const TEMPLATES = [
     slug: 'two-sum-custom',
     difficulty: 'easy' as const,
     time_limit: 30,
-    token_budget: 8000,
+    token_budget: 4000,
     statement:
       'Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target.\nAssume each input has exactly one solution, and you cannot use the same element twice. Return the indices in ascending order.',
     constraints: '2 <= len(nums) <= 10^4\n-10^9 <= nums[i] <= 10^9\nTarget O(n) time complexity using a hash map',
@@ -64,7 +64,7 @@ const TEMPLATES = [
     slug: 'binary-search-custom',
     difficulty: 'easy' as const,
     time_limit: 25,
-    token_budget: 7000,
+    token_budget: 4000,
     statement:
       'Given an array of integers nums which is sorted in ascending order, and an integer target, write a function to search target in nums. If target exists, return its index. Otherwise, return -1.\nYou must write an algorithm with O(log n) runtime complexity.',
     constraints: '1 <= nums.length <= 10^4\n-10^4 < nums[i], target < 10^4\nAll integers in nums are unique and sorted in ascending order.',
@@ -113,6 +113,10 @@ export default function NewCodingTestPage() {
   const router = useRouter()
   const { toast } = useToast()
   const [isPending, startTransition] = useTransition()
+  const [aiGenerating, setAiGenerating] = useState(false)
+  const [creationMode, setCreationMode] = useState<'manual' | 'ai' | 'upload'>('manual')
+  const [aiPrompt, setAiPrompt] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Form State
   const [title, setTitle] = useState('')
@@ -170,6 +174,85 @@ export default function NewCodingTestPage() {
       title: `Applied "${tpl.name}" template`,
       description: 'Pre-populated test suite, statement, starter code, and bug mutation.',
     })
+  }
+
+  async function handleAiGenerate() {
+    if (!aiPrompt.trim()) {
+      toast({ title: 'Enter a prompt', description: 'Describe the coding problem you want to generate.', variant: 'destructive' })
+      return
+    }
+    setAiGenerating(true)
+    try {
+      const res = await aiGenerateCodingChallenge(aiPrompt.trim(), difficulty)
+      if (res.error) {
+        toast({ title: 'AI generation failed', description: res.error, variant: 'destructive' })
+        return
+      }
+      const d = res.data!
+      setTitle(d.title)
+      setSlug(d.slug)
+      setStatement(d.statement)
+      setConstraintsText((d.constraints || []).join('\n'))
+      setTokenBudget(d.token_budget)
+      if (d.python_starter) setPythonStarter(d.python_starter)
+      if (d.js_starter) setJsStarter(d.js_starter)
+      if (d.public_tests?.length) setPublicTests(d.public_tests.map((t: any) => ({ id: t.id, input: JSON.stringify(t.input), expected: JSON.stringify(t.expected) })))
+      if (d.hidden_tests?.length) setHiddenTests(d.hidden_tests.map((t: any) => ({ id: t.id, input: JSON.stringify(t.input), expected: JSON.stringify(t.expected) })))
+      if (d.bug_find) setBugFind(d.bug_find)
+      if (d.bug_replace) setBugReplace(d.bug_replace)
+      if (d.bug_description) setBugDescription(d.bug_description)
+      setCreationMode('manual')
+      toast({ title: 'AI challenge generated!', description: 'Review and adjust the generated challenge before publishing.' })
+    } finally {
+      setAiGenerating(false)
+    }
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setAiGenerating(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await parseCodingChallengeFile(fd)
+      if ('error' in res || !('data' in res) || !res.data) {
+        const errMsg = 'error' in res ? res.error : 'Unsupported or invalid file.'
+        toast({ title: 'Could not parse file', description: errMsg, variant: 'destructive' })
+        return
+      }
+      const d = res.data
+      if (d.title) setTitle(d.title)
+      if (d.slug) setSlug(d.slug)
+      if (d.difficulty) setDifficulty(d.difficulty)
+      if (d.token_budget) setTokenBudget(d.token_budget)
+      if (d.statement) setStatement(d.statement)
+      if (d.constraints) setConstraintsText(Array.isArray(d.constraints) ? d.constraints.join('\n') : String(d.constraints))
+      if (d.python_starter) setPythonStarter(d.python_starter)
+      if (d.js_starter) setJsStarter(d.js_starter)
+      if (d.public_tests?.length) {
+        setPublicTests(d.public_tests.map((t: any, i: number) => ({
+          id: t.id || `pub-${i + 1}`,
+          input: typeof t.input === 'string' ? t.input : JSON.stringify(t.input),
+          expected: typeof t.expected === 'string' ? t.expected : JSON.stringify(t.expected),
+        })))
+      }
+      if (d.hidden_tests?.length) {
+        setHiddenTests(d.hidden_tests.map((t: any, i: number) => ({
+          id: t.id || `hid-${i + 1}`,
+          input: typeof t.input === 'string' ? t.input : JSON.stringify(t.input),
+          expected: typeof t.expected === 'string' ? t.expected : JSON.stringify(t.expected),
+        })))
+      }
+      if (d.bug_find) setBugFind(d.bug_find)
+      if (d.bug_replace) setBugReplace(d.bug_replace)
+      if (d.bug_description) setBugDescription(d.bug_description)
+      toast({ title: 'File imported!', description: `Loaded "${d.title || file.name}". Review and publish.` })
+      setCreationMode('manual')
+    } finally {
+      setAiGenerating(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
   }
 
   function parseJsonOrRaw(str: string) {
@@ -301,6 +384,125 @@ export default function NewCodingTestPage() {
         </CardContent>
       </Card>
 
+      {/* Creation Mode Selector */}
+      <div className="flex items-center gap-1.5 rounded-2xl border border-border/60 p-1.5 bg-muted/20 w-fit shadow-sm">
+        {(['manual', 'ai', 'upload'] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => setCreationMode(mode)}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+              creationMode === mode
+                ? 'bg-white shadow-sm text-emerald-700 border border-emerald-200'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {mode === 'manual' && <FileCode className="h-3.5 w-3.5" />}
+            {mode === 'ai' && <Wand2 className="h-3.5 w-3.5" />}
+            {mode === 'upload' && <Upload className="h-3.5 w-3.5" />}
+            {mode === 'manual' ? 'Manual' : mode === 'ai' ? 'AI Generate' : 'Upload File'}
+          </button>
+        ))}
+      </div>
+
+      {/* AI Generate Panel */}
+      {creationMode === 'ai' && (
+        <Card className="rounded-2xl border-purple-300/60 bg-purple-50/30 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2 text-purple-900">
+              <Wand2 className="h-4 w-4 text-purple-600" />
+              Generate Challenge with AI
+            </CardTitle>
+            <CardDescription className="text-purple-700/80">
+              Describe the problem you want. AI will generate the full challenge with test cases, starter code, and bug mutation.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Textarea
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              placeholder="e.g. Create a medium difficulty problem about finding the longest substring without repeating characters. Include O(n) complexity requirement and edge cases for empty strings and single characters."
+              rows={4}
+              className="rounded-xl resize-none text-sm"
+            />
+            <div className="flex items-center gap-3">
+              <div className="flex gap-1.5">
+                {(['easy', 'medium', 'hard'] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setDifficulty(d)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all ${
+                      difficulty === d
+                        ? d === 'easy' ? 'bg-emerald-500 text-white' : d === 'medium' ? 'bg-amber-500 text-white' : 'bg-red-500 text-white'
+                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                    }`}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+              <Button
+                type="button"
+                onClick={handleAiGenerate}
+                disabled={aiGenerating || !aiPrompt.trim()}
+                className="rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold gap-2"
+              >
+                {aiGenerating ? (
+                  <><Spinner className="h-4 w-4" /> Generating...</>
+                ) : (
+                  <><Wand2 className="h-4 w-4" /> Generate Challenge</>
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Upload File Panel */}
+      {creationMode === 'upload' && (
+        <Card className="rounded-2xl border-blue-300/60 bg-blue-50/30 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2 text-blue-900">
+              <Upload className="h-4 w-4 text-blue-600" />
+              Import Challenge from File
+            </CardTitle>
+            <CardDescription className="text-blue-700/80">
+              Upload a CSV, TXT, PDF, XLSX, or JSON file. The challenge fields will be extracted and pre-populated.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,.csv,.txt,.pdf,.xlsx,.xls"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+            <div
+              onClick={() => !aiGenerating && fileInputRef.current?.click()}
+              className="flex flex-col items-center justify-center gap-3 border-2 border-dashed border-blue-300/60 rounded-xl p-8 cursor-pointer hover:bg-blue-50/60 transition-colors"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
+                {aiGenerating ? <Spinner className="h-6 w-6" /> : <Upload className="h-6 w-6" />}
+              </div>
+              <div className="text-center">
+                <p className="text-sm font-semibold text-blue-900">
+                  {aiGenerating ? 'Extracting challenge from file...' : 'Click to upload challenge file'}
+                </p>
+                <p className="text-xs text-blue-600 mt-0.5">CSV · TXT · PDF · XLSX · JSON supported</p>
+              </div>
+            </div>
+            <div className="rounded-xl bg-blue-50/80 border border-blue-200/60 p-3">
+              <p className="text-xs font-semibold text-blue-800 mb-1">JSON format example:</p>
+              <code className="text-[10px] text-blue-700 block leading-relaxed">
+                {`{ "title": "Two Sum", "difficulty": "easy", "statement": "...", "public_tests": [{"id":"t1","input":{"nums":[2,7],"target":9},"expected":[0,1]}], "bug_find": "<=", "bug_replace": "<" }`}
+              </code>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Step 1: Basic Information */}
         <Card className="rounded-2xl shadow-sm border-border/70">
@@ -352,7 +554,7 @@ export default function NewCodingTestPage() {
                       type="button"
                       onClick={() => {
                         setDifficulty(d)
-                        setTokenBudget(d === 'easy' ? 8000 : d === 'hard' ? 16000 : 12000)
+                        setTokenBudget(d === 'easy' ? 4000 : d === 'hard' ? 16000 : 12000)
                       }}
                       className={`flex-1 py-1 text-xs font-medium rounded-lg capitalize transition-colors ${
                         difficulty === d ? 'bg-white shadow-sm font-semibold text-foreground' : 'text-muted-foreground'
