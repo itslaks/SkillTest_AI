@@ -60,7 +60,9 @@ async function callGemini(
   return { text, promptTokens: pTok, completionTokens: cTok, totalTokens: pTok + cTok, model }
 }
 
-async function callOpenAI(
+async function callOpenAICompatible(
+  baseUrl: string,
+  providerLabel: string,
   apiKey: string,
   model: string,
   systemPrompt: string,
@@ -74,14 +76,14 @@ async function callOpenAI(
     max_tokens: maxTokens,
     temperature,
   }
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+  const res = await fetch(baseUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify(body),
   })
   if (!res.ok) {
     const err = await res.text()
-    throw new Error(`OpenAI API error ${res.status}: ${err.slice(0, 300)}`)
+    throw new Error(`${providerLabel} API error ${res.status}: ${err.slice(0, 300)}`)
   }
   const data = await res.json()
   const text: string = data?.choices?.[0]?.message?.content ?? ''
@@ -139,23 +141,52 @@ export async function callLLM(params: LLMCallParams): Promise<LLMResult | null> 
 
   // Auto-detect provider from key prefix when possible, else use LLM_PROVIDER
   const envProvider = (process.env.LLM_PROVIDER || 'gemini').toLowerCase()
+  const useGroq =
+    apiKey.startsWith('gsk_') || (envProvider === 'groq' && !apiKey.startsWith('AIza') && !apiKey.startsWith('sk-'))
   const useOpenAI =
-    apiKey.startsWith('sk-') || (envProvider === 'openai' && !apiKey.startsWith('AIza'))
+    !useGroq && (apiKey.startsWith('sk-') || (envProvider === 'openai' && !apiKey.startsWith('AIza')))
 
-  const resolvedModel =
-    model || (useOpenAI ? 'gpt-4o-mini' : 'gemini-2.5-flash')
+  const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
+  const OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
+  const defaultGroqModel = purpose === 'candidate' ? 'llama-3.3-70b-versatile' : 'llama-3.3-70b-versatile'
+
+  let resolvedModel = model
+  if (useGroq) {
+    if (!resolvedModel || resolvedModel.startsWith('gemini') || resolvedModel.startsWith('gpt-')) {
+      resolvedModel = defaultGroqModel
+    }
+  } else if (useOpenAI) {
+    if (!resolvedModel || resolvedModel.startsWith('gemini') || resolvedModel.startsWith('llama')) {
+      resolvedModel = 'gpt-4o-mini'
+    }
+  } else {
+    resolvedModel = resolvedModel || 'gemini-2.5-flash'
+  }
 
   try {
+    if (useGroq) {
+      return await callOpenAICompatible(GROQ_URL, 'Groq', apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
+    }
     if (useOpenAI) {
-      return await callOpenAI(apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
+      return await callOpenAICompatible(OPENAI_URL, 'OpenAI', apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
     }
     return await callGemini(apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
   } catch (primaryErr) {
     // Fallback to alternate provider if a second key is available
-    if (!useOpenAI && openaiFallbackKey) {
-      return callOpenAI(openaiFallbackKey, 'gpt-4o-mini', systemPrompt, messages, maxTokens, temperature)
+    if (!useGroq && !useOpenAI && openaiFallbackKey) {
+      const isGroqFallback = openaiFallbackKey.startsWith('gsk_')
+      return callOpenAICompatible(
+        isGroqFallback ? GROQ_URL : OPENAI_URL,
+        isGroqFallback ? 'Groq' : 'OpenAI',
+        openaiFallbackKey,
+        isGroqFallback ? defaultGroqModel : 'gpt-4o-mini',
+        systemPrompt,
+        messages,
+        maxTokens,
+        temperature
+      )
     }
-    if (useOpenAI && geminiFallbackKey) {
+    if ((useGroq || useOpenAI) && geminiFallbackKey) {
       return callGemini(geminiFallbackKey, 'gemini-2.5-flash', systemPrompt, messages, maxTokens, temperature)
     }
     throw primaryErr

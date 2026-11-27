@@ -26,11 +26,17 @@ export async function callOpenAI(
   const key = process.env.OPENAI_API_KEY
   if (!key) throw new Error('OPENAI_API_KEY not configured')
 
-  const res = await fetch(OPENAI_BASE, {
+  const isGroq = key.startsWith('gsk_')
+  const url = isGroq ? GROQ_BASE : OPENAI_BASE
+  const model = isGroq
+    ? (opts.model && !opts.model.startsWith('gpt-') ? opts.model : GROQ_DEFAULT_MODEL)
+    : (opts.model ?? OPENAI_DEFAULT_MODEL)
+
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      model: opts.model ?? OPENAI_DEFAULT_MODEL,
+      model,
       messages,
       max_tokens: opts.maxTokens ?? 800,
       temperature: opts.temperature ?? 0.5,
@@ -38,7 +44,7 @@ export async function callOpenAI(
   })
 
   const json = await res.json()
-  if (!res.ok || json.error) throw new Error(json.error?.message ?? `OpenAI ${res.status}`)
+  if (!res.ok || json.error) throw new Error(json.error?.message ?? `${isGroq ? 'Groq' : 'OpenAI'} ${res.status}`)
   return json.choices?.[0]?.message?.content ?? ''
 }
 
