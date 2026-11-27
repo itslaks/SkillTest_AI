@@ -15,7 +15,7 @@ export async function sendEmail(params: {
   const host = process.env.SMTP_HOST
   const port = Number(process.env.SMTP_PORT ?? 587)
   const user = process.env.SMTP_USER
-  const pass = process.env.SMTP_PASS
+  const pass = (process.env.SMTP_PASS || '').replace(/\s+/g, '')
   const from = process.env.SMTP_FROM || process.env.EMAIL_FROM || user || ''
   const secure = process.env.SMTP_SECURE === 'true'
 
