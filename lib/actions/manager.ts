@@ -578,8 +578,10 @@ export async function assignQuizToEmployees(quizId: string, employeeIds: string[
     .in('id', validEmployeeIds)
 
   if (profilesError) return { error: profilesError.message }
-  const employees = (profiles || []).filter((profile: any) => profile.role === 'employee')
-  if (employees.length === 0) return { error: 'Selected users are not employee accounts.' }
+  const employees = (profiles || []).filter((profile: any) =>
+    ['employee', 'candidate', 'trainee'].includes(profile.role),
+  )
+  if (employees.length === 0) return { error: 'Selected users are not candidate accounts.' }
 
   const rows = employees.map((profile: any) => ({
     quiz_id: quizIdResult.data,

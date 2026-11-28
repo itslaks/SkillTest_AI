@@ -213,15 +213,15 @@ export default async function ManagerDashboard() {
               <div className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wide uppercase ${
                 role === 'trainer' ? 'bg-violet-500/30 text-violet-200' : 'bg-white/20'
               }`}>
-                {role === 'trainer' ? 'Trainer Dashboard' : 'Manager Dashboard'}
+                Reviewer Dashboard
               </div>
             </div>
             <h1 className="max-w-2xl text-3xl font-display leading-tight tracking-tight md:text-5xl">
-              Welcome back, {profile?.full_name?.split(' ')[0] || 'Manager'}.
+              Welcome back, {profile?.full_name?.split(' ')[0] || 'Reviewer'}.
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-cyan-50/75 md:text-base">
               {role === 'trainer'
-                ? 'SkillTest_AI is watching batch rhythm, attendance signals, and assessment momentum so trainers can act before risks become outcomes.'
+                ? 'SkillTest_AI is watching batch rhythm, attendance signals, and assessment momentum so reviewers can act before risks become outcomes.'
                 : 'SkillTest_AI turns assessments, batches, attendance, and behavior signals into one live command surface.'
               }
             </p>

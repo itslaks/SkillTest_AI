@@ -142,11 +142,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     </div>
   </div>
 </body></html>`
-    sendEmail({
-      toEmail: profile.email,
-      subject: `SkillTest Report: ${ch?.title ?? ''} — ${scored.total_score}/100 ${scored.passed ? '✅' : '❌'}`,
-      htmlBody: richHtml,
-    }).catch(() => {})
+    try {
+      await sendEmail({
+        toEmail: profile.email,
+        subject: `SkillTest Report: ${ch?.title ?? ''} — ${scored.total_score}/100 ${scored.passed ? '✅' : '❌'}`,
+        htmlBody: richHtml,
+      })
+    } catch (mailErr) {
+      console.warn('[submit] Report email failed:', mailErr)
+    }
 
     const { data: sc } = await svc().from('st_scorecards').select('id').eq('session_id', sessionId).maybeSingle()
     const respBody = { session_id: sessionId, scorecard_id: sc?.id ?? scorecardId, total_score: scored.total_score }

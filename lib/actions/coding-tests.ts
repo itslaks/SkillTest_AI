@@ -120,15 +120,26 @@ export async function getEmployeeCodingTests(userId: string, email: string) {
 
     if (!challenges?.length) return { data: [] }
 
+    const candidateIds = new Set<string>([userId])
+    if (email) {
+      const { data: stProf } = await supabase
+        .from('st_profiles')
+        .select('id')
+        .ilike('email', exactIlikePattern(email))
+        .maybeSingle()
+      if (stProf?.id) candidateIds.add(stProf.id)
+    }
+    const idList = Array.from(candidateIds)
+
     const { data: assignments } = await supabase
       .from('st_assignments')
       .select('challenge_id, status, due_at, id')
-      .eq('candidate_id', userId)
+      .in('candidate_id', idList)
 
     const { data: sessions } = await supabase
       .from('st_sessions')
       .select('id, challenge_id, status, tokens_used')
-      .eq('candidate_id', userId)
+      .in('candidate_id', idList)
 
     const { data: scorecards } = await supabase
       .from('st_scorecards')
@@ -438,10 +449,11 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
       const candidateName = tmsProfile?.full_name?.split(' ')[0] || 'Candidate'
       const dueStr = dueAt ? ` (Due: ${new Date(dueAt).toLocaleDateString()})` : ''
       const siteUrl = getSiteUrl().replace(/\/$/, '')
-      await sendEmail({
-        toEmail: email,
-        subject: `SkillTest_AI: Coding Assessment Assigned — ${ch?.title || 'New Challenge'}`,
-        htmlBody: `<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#f4f4f7;margin:0;padding:24px">
+      try {
+        await sendEmail({
+          toEmail: email,
+          subject: `SkillTest_AI: Coding Assessment Assigned — ${ch?.title || 'New Challenge'}`,
+          htmlBody: `<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#f4f4f7;margin:0;padding:24px">
 <div style="max-width:580px;margin:auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 16px rgba(0,0,0,0.08)">
   <div style="background:linear-gradient(135deg,#111318,#1e2230);padding:32px;text-align:center">
     <p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:0.2em;color:#9ca3af">SkillTest_AI · Mavericks Platform</p>
@@ -462,7 +474,10 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
     </div>
   </div>
 </div></body></html>`,
-      }).catch(() => {}) // non-blocking
+        })
+      } catch (mailErr) {
+        console.warn('[assignCodingTest] Email failed for', email, mailErr)
+      }
 
       // Also create an in-app notification for the candidate (non-blocking)
       void Promise.resolve(

@@ -59,7 +59,7 @@ export default async function EmployeeCodingTestsPage() {
             <div className="rounded-xl border border-white/10 bg-white/5 p-3 min-w-[130px]">
               <p className="text-[10px] uppercase tracking-wider text-zinc-400">Token Limits</p>
               <p className="mt-1 font-semibold text-emerald-300">Strictly Budgeted</p>
-              <p className="text-[10px] text-zinc-400">Easy 8k &bull; Med 12k &bull; Hard 16k</p>
+              <p className="text-[10px] text-zinc-400">Easy 4k &bull; Med 12k &bull; Hard 16k</p>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 p-3 min-w-[130px]">
               <p className="text-[10px] uppercase tracking-wider text-zinc-400">Evaluation</p>
@@ -82,7 +82,7 @@ export default async function EmployeeCodingTestsPage() {
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
               {assignedChallenges.length}
             </span>
-            <h2 className="text-xl font-bold tracking-tight">Assigned by Trainer</h2>
+            <h2 className="text-xl font-bold tracking-tight">Assigned by Reviewer</h2>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">

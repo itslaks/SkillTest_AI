@@ -36,10 +36,12 @@ function smtpConfigured() {
 function getSmtpTransporter() {
   if (!smtpConfigured()) return null
   if (!smtpTransporter) {
+    const port = Number(process.env.SMTP_PORT || 587)
+    const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : port === 465
     smtpTransporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: process.env.SMTP_SECURE === 'true',
+      port,
+      secure,
       pool: true,
       maxConnections: Number(process.env.SMTP_MAX_CONNECTIONS || 2),
       maxMessages: Number(process.env.SMTP_MAX_MESSAGES || 40),
@@ -47,8 +49,9 @@ function getSmtpTransporter() {
       rateLimit: Number(process.env.SMTP_RATE_LIMIT || 4),
       auth: {
         user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
+        pass: (process.env.SMTP_PASS || '').replace(/\s+/g, ''),
       },
+      tls: { rejectUnauthorized: false },
     })
   }
   return smtpTransporter

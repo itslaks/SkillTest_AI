@@ -437,7 +437,7 @@ export default async function AdminConsolePage() {
                   <select name="role" defaultValue={user.role} className="h-10 rounded-xl border border-zinc-200 px-3 text-sm">
                     <option value="trainer">Trainer</option>
                     <option value="training_coordinator">Training Coordinator</option>
-                    <option value="manager">Manager</option>
+                    <option value="manager">Reviewer</option>
                     <option value="admin">Admin</option>
                     <option value="employee">Candidate</option>
                   </select>
