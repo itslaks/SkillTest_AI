@@ -10,6 +10,7 @@
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![Deployed on Vercel](https://img.shields.io/badge/Vercel-Ready-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](./LICENSE)
 
 ---
 
@@ -531,8 +532,8 @@ All thresholds are configurable via `.env.local` / Vercel Environment Variables:
 - [x] Client-side TF.js COCO-SSD proctoring with downscaled frames and multi-person enforcement
 - [x] AI & multi-format (`CSV`, `TXT`, `PDF`, `XLSX`, `JSON`) challenge creation
 - [x] Multi-provider LLM router (Groq, Gemini, OpenAI) with automatic fallback
-- [ ] TODO: Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) for automated PR lint/typecheck/unit tests
-- [ ] TODO: Add downloadable PDF scorecard attachment alongside the rich HTML scorecard email
+- [x] GitHub Actions CI workflow (`.github/workflows/ci.yml`) for automated lint, typecheck, and unit tests
+- [ ] Add downloadable PDF scorecard attachment alongside the rich HTML scorecard email
 
 [Back to top](#top)
 
@@ -546,7 +547,9 @@ All thresholds are configurable via `.env.local` / Vercel Environment Variables:
 3. Keep all tunable thresholds in environment variables (`.env.example`) rather than hardcoding values.
 
 ### License & Contact
-- **License**: `TODO` — Add a `LICENSE` file (e.g., MIT or proprietary) to the repository root.
-- **Maintainer / Contact**: `TODO` — Add maintainer name, email, or organization details here.
+- **License**: [MIT License](./LICENSE)
+- **Maintainer**: [@itslaks](https://github.com/itslaks)
+- **Project Email**: [skilltestai01@gmail.com](mailto:skilltestai01@gmail.com)
+- **Issues**: [GitHub Issues](https://github.com/itslaks/SkillTest_AI/issues)
 
 [Back to top](#top)
