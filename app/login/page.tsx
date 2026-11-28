@@ -50,7 +50,11 @@ function LoginForm() {
         method: 'POST',
         body: JSON.stringify({ email: trimmed }),
       })
-      router.push(`/verify?email=${encodeURIComponent(trimmed)}`)
+      const redirectTo = searchParams.get('redirect')
+      const nextUrl = redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')
+        ? `/verify?email=${encodeURIComponent(trimmed)}&redirect=${encodeURIComponent(redirectTo)}`
+        : `/verify?email=${encodeURIComponent(trimmed)}`
+      router.push(nextUrl)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send sign-in code.')
     } finally {

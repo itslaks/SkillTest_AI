@@ -5,6 +5,7 @@ import { svc } from '@/lib/skilltest/db'
 import { executeTests } from '@/lib/skilltest/sandbox'
 import { scoreSession } from '@/lib/skilltest/scoring'
 import { sendEmail } from '@/lib/skilltest/email'
+import { getSiteUrl } from '@/lib/security/env'
 import type { StPromptTurnLite } from '@/lib/skilltest/llm'
 
 // POST /api/skilltest/sessions/[sessionId]/submit
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
 
     // Email candidate — rich HTML scorecard report
     const statusLabel = scored.passed ? '✅ PASSED' : '❌ NOT PASSED'
-    const reportUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? 'https://skilltest.vercel.app'}/candidate/reports/${sessionId}`
+    const reportUrl = `${getSiteUrl().replace(/\/$/, '')}/candidate/reports/${sessionId}`
     const scoreRows = [
       { label: 'Prompt Quality', score: scored.prompt_quality_score, max: 40, reason: scored.prompt_quality_reason },
       { label: 'Prompt Improvement', score: scored.prompt_improvement_score, max: 10, reason: scored.prompt_improvement_reason },

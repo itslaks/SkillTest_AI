@@ -128,12 +128,42 @@ export async function proxy(request: NextRequest) {
   )
   if (isSkilltestProtected) {
     const stToken = request.cookies.get('st_access_token')?.value
-    if (!stToken) {
-      const loginUrl = new URL('/login', request.url)
-      loginUrl.searchParams.set('redirect', path)
-      return applyNoStoreHeaders(NextResponse.redirect(loginUrl))
+    if (stToken) {
+      return applyNoStoreHeaders(NextResponse.next())
     }
-    return applyNoStoreHeaders(NextResponse.next())
+    // Also allow authenticated Supabase users (e.g. employees jumping from /employee/coding-tests to /test/[sessionId] or /candidate/reports/[sessionId])
+    if (supabaseConfigured()) {
+      let sbResponse = NextResponse.next({ request })
+      const sb = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          cookies: {
+            getAll() {
+              return request.cookies.getAll()
+            },
+            setAll(cookiesToSet) {
+              cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+              sbResponse = NextResponse.next({ request })
+              cookiesToSet.forEach(({ name, value, options }) =>
+                sbResponse.cookies.set(name, value, options),
+              )
+            },
+          },
+        },
+      )
+      try {
+        const { data } = await sb.auth.getUser()
+        if (data?.user) {
+          return applyNoStoreHeaders(sbResponse)
+        }
+      } catch {
+        // fall through to login redirect
+      }
+    }
+    const loginUrl = new URL('/login', request.url)
+    loginUrl.searchParams.set('redirect', path)
+    return applyNoStoreHeaders(NextResponse.redirect(loginUrl))
   }
 
   const protectedPath = isProtectedPath(path)

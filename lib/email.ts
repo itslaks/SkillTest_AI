@@ -161,10 +161,38 @@ function escapeHtml(value: string | null | undefined) {
     .replace(/'/g, '&#39;')
 }
 
+function appendEmailUnsubscribeFooter(html: string, to: string | string[]) {
+  if (/\/unsubscribe/i.test(html)) return html
+  const primaryRecipient = Array.isArray(to) ? (to[0] || '') : to
+  const unsubUrl = `${appLink('/unsubscribe')}${primaryRecipient ? `?email=${encodeURIComponent(primaryRecipient)}` : ''}`
+  const privacyUrl = appLink('/privacy')
+  const footer = `
+  <div style="max-width:620px;margin:16px auto 0;padding:12px 16px;border-top:1px solid #e5e7eb;text-align:center;font-family:system-ui,sans-serif;font-size:11px;color:#6b7280;">
+    <p style="margin:0 0 4px;">${PRODUCT_NAME} · ${PRODUCT_TMS_LABEL}</p>
+    <p style="margin:0;">
+      <a href="${unsubUrl}" style="color:#4b5563;text-decoration:underline;">Unsubscribe or manage email preferences</a>
+      &nbsp;·&nbsp;
+      <a href="${privacyUrl}" style="color:#4b5563;text-decoration:underline;">Privacy Policy</a>
+    </p>
+  </div>`
+  if (/<\/body>/i.test(html)) {
+    return html.replace(/<\/body>/i, `${footer}</body>`)
+  }
+  return `${html}${footer}`
+}
+
 export async function sendEmail(options: SendEmailOptions): Promise<{ success: boolean; error?: string }> {
   const from = options.from ?? (process.env.EMAIL_FROM ?? PRODUCT_EMAIL_FROM)
-  const text = options.text ?? htmlToText(options.html)
+  const html = appendEmailUnsubscribeFooter(options.html, options.to)
+  const primaryRecipient = Array.isArray(options.to) ? (options.to[0] || '') : options.to
+  const unsubUrl = `${appLink('/unsubscribe')}${primaryRecipient ? `?email=${encodeURIComponent(primaryRecipient)}` : ''}`
+  const text = options.text ?? htmlToText(html)
   const replyTo = options.replyTo ?? process.env.EMAIL_REPLY_TO
+  const headers = {
+    'List-Unsubscribe': `<${unsubUrl}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    ...(options.headers || {}),
+  }
   const config = validateEmailConfiguration()
 
   if (!config.valid) {
@@ -199,9 +227,9 @@ export async function sendEmail(options: SendEmailOptions): Promise<{ success: b
           to: Array.isArray(options.to) ? options.to.join(',') : options.to,
           subject: options.subject,
           text,
-          html: options.html,
+          html,
           replyTo,
-          headers: options.headers,
+          headers,
         })
         rememberEmailSuccess('smtp')
         return { success: true }
@@ -241,9 +269,9 @@ export async function sendEmail(options: SendEmailOptions): Promise<{ success: b
       to: Array.isArray(options.to) ? options.to : [options.to],
       subject: options.subject,
       text,
-      html: options.html,
+      html,
       replyTo,
-      headers: options.headers,
+      headers,
     } as any)
     if (error) {
       rememberEmailFailure('resend', error.message)

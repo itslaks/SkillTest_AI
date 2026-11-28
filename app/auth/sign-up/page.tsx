@@ -38,10 +38,20 @@ function SignUpForm() {
   const [selectedRole, setSelectedRole] = useState<SignUpRole>(initialRole)
   // Avatar is optional — employees can sign up without choosing one.
   const [avatarId, setAvatarId] = useState<Avatar3DId | null>(null)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [confirmedAge, setConfirmedAge] = useState(false)
 
   function handleSignUp(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
+    if (!acceptedTerms) {
+      setError('Please accept the Terms of Service and Privacy Policy to continue.')
+      return
+    }
+    if (!confirmedAge) {
+      setError('Please confirm that you meet the minimum age requirement (16+).')
+      return
+    }
     const formData = new FormData(event.currentTarget)
     formData.set('role', selectedRole)
     formData.set('avatarUrl', selectedRole === 'employee' && avatarId ? toAvatar3DValue(avatarId) : '')
@@ -308,10 +318,38 @@ function SignUpForm() {
               </div>
             </div>
 
+            <div className="space-y-2.5 pt-1 text-xs text-muted-foreground">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link href="/terms" className="text-foreground font-medium underline underline-offset-2">Terms of Service</Link>,{' '}
+                  <Link href="/privacy" className="text-foreground font-medium underline underline-offset-2">Privacy Policy</Link>, and{' '}
+                  <Link href="/cookies" className="text-foreground font-medium underline underline-offset-2">Cookie Policy</Link>.
+                </span>
+              </label>
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmedAge}
+                  onChange={(e) => setConfirmedAge(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                />
+                <span>
+                  I confirm I am at least 16 years old (or the minimum legal age in my jurisdiction).
+                </span>
+              </label>
+            </div>
+
             <div className="pt-2">
               <Button
                 type="submit"
-                disabled={isPending}
+                disabled={isPending || !acceptedTerms || !confirmedAge}
                 className={`w-full h-11 rounded-xl text-sm font-semibold border-0 shadow-lg transition-all group ${
                   isTrainer
                     ? 'bg-gradient-to-r from-violet-600 to-orange-600 hover:from-violet-700 hover:to-orange-700 shadow-violet-500/20'
@@ -326,9 +364,8 @@ function SignUpForm() {
             </div>
 
             <p className="text-center text-xs text-muted-foreground pt-1">
-              By creating an account you agree to our{' '}
-              <span className="text-foreground/70 font-medium hover:underline cursor-pointer">Terms of Service</span>{' '}and{' '}
-              <span className="text-foreground/70 font-medium hover:underline cursor-pointer">Privacy Policy</span>
+              Need to manage your data?{' '}
+              <Link href="/data-deletion" className="text-foreground/80 font-medium hover:underline">Data Deletion Request</Link>
             </p>
           </form>
 

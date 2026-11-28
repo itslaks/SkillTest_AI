@@ -2,9 +2,11 @@
 
 ## Overview
 `skilltest` assesses developers on how effectively they use an AI assistant to write, refine, and debug code. Built alongside the existing workspace routes without overlap:
-- **Frontend routes**: `/login`, `/verify`, `/register`, `/onboarding`, `/candidate`, `/candidate/reports/[sessionId]`, `/reviewer`, `/reviewer/sessions/[sessionId]`, `/admin`, `/admin/challenges`, `/admin/reviewers`, `/admin/settings`, `/test/[sessionId]`
-- **Backend**: FastAPI + SQLAlchemy + Alembic (`backend/`)
-- **Sandbox**: Isolated Docker runner (`sandbox/`) with Piston/Judge0 fallback
+- **Frontend routes**: `/login`, `/verify`, `/register`, `/onboarding`, `/candidate`, `/candidate/reports/[sessionId]`, `/reviewer`, `/reviewer/sessions/[sessionId]`, `/admin`, `/admin/challenges`, `/admin/reviewers`, `/admin/settings`, `/test/[sessionId]`, `/employee/coding-tests`, `/manager/coding-tests`, `/manager/coding-tests/new`
+- **Next.js API routes (`app/api/skilltest/`)**: `auth/{register,confirm-email,send-otp,verify-otp,me,onboarding}`, `candidate/{dashboard,skills}`, `sessions/{start,[sessionId],begin,chat,estimate-tokens,run-tests,autosave,proctor-event,recording-chunk,report,submit}`, `reviewer/{sessions,sessions/[sessionId],sessions/[sessionId]/override,export}`, `admin/{assignments,candidates,challenges,reviewers,settings}`
+- **Proctoring**: `PreTestChecks.tsx` and `ProctorMonitor.tsx` share the same `lib/proctoring-vision.ts` (BlazeFace + FaceMesh + COCO-SSD + DOM listeners + reference face-match) and `lib/proctoring.ts` risk/auto-submit engine used by quizzes, plus MediaRecorder chunk uploads.
+- **Email & Compliance**: `lib/skilltest/email.ts` delegates to `lib/email.ts` (SMTP + Resend) with `getSiteUrl()` links and `/unsubscribe` + `/privacy` footers. Legal pages live at `/privacy`, `/terms`, `/refund`, `/cookies`, `/data-deletion`, `/unsubscribe`.
+- **Optional Python Backend & Sandbox**: FastAPI (`backend/`) and isolated Docker runner (`sandbox/`) with Node VM / Python / Wandbox fallback in `lib/skilltest/sandbox.ts`.
 
 ## Supabase Setup
 1. Create a free-tier Supabase project and copy `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `DATABASE_URL` into `.env`.

@@ -123,10 +123,14 @@ export function PricingSection() {
 
         {/* Bottom Note */}
         <p className="mt-12 text-center text-sm text-muted-foreground">
-          Ready to experience the future of employee assessments?{" "}
-          <a href="/auth/sign-up" className="underline underline-offset-4 hover:text-foreground transition-colors">
-            Create an account today.
-          </a>
+          Transparent organization licensing with no hidden fees or surprise charges. Read our{' '}
+          <Link href="/refund" className="underline underline-offset-4 hover:text-foreground transition-colors">
+            Refund &amp; Billing Policy
+          </Link>{' '}
+          or{' '}
+          <Link href="/auth/sign-up" className="underline underline-offset-4 hover:text-foreground transition-colors">
+            create an account
+          </Link>.
         </p>
       </div>
     </section>

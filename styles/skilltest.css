@@ -11,8 +11,8 @@
   --st-inset-highlight: rgba(255, 255, 255, 0.06);
 
   --st-text-primary: #F3F4F6;
-  --st-text-secondary: #9CA3AF;
-  --st-text-muted: #7C8494;
+  --st-text-secondary: #B0B7C3;
+  --st-text-muted: #949BA8;
 
   /* Single primary accent: signal green */
   --st-accent: #2EA043;
@@ -125,10 +125,21 @@
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.skilltest-theme .st-input:focus {
-  outline: none;
+.skilltest-theme .st-input:focus,
+.skilltest-theme .st-input:focus-visible {
+  outline: 2px solid var(--st-accent-hover);
+  outline-offset: 1px;
   border-color: var(--st-accent);
   background-color: var(--st-bg-surface-1);
+}
+
+.skilltest-theme .st-btn:focus-visible,
+.skilltest-theme a:focus-visible,
+.skilltest-theme button:focus-visible,
+.skilltest-theme select:focus-visible,
+.skilltest-theme textarea:focus-visible {
+  outline: 2px solid var(--st-accent-hover);
+  outline-offset: 2px;
 }
 
 .skilltest-theme .st-input::placeholder {

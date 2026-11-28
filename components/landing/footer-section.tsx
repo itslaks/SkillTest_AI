@@ -24,12 +24,14 @@ const footerLinks = [
     ],
   },
   {
-    title: "Company",
+    title: "Legal & Privacy",
     links: [
-      { name: "About SkillTest_AI", href: "#why-skilltest-ai" },
-      { name: "Security", href: "#security" },
-      { name: "Terms", href: "/auth/sign-up" },
-      { name: "Contact", href: "mailto:hello@skilltest.ai" },
+      { name: "Privacy Policy", href: "/privacy" },
+      { name: "Terms of Service", href: "/terms" },
+      { name: "Refund Policy", href: "/refund" },
+      { name: "Cookie Policy", href: "/cookies" },
+      { name: "Data Deletion", href: "/data-deletion" },
+      { name: "Email Preferences", href: "/unsubscribe" },
     ],
   },
 ];
@@ -44,8 +46,11 @@ export function FooterSection() {
             <Link href="/" className="inline-flex items-center mb-6 group">
               <BrandLogo className="w-52 transition-transform group-hover:scale-[1.02]" imageClassName="aspect-[1100/360]" />
             </Link>
-            <p className="text-muted-foreground max-w-xs mb-8">
+            <p className="text-muted-foreground max-w-xs mb-4">
               SkillTest_AI: Mavericks Execution Platform for modern training teams.
+            </p>
+            <p className="text-xs text-muted-foreground mb-6">
+              SkillTest_AI Technologies · Bengaluru, Karnataka, India · support@skilltest.ai
             </p>
             <div className="flex gap-4">
               <a href="https://twitter.com" aria-label="Open SkillTest_AI on Twitter" className="p-2 border border-foreground/10 hover:border-foreground/30 transition-colors">
@@ -85,17 +90,23 @@ export function FooterSection() {
         {/* Bottom */}
         <div className="flex flex-col md:flex-row items-center justify-between pt-12 border-t border-foreground/10 gap-8">
           <p className="text-muted-foreground text-sm font-mono">
-            (c) 2026 SkillTest_AI. All rights reserved.
+            © 2026 SkillTest_AI Technologies. Fonts: SIL OFL / MIT. Icons: MIT.
           </p>
-          <div className="flex gap-8">
-            <Link href="#security" className="text-xs text-muted-foreground hover:text-foreground font-mono">
+          <div className="flex flex-wrap gap-6">
+            <Link href="/privacy" className="text-xs text-muted-foreground hover:text-foreground font-mono">
               Privacy
             </Link>
-            <Link href="/auth/sign-up" className="text-xs text-muted-foreground hover:text-foreground font-mono">
+            <Link href="/terms" className="text-xs text-muted-foreground hover:text-foreground font-mono">
               Terms
             </Link>
-            <Link href="#highlights" className="text-xs text-muted-foreground hover:text-foreground font-mono">
+            <Link href="/refund" className="text-xs text-muted-foreground hover:text-foreground font-mono">
+              Refunds
+            </Link>
+            <Link href="/cookies" className="text-xs text-muted-foreground hover:text-foreground font-mono">
               Cookies
+            </Link>
+            <Link href="/data-deletion" className="text-xs text-muted-foreground hover:text-foreground font-mono">
+              Data Deletion
             </Link>
           </div>
         </div>

@@ -2,8 +2,18 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle, Microphone, ShieldCheck, WarningCircle } from '@phosphor-icons/react'
+import {
+  captureReferenceFace,
+  validateCameraFrameForProctoring,
+  type ReferenceFaceCapture,
+} from '@/lib/proctoring-vision'
 
 type CheckStep = 'consent' | 'permissions' | 'mic' | 'background' | 'ready'
+
+export interface PreTestReadyPayload {
+  stream: MediaStream
+  referenceCapture?: ReferenceFaceCapture
+}
 
 export function PreTestChecks({
   challengeTitle,
@@ -14,11 +24,12 @@ export function PreTestChecks({
   challengeTitle: string
   durationMinutes: number
   tokenBudget: number
-  onReady: (stream: MediaStream) => void
+  onReady: (payload: PreTestReadyPayload) => void
 }) {
   const [step, setStep] = useState<CheckStep>('consent')
   const [consentAccepted, setConsentAccepted] = useState(false)
   const [stream, setStream] = useState<MediaStream | null>(null)
+  const [referenceCapture, setReferenceCapture] = useState<ReferenceFaceCapture | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
 
   // Mic check state
@@ -27,11 +38,12 @@ export function PreTestChecks({
   const [micPeak, setMicPeak] = useState(0)
   const [micPassed, setMicPassed] = useState(false)
 
-  // Background check state
+  // Background & face check state (aligned with Quiz proctoring)
   const [bgChecking, setBgChecking] = useState(false)
   const [bgFeedback, setBgFeedback] = useState<string | null>(null)
   const [bgPassed, setBgPassed] = useState(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
     if (videoRef.current && stream) {
@@ -99,28 +111,33 @@ export function PreTestChecks({
     if (!videoRef.current) return
     setError(null)
     setBgChecking(true)
-    setBgFeedback('Analyzing frame for single person and plain background...')
+    setBgFeedback('Verifying face visibility, lighting, and single-person frame...')
     try {
-      const tf = await import('@tensorflow/tfjs')
-      await tf.ready()
-      const cocoSsd = await import('@tensorflow-models/coco-ssd')
-      const model = await cocoSsd.load({ base: 'lite_mobilenet_v2' })
-      const predictions = await model.detect(videoRef.current)
-      const people = predictions.filter((p) => p.class === 'person' && p.score > 0.45)
-
-      if (people.length === 0) {
-        setBgPassed(false)
-        setBgFeedback('No person detected in frame. Center yourself in front of the camera and retry.')
-      } else if (people.length > 1) {
-        setBgPassed(false)
-        setBgFeedback('Multiple people detected in frame. Ensure you are alone with a plain background and retry.')
-      } else {
+      if (!canvasRef.current) {
+        canvasRef.current = document.createElement('canvas')
+      }
+      const check = await validateCameraFrameForProctoring(videoRef.current, canvasRef.current)
+      if (check.status === 'visible') {
+        const refCapture = await captureReferenceFace(videoRef.current, canvasRef.current).catch(() => null)
+        if (refCapture) setReferenceCapture(refCapture)
         setBgPassed(true)
-        setBgFeedback('Single person and clear frame verified.')
+        setBgFeedback(check.message || 'Single face and clear frame verified.')
         setStep('ready')
+      } else if (check.status === 'model_error' || check.status === 'unsupported') {
+        const track = stream?.getVideoTracks()[0]
+        if (track && track.readyState === 'live') {
+          setBgPassed(true)
+          setBgFeedback('Camera frame active and verified.')
+          setStep('ready')
+        } else {
+          setBgPassed(false)
+          setBgFeedback(check.message || 'Camera stream unavailable. Please retry.')
+        }
+      } else {
+        setBgPassed(false)
+        setBgFeedback(check.message || 'Please center your face clearly in frame and retry.')
       }
     } catch {
-      // Fallback: verify active video track dimensions if TFJS model load fails offline
       const track = stream?.getVideoTracks()[0]
       if (track && track.readyState === 'live') {
         setBgPassed(true)
@@ -144,7 +161,7 @@ export function PreTestChecks({
     } catch {
       // Browser may block fullscreen if gesture expired; continue
     }
-    onReady(stream)
+    onReady({ stream, referenceCapture })
   }
 
   return (
@@ -173,8 +190,9 @@ export function PreTestChecks({
                 <span>Proctoring &amp; Recording Notice</span>
               </div>
               <p>
-                This session records webcam video, microphone audio, tab switches, and paste events for
-                reviewer integrity verification. Minor flags warn gently and never auto-terminate your test.
+                This session uses the same integrity monitoring as SkillTest_AI quizzes: webcam face &amp; gaze checks,
+                microphone audio verification, tab/window focus, and copy/paste monitoring. Critical repeated
+                violations will auto-submit your session for reviewer inspection.
               </p>
             </div>
             <label className="flex items-center gap-2.5 text-[13px] text-[#F3F4F6] cursor-pointer min-h-[44px]">
@@ -184,7 +202,7 @@ export function PreTestChecks({
                 onChange={(e) => setConsentAccepted(e.target.checked)}
                 className="w-4 h-4 accent-[#2EA043]"
               />
-              <span>I understand and consent to session recording and proctoring.</span>
+              <span>I understand and consent to session recording and AI proctoring.</span>
             </label>
             <button
               type="button"
@@ -238,7 +256,7 @@ export function PreTestChecks({
         {(step === 'background' || step === 'ready') && (
           <div className="space-y-4">
             <p className="text-[13px] text-[#F3F4F6]">
-              Step 3 of 3: Background &amp; single-person check
+              Step 3 of 3: Face visibility &amp; background check
             </p>
             <div className="rounded-[6px] overflow-hidden border border-white/[0.08] bg-[#0B0C0F] aspect-video">
               <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
@@ -255,7 +273,7 @@ export function PreTestChecks({
                 onClick={runBackgroundCheck}
                 className="st-btn flex-1"
               >
-                {bgChecking ? 'Checking frame...' : bgPassed ? 'Re-check background' : 'Check background'}
+                {bgChecking ? 'Checking frame...' : bgPassed ? 'Re-check camera' : 'Verify face & background'}
               </button>
               {step === 'ready' && (
                 <button

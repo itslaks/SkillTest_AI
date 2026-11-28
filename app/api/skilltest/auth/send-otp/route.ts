@@ -33,8 +33,12 @@ export async function POST(req: NextRequest) {
     })
 
     if (!sent) {
-      // Fallback: Supabase OTP
-      await sendSupabaseOTP(email)
+      try {
+        await sendSupabaseOTP(email)
+      } catch (fallbackErr: any) {
+        console.error('[send-otp] Both primary mailer and Supabase OTP failed:', fallbackErr?.message)
+        return err('Unable to deliver verification code right now. Please check email configuration or try again.', 503)
+      }
     }
 
     return ok({ status: 'otp_sent', email, dev_bypass: false })

@@ -84,7 +84,9 @@ function VerifyForm() {
         body: JSON.stringify({ email, code }),
       })
       setAuthToken(res.access_token, res.profile)
-      router.push(roleHomePath(res.profile))
+      const redirectTo = searchParams.get('redirect')
+      const safeRedirect = redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : null
+      router.push(safeRedirect || roleHomePath(res.profile))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed.')
     } finally {

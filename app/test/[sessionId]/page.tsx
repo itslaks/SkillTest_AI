@@ -3,9 +3,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { apiFetch, getAuthToken } from '@/lib/skilltest/api'
-import { PreTestChecks } from '@/components/skilltest/PreTestChecks'
+import { PreTestChecks, type PreTestReadyPayload } from '@/components/skilltest/PreTestChecks'
 import { ProctorMonitor } from '@/components/skilltest/ProctorMonitor'
 import { TestWorkspace, type SessionPayload } from '@/components/skilltest/TestWorkspace'
+import type { ReferenceFaceCapture } from '@/lib/proctoring-vision'
 
 export default function TestSessionPage() {
   const params = useParams<{ sessionId: string }>()
@@ -14,6 +15,7 @@ export default function TestSessionPage() {
 
   const [sessionData, setSessionData] = useState<SessionPayload | null>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
+  const [referenceCapture, setReferenceCapture] = useState<ReferenceFaceCapture | undefined>(undefined)
   const [ready, setReady] = useState(false)
   const [proctorStatus, setProctorStatus] = useState<'active' | 'warning' | 'idle'>('idle')
   const [pasteTrigger, setPasteTrigger] = useState<{ size: number; seq: number } | null>(null)
@@ -39,8 +41,9 @@ export default function TestSessionPage() {
   }, [sessionId, router])
 
   const handleReady = useCallback(
-    async (mediaStream: MediaStream) => {
+    async ({ stream: mediaStream, referenceCapture: refCap }: PreTestReadyPayload) => {
       setStream(mediaStream)
+      setReferenceCapture(refCap)
       await apiFetch(`/sessions/${sessionId}/begin`, { method: 'POST' })
       const refreshed = await apiFetch<SessionPayload>(`/sessions/${sessionId}`)
       setSessionData(refreshed)
@@ -158,12 +161,17 @@ export default function TestSessionPage() {
       <ProctorMonitor
         sessionId={sessionId}
         stream={stream}
+        referenceCapture={referenceCapture}
         config={{
           gaze_away_seconds: (sessionData.config as unknown as { gaze_away_seconds?: number }).gaze_away_seconds || 5,
           proctor_sensitivity: (sessionData.config as unknown as { proctor_sensitivity?: string }).proctor_sensitivity || 'medium',
           proctor_confirm_frames: (sessionData.config as unknown as { proctor_confirm_frames?: number }).proctor_confirm_frames || 3,
         }}
         onStatusChange={setProctorStatus}
+        onAutoSubmit={() => {
+          const latestRev = sessionData.revisions[sessionData.revisions.length - 1]?.code || ''
+          handleSubmitSession(latestRev)
+        }}
         pasteTrigger={pasteTrigger}
       />
     </>

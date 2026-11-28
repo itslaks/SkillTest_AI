@@ -29,6 +29,12 @@ export function SkilltestShell({
   return (
     <SkilltestProviders>
       <div className="skilltest-theme flex flex-col min-h-screen">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-[6px] focus:bg-[#2EA043] focus:text-white focus:text-[13px] focus:font-medium"
+        >
+          Skip to main content
+        </a>
         <header className="st-safe-top sticky top-0 z-30 h-14 border-b border-white/[0.08] bg-[#0B0C0F] px-4 md:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link
@@ -111,9 +117,22 @@ export function SkilltestShell({
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-6 py-6">
+        <main id="main-content" className="flex-1 w-full max-w-[1440px] mx-auto px-4 md:px-6 py-6">
           {children}
         </main>
+
+        <footer className="border-t border-white/[0.08] bg-[#0B0C0F] px-4 md:px-6 py-4 text-[12px] text-[#9CA3AF]">
+          <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <span>© 2026 SkillTest_AI · Mavericks Execution Platform</span>
+            <nav className="flex flex-wrap items-center gap-4" aria-label="Legal">
+              <Link href="/privacy" className="hover:text-[#F3F4F6] transition-colors">Privacy</Link>
+              <Link href="/terms" className="hover:text-[#F3F4F6] transition-colors">Terms</Link>
+              <Link href="/refund" className="hover:text-[#F3F4F6] transition-colors">Refunds</Link>
+              <Link href="/cookies" className="hover:text-[#F3F4F6] transition-colors">Cookies</Link>
+              <Link href="/data-deletion" className="hover:text-[#F3F4F6] transition-colors">Data Deletion</Link>
+            </nav>
+          </div>
+        </footer>
 
         <CommandMenu role={role} />
       </div>

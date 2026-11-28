@@ -3,8 +3,9 @@ import type { Metadata } from 'next'
 import { Instrument_Sans, Instrument_Serif, JetBrains_Mono } from 'next/font/google'
 import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
-import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from '@/components/ui/toaster'
+import { CookieConsentBanner } from '@/components/legal/cookie-consent-banner'
+import { ConsentAnalytics } from '@/components/legal/consent-analytics'
 import { PRODUCT_NAME } from '@/lib/branding'
 import './globals.css'
 import '@/styles/skilltest.css'
@@ -45,9 +46,16 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${instrumentSans.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} ${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="font-sans antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-3 focus:py-2 focus:rounded-md focus:bg-foreground focus:text-primary-foreground focus:text-xs focus:font-medium"
+        >
+          Skip to main content
+        </a>
         {children}
         <Toaster />
-        {isVercelDeployment && <Analytics />}
+        <CookieConsentBanner />
+        <ConsentAnalytics enabled={isVercelDeployment} />
       </body>
     </html>
   )

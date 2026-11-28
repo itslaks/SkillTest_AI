@@ -11,6 +11,7 @@ import {
   splitFullName,
 } from '@/lib/coding-test-profile'
 import { sendEmail } from '@/lib/skilltest/email'
+import { getSiteUrl } from '@/lib/security/env'
 
 // Token budgets per difficulty
 const TOKEN_BUDGETS = { easy: 4000, medium: 12000, hard: 16000 }
@@ -436,7 +437,7 @@ export async function assignCodingTest(challengeId: string, candidateEmails: str
       // Send notification email
       const candidateName = tmsProfile?.full_name?.split(' ')[0] || 'Candidate'
       const dueStr = dueAt ? ` (Due: ${new Date(dueAt).toLocaleDateString()})` : ''
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || ''
+      const siteUrl = getSiteUrl().replace(/\/$/, '')
       await sendEmail({
         toEmail: email,
         subject: `SkillTest_AI: Coding Assessment Assigned — ${ch?.title || 'New Challenge'}`,

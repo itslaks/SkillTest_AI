@@ -10,6 +10,8 @@ export default function RegisterPage() {
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [confirmedAge, setConfirmedAge] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null)
@@ -18,6 +20,14 @@ export default function RegisterPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    if (!acceptedTerms) {
+      setError('Please accept the Terms of Service and Privacy Policy.')
+      return
+    }
+    if (!confirmedAge) {
+      setError('Please confirm that you are at least 16 years old.')
+      return
+    }
     setLoading(true)
     try {
       const res = await apiFetch<{ status: string; email: string; dev_verify_url?: string | null }>(
@@ -139,12 +149,11 @@ export default function RegisterPage() {
 
           <div className="space-y-1.5">
             <label htmlFor="reg-phone" className="block text-[12px] font-medium text-[#9CA3AF]">
-              Phone number
+              Phone number <span className="text-[#949BA8]">(optional)</span>
             </label>
             <input
               id="reg-phone"
               type="tel"
-              required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+1 555 0199"
@@ -152,7 +161,39 @@ export default function RegisterPage() {
             />
           </div>
 
-          <button type="submit" disabled={loading} className="st-btn st-btn-primary w-full">
+          <div className="space-y-2.5 text-[12px] text-[#9CA3AF]">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#2EA043]"
+              />
+              <span>
+                I agree to the{' '}
+                <Link href="/terms" className="text-[#F3F4F6] underline underline-offset-2">Terms of Service</Link>,{' '}
+                <Link href="/privacy" className="text-[#F3F4F6] underline underline-offset-2">Privacy Policy</Link>, and{' '}
+                <Link href="/cookies" className="text-[#F3F4F6] underline underline-offset-2">Cookie Policy</Link>.
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={confirmedAge}
+                onChange={(e) => setConfirmedAge(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#2EA043]"
+              />
+              <span>
+                I confirm I am at least 16 years old (or the minimum legal age in my jurisdiction).
+              </span>
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading || !acceptedTerms || !confirmedAge}
+            className="st-btn st-btn-primary w-full"
+          >
             <span>{loading ? 'Registering...' : 'Register'}</span>
             <ArrowRight size={15} weight="regular" />
           </button>

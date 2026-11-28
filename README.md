@@ -107,29 +107,37 @@ SkillTest_AI/
 |
 +-- app/                      FRONTEND - Next.js pages + API routes
 |   +-- api/                   <- REST endpoints (AI, proctoring, exports, imports)
-|   +-- auth/                  <- Login, sign-up, reset password
-|   +-- employee/              <- Employee workspace (quizzes, badges, training)
-|   +-- manager/               <- Manager workspace (quizzes, analytics, integrity)
+|   |   +-- skilltest/         <- Coding-test API routes (auth, admin, candidate, reviewer, sessions)
+|   |   +-- privacy/           <- Data deletion & email unsubscribe endpoints
+|   +-- auth/                  <- Supabase auth (login, sign-up, reset password, callback)
+|   +-- login/ - register/ - verify/ - onboarding/ <- Passwordless OTP skilltest flow
+|   +-- employee/              <- Employee workspace (quizzes, coding-tests, badges, training)
+|   +-- manager/               <- Manager workspace (quizzes, coding-tests, analytics, integrity)
+|   +-- candidate/ - reviewer/ - admin/ - test/[sessionId]/ <- Coding assessment portals & IDE
 |   +-- certificates/          <- Public certificate viewer
+|   +-- privacy/ - terms/ - refund/ - cookies/ - data-deletion/ - unsubscribe/ <- Legal & compliance
 |
 +-- components/               FRONTEND - Reusable React components
 |   +-- ui/                    <- Base shadcn/Radix components (50+)
 |   +-- manager/               <- Manager-specific widgets
-|   +-- employee/              <- Employee-specific widgets
+|   +-- employee/              <- Employee-specific widgets (incl. ViolationToast, start-coding-test-button)
+|   +-- skilltest/             <- Coding-test IDE, PreTestChecks, ProctorMonitor, SkilltestShell
+|   +-- legal/                 <- CookieConsentBanner, ConsentAnalytics, LegalPageShell
 |   +-- avatar/ - landing/ - quiz/ - certificates/ - ...
 |
 +-- lib/                      BACKEND - Business logic & utilities
-|   +-- actions/               <- Next.js server actions (form handlers)
+|   +-- actions/               <- Next.js server actions (auth, employee, manager, coding-tests, training)
 |   +-- backend/               <- Controllers -> Services -> Repositories
 |   |   +-- controllers/       <- Route orchestration
 |   |   +-- services/          <- Business rules
 |   |   +-- repositories/      <- Database queries
-|   +-- security/              <- Zod validation, rate limiting
+|   +-- skilltest/             <- Coding-test auth, db, unified email, llm, sandbox, scoring
+|   +-- security/              <- Zod validation, rate limiting, env URL helpers
 |   +-- supabase/              <- DB client helpers
-|   +-- proctoring.ts          <- Risk weights & thresholds
+|   +-- proctoring.ts          <- Shared risk weights & auto-submit thresholds (Quiz + Coding)
 |   +-- proctoring-server.ts   <- Server-side session & evidence
-|   +-- proctoring-vision.ts   <- Browser TensorFlow detection
-|   +-- email.ts               <- Email builder (SMTP / Resend)
+|   +-- proctoring-vision.ts   <- Browser BlazeFace + FaceMesh + COCO-SSD + DOM proctoring
+|   +-- email.ts               <- Unified Email builder (SMTP / Resend) with List-Unsubscribe
 |   +-- rbac.ts                <- Role access control
 |
 +-- database/                 DATABASE - All SQL and seed files
@@ -137,6 +145,9 @@ SkillTest_AI/
 |   +-- seeds/                 <- Seed data and fixture generators
 |   +-- fixes/                 <- One-off patches (already applied)
 |
++-- supabase/                 SUPABASE - Additional SQL migrations (incl. st_* coding schema)
++-- backend/                  OPTIONAL - Legacy FastAPI backend reference
++-- sandbox/                  SANDBOX - Isolated Docker code runner
 +-- docs/                     DOCUMENTATION
 |   +-- ARCHITECTURE.md        <- Full architecture with flow diagrams
 |   +-- SETUP.md               <- Step-by-step local setup
@@ -145,8 +156,10 @@ SkillTest_AI/
 |
 +-- hooks/                     <- Custom React hooks
 +-- public/                    <- Static assets + import templates
-+-- styles/                    <- Global CSS
++-- styles/                    <- Global CSS + styles/skilltest.css
++-- proxy.ts                   <- Edge rate-limiting, session checks & redirect handling
 +-- README.md                  <- You are here
++-- SKILLTEST_README.md        <- Coding-assessment module guide
 ```
 
 > **Note for new developers:** Next.js requires `app/`, `components/`, `lib/` at the root level - these cannot be nested inside a subdirectory. The `database/` folder holds all SQL; the `docs/` folder explains everything else.
@@ -308,6 +321,9 @@ npm run dev
 | `/employee/quizzes` | All assigned quizzes |
 | `/employee/quizzes/[id]` | Quiz player (with AI proctoring) |
 | `/employee/quizzes/[id]/results` | Score, certificate, feedback |
+| `/employee/coding-tests` | Assigned & practice AI coding challenges |
+| `/test/[sessionId]` | Live Monaco coding workspace with shared quiz-grade AI proctoring |
+| `/candidate/reports/[sessionId]` | 40/10/30/20 coding assessment scorecard & feedback |
 | `/employee/badges` | Badge collection |
 | `/employee/leaderboard` | Live + cumulative rankings |
 | `/employee/training` | Assigned training batches |
@@ -317,6 +333,9 @@ npm run dev
 |-------|-----------|
 | `/manager/quizzes` | Quiz management (create, edit, assign) |
 | `/manager/quizzes/new` | Create quiz (manual, AI, or file upload) |
+| `/manager/coding-tests` | Coding test management & candidate assignment |
+| `/manager/coding-tests/new` | Create coding challenge (Manual, AI Generate, or File Import) |
+| `/reviewer` | Coding-test reviewer portal & Excel export |
 | `/manager/employees` | Employee management + domain import |
 | `/manager/integrity` | AI proctoring review center |
 | `/manager/analytics` | AI-powered batch and quiz insights |
@@ -324,12 +343,14 @@ npm run dev
 | `/manager/reports` | Excel / PDF report downloads |
 | `/manager/compliance` | BRD evidence workbook |
 
-### Auth
+### Auth & Legal
 | Route | What it is |
 |-------|-----------|
-| `/auth/login` | Sign in |
-| `/auth/sign-up` | Register |
+| `/auth/login` · `/login` | Sign in (Supabase password / OTP) |
+| `/auth/sign-up` · `/register` | Register (with Terms, Privacy & 16+ age consent) |
 | `/auth/reset-password` | Password reset |
+| `/privacy` · `/terms` · `/refund` · `/cookies` | Legal policies |
+| `/data-deletion` · `/unsubscribe` | GDPR/CCPA data deletion & email preferences |
 
 ---
 
@@ -513,8 +534,10 @@ Use this only for a stuck deleted employee email. The script uses the Supabase A
 - **Automated Bug Injection, Fast Submission & Rich Scorecard Emails**:
   - On first full public test pass, the server injects a deterministic bug mutation and transitions the session to debug mode.
   - Parallelized submission pipeline (`/api/skilltest/sessions/[sessionId]/submit`) with safe auto-submit redirect and a **styled HTML scorecard report email** sent to the candidate.
-- **ML Proctoring & Role Display**:
-  - `ProctorMonitor` downscales video frames to a `256x192` offscreen canvas before TensorFlow.js COCO-SSD inference to eliminate editor lag, and enforces strict **2-frame multiple-person detection** with a persistent alert banner.
+- **ML Proctoring, Compliance & Unified Mailer**:
+  - Coding tests (`/test/[sessionId]`) now use the same `lib/proctoring-vision.ts` (BlazeFace + FaceMesh + COCO-SSD + DOM listeners + reference face-match) and `lib/proctoring.ts` risk scoring / auto-submit thresholds as quizzes, with `ViolationToast` alerts and `/api/skilltest/sessions/[sessionId]/proctor-event` persistence.
+  - `lib/skilltest/email.ts` delegates to `lib/email.ts` (supporting both SMTP and Resend) with `getSiteUrl()` links and `List-Unsubscribe` headers.
+  - Added `/privacy`, `/terms`, `/refund`, `/cookies`, `/data-deletion`, `/unsubscribe`, consent-gated analytics (`components/legal/consent-analytics.tsx`), and equal-choice cookie banner (`components/legal/cookie-consent-banner.tsx`).
   - Standardized role display: **Candidate** shows email only (no role label); **Admin** and **Reviewer** show `<email> · Admin` / `<email> · Reviewer`.
 
 ---

@@ -401,7 +401,7 @@ export default async function AssessmentIntegrityPage() {
                   <div className="relative aspect-video overflow-hidden rounded-xl border border-white/10 bg-zinc-900">
                     {latestEvidence ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={latestEvidence} alt="" className="h-full w-full object-cover" />
+                      <img src={latestEvidence} alt="Latest proctoring evidence snapshot" className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full items-center justify-center text-zinc-600">
                         <Camera className="h-7 w-7" />

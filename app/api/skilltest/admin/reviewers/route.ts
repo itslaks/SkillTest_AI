@@ -3,6 +3,7 @@ import { ok, err, handleError, crypto_uuid } from '@/lib/skilltest/helpers'
 import { requireAuth, createSupabaseUser, issueVerifyToken } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
 import { sendEmail } from '@/lib/skilltest/email'
+import { getSiteUrl } from '@/lib/security/env'
 import type { StProfile } from '@/lib/skilltest/db'
 
 function serializeReviewer(r: StProfile) {
@@ -42,8 +43,8 @@ export async function POST(req: NextRequest) {
     await svc().from('st_profiles').insert(reviewer)
 
     const verifyToken = await issueVerifyToken(reviewer as StProfile)
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || ''
-    const verifyUrl = `${appUrl.replace(/\/$/, '')}/login?verify_token=${verifyToken}`
+    const appUrl = getSiteUrl().replace(/\/$/, '')
+    const verifyUrl = `${appUrl}/login?verify_token=${verifyToken}`
 
     await sendEmail({
       toEmail: email,

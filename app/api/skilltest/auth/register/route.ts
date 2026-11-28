@@ -3,6 +3,7 @@ import { ok, err, handleError, crypto_uuid } from '@/lib/skilltest/helpers'
 import { createSupabaseUser, storeOTP, verifyOTP, verifySupabaseOTP, issueVerifyToken, requireAuth } from '@/lib/skilltest/auth'
 import { svc, dbList } from '@/lib/skilltest/db'
 import { sendEmail } from '@/lib/skilltest/email'
+import { getSiteUrl } from '@/lib/security/env'
 
 // POST /api/skilltest/auth/register
 export async function POST(req: NextRequest) {
@@ -33,8 +34,8 @@ export async function POST(req: NextRequest) {
 
     const profile = { id, email, role: 'candidate', first_name: first_name.trim(), last_name: last_name.trim(), phone, skills: [], onboarded: false, active: true, email_verified: false }
     const verifyToken = await issueVerifyToken(profile as Parameters<typeof issueVerifyToken>[0])
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || ''
-    const verifyUrl = `${appUrl.replace(/\/$/, '')}/login?verify_token=${verifyToken}`
+    const appUrl = getSiteUrl().replace(/\/$/, '')
+    const verifyUrl = `${appUrl}/login?verify_token=${verifyToken}`
 
     const sent = await sendEmail({
       toEmail: email,
