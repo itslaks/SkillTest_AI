@@ -343,10 +343,59 @@ export function TestWorkspace({
   }
 
   const availableLanguages = useMemo(() => {
-    const base = ['python', 'javascript', 'typescript', 'java', 'cpp']
+    const base = [
+      'python',
+      'c',
+      'cpp',
+      'java',
+      'javascript',
+      'typescript',
+      'scala',
+      'go',
+      'rust',
+      'csharp',
+      'kotlin',
+      'swift',
+      'ruby',
+      'php',
+    ]
     const fromCh = Array.isArray(data.challenge.languages) ? data.challenge.languages : []
     return Array.from(new Set([...fromCh, ...base]))
   }, [data.challenge.languages])
+
+  const LANGUAGE_LABELS: Record<string, string> = {
+    python: 'Python',
+    c: 'C',
+    cpp: 'C++',
+    java: 'Java',
+    javascript: 'JavaScript',
+    typescript: 'TypeScript',
+    scala: 'Scala',
+    go: 'Go',
+    rust: 'Rust',
+    csharp: 'C#',
+    kotlin: 'Kotlin',
+    swift: 'Swift',
+    ruby: 'Ruby',
+    php: 'PHP',
+  }
+
+  const DEFAULT_STARTERS: Record<string, string> = {
+    python: 'def solve(*args, **kwargs):\n    # Write your solution here\n    pass\n',
+    c: '#include <stdio.h>\n\nint main() {\n    // Write your solution here\n    return 0;\n}\n',
+    cpp: '#include <iostream>\nusing namespace std;\n\nint main() {\n    // Write your solution here\n    return 0;\n}\n',
+    java: 'public class Main {\n    public static void main(String[] args) {\n        // Write your solution here\n    }\n}\n',
+    javascript: 'function solve(...args) {\n  // Write your solution here\n}\nmodule.exports = { solve };\n',
+    typescript: 'function solve(...args: any[]): any {\n  // Write your solution here\n}\n',
+    scala: 'object Main extends App {\n  // Write your solution here\n}\n',
+    go: 'package main\nimport "fmt"\n\nfunc main() {\n    fmt.Println("ready")\n}\n',
+    rust: 'fn main() {\n    // Write your solution here\n}\n',
+    csharp: 'using System;\n\nclass Program {\n    static void Main() {\n        // Write your solution here\n    }\n}\n',
+    kotlin: 'fun main() {\n    // Write your solution here\n}\n',
+    swift: 'import Foundation\n// Write your solution here\n',
+    ruby: 'def solve(*args)\n  # Write your solution here\nend\n',
+    php: '<?php\nfunction solve(...$args) {\n    // Write your solution here\n}\n',
+  }
 
   const budgetExhausted = tokensUsed >= data.session.token_budget
   const lastTurn = turns[turns.length - 1]
@@ -449,15 +498,15 @@ export function TestWorkspace({
                 onChange={(e) => {
                   const nextLang = e.target.value
                   setLanguage(nextLang)
-                  if (data.challenge.starter_code[nextLang] && revisions.length <= 1) {
-                    setCode(data.challenge.starter_code[nextLang])
+                  if (revisions.length <= 1) {
+                    setCode(data.challenge.starter_code[nextLang] || DEFAULT_STARTERS[nextLang] || '')
                   }
                 }}
-                className="st-input py-1 min-h-[30px] text-[12px] max-w-[120px]"
+                className="st-input py-1 min-h-[30px] text-[12px] max-w-[125px]"
               >
                 {availableLanguages.map((l) => (
                   <option key={l} value={l}>
-                    {l}
+                    {LANGUAGE_LABELS[l] || l}
                   </option>
                 ))}
               </select>

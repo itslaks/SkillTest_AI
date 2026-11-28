@@ -299,7 +299,7 @@ export default function NewCodingTestPage() {
         difficulty,
         statement: statement.trim(),
         constraints,
-        languages: ['python', 'javascript', 'typescript', 'java', 'cpp'],
+        languages: ['python', 'c', 'cpp', 'java', 'javascript', 'typescript', 'scala', 'go', 'rust', 'csharp', 'kotlin', 'swift', 'ruby', 'php'],
         time_limit_minutes: Number(timeLimit) || 30,
         token_budget: Number(tokenBudget) || 12000,
         starter_code: {

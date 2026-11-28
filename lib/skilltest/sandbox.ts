@@ -297,8 +297,17 @@ async function runViaWandbox(language: string, script: string): Promise<{ stdout
     python: 'cpython-3.12.7',
     javascript: 'nodejs-20.17.0',
     typescript: 'typescript-5.6.2',
-    java: 'openjdk-jdk-22+36',
+    c: 'gcc-head-c',
     cpp: 'gcc-head',
+    java: 'openjdk-jdk-22+36',
+    scala: 'scala-3.3.3',
+    go: 'go-1.23.2',
+    rust: 'rust-1.82.0',
+    csharp: 'mono-6.12.0.199',
+    kotlin: 'kotlin-2.0.20',
+    swift: 'swift-6.0',
+    ruby: 'ruby-3.3.5',
+    php: 'php-8.3.12',
   }
   const compiler = compilerMap[language] || 'cpython-3.12.7'
   const res = await fetch('https://wandbox.org/api/compile.json', {

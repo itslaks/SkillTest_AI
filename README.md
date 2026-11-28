@@ -498,4 +498,25 @@ Use this only for a stuck deleted employee email. The script uses the Supabase A
 
 ---
 
+## Recent Platform Updates (AI Coding Assessment & Proctoring)
+
+- **AI Coding Assessment Studio (`/manager/coding-tests`, `/manager/coding-tests/new`)**:
+  - Create coding challenges via **Manual Builder**, **AI Generate** (natural-language prompt to full challenge + tests + bug mutation), or **File Import** (`CSV`, `TXT`, `PDF`, `XLSX`, `JSON`).
+  - Assign coding tests via searchable **multi-candidate dropdown** with due dates, triggering non-blocking **HTML assignment emails** and in-app `training_notifications`.
+- **Multi-Language Live Coding Workspace (`/test/[sessionId]`)**:
+  - Supports **Python, C, C++, Java, JavaScript, TypeScript, Scala, Go, Rust, C#, Kotlin, Swift, Ruby, and PHP** in Monaco Editor with language-specific starter code.
+  - Toggleable **Workspace Sidebar** (expanded by default) with **Prompt History** previews, token usage bars, and one-click scroll-to-turn navigation.
+  - Fast **Sandbox Execution**: in-process Node `vm` execution for JavaScript, local Python subprocess, and Wandbox multi-language compiler fallback with normalized input/expected comparison.
+- **Difficulty-Scaled AI Token Budgets & Multi-Provider LLM Routing**:
+  - Token budgets scale by difficulty: **Easy = 4,000**, **Medium = 12,000**, **Hard = 16,000**, tracked via a live token meter.
+  - Auto-routes `gsk_...` keys to **Groq** (`llama-3.3-70b-versatile`), `AIza...` keys to **Gemini** (`gemini-2.5-flash`), and `sk-...` keys to **OpenAI** (`gpt-4o-mini`) with automatic cross-provider fallback.
+- **Automated Bug Injection, Fast Submission & Rich Scorecard Emails**:
+  - On first full public test pass, the server injects a deterministic bug mutation and transitions the session to debug mode.
+  - Parallelized submission pipeline (`/api/skilltest/sessions/[sessionId]/submit`) with safe auto-submit redirect and a **styled HTML scorecard report email** sent to the candidate.
+- **ML Proctoring & Role Display**:
+  - `ProctorMonitor` downscales video frames to a `256x192` offscreen canvas before TensorFlow.js COCO-SSD inference to eliminate editor lag, and enforces strict **2-frame multiple-person detection** with a persistent alert banner.
+  - Standardized role display: **Candidate** shows email only (no role label); **Admin** and **Reviewer** show `<email> · Admin` / `<email> · Reviewer`.
+
+---
+
 **Built for training teams that need execution, evidence, and insight in one place.**

@@ -35,7 +35,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       challenge: ch ? {
         id: ch.id, slug: ch.slug, title: ch.title, difficulty: ch.difficulty, statement: ch.statement,
         constraints: ch.constraints ?? [],
-        languages: Array.from(new Set([...(ch.languages ?? []), 'python', 'javascript', 'typescript', 'java', 'cpp'])),
+        languages: Array.from(new Set([
+          ...(ch.languages ?? []),
+          'python', 'c', 'cpp', 'java', 'javascript', 'typescript', 'scala', 'go', 'rust', 'csharp', 'kotlin', 'swift', 'ruby', 'php',
+        ])),
         starter_code: ch.starter_code ?? {},
         sample_io: ch.sample_io ?? [], time_limit_minutes: ch.time_limit_minutes, token_budget: ch.token_budget,
       } : null,
