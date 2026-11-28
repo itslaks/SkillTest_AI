@@ -511,19 +511,36 @@ export async function aiGenerateCodingChallenge(prompt: string, difficulty: 'eas
       purpose: 'admin',
       systemPrompt,
       messages: [{ role: 'user', content: `Create a ${difficulty} difficulty coding challenge about: ${prompt}. Include exactly 3 public and 3 hidden test cases with real JSON inputs and expected outputs.` }],
-      maxTokens: 2000,
-      temperature: 0.4,
+      maxTokens: 3200,
+      temperature: 0.2,
+      jsonMode: true,
     })
 
     if (!res) return { error: 'AI generation failed. Check GEMINI_API_KEY or OPENAI_API_KEY configuration.' }
 
-    let cleaned = res.text.replace(/```json?\s*/gi, '').replace(/```/g, '').trim()
+    let cleaned = res.text
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/```json?\s*/gi, '')
+      .replace(/```/g, '')
+      .trim()
     const firstBrace = cleaned.indexOf('{')
     const lastBrace = cleaned.lastIndexOf('}')
     if (firstBrace !== -1 && lastBrace > firstBrace) {
       cleaned = cleaned.slice(firstBrace, lastBrace + 1)
     }
-    const parsed = JSON.parse(cleaned)
+    // Remove trailing commas before } or ] that LLMs occasionally emit
+    cleaned = cleaned.replace(/,\s*([}\]])/g, '$1')
+
+    let parsed: any
+    try {
+      parsed = JSON.parse(cleaned)
+    } catch {
+      // Escape unescaped literal newlines/tabs inside JSON strings and retry parse
+      const repaired = cleaned.replace(/"(?:\\.|[^"\\])*"/g, (m) =>
+        m.replace(/\r/g, '').replace(/\n/g, '\\n').replace(/\t/g, '\\t'),
+      )
+      parsed = JSON.parse(repaired)
+    }
 
     const tokenBudget = difficulty === 'easy' ? TOKEN_BUDGETS.easy : difficulty === 'hard' ? TOKEN_BUDGETS.hard : TOKEN_BUDGETS.medium
 

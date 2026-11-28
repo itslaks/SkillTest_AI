@@ -30,7 +30,8 @@ async function callGemini(
   systemPrompt: string,
   messages: { role: string; content: string }[],
   maxTokens: number,
-  temperature: number
+  temperature: number,
+  jsonMode = false
 ): Promise<LLMResult> {
   // Use Gemini REST API (no SDK needed in Edge-compatible TS)
   const contents = messages.map((m) => ({
@@ -40,7 +41,11 @@ async function callGemini(
   const body = {
     system_instruction: { parts: [{ text: systemPrompt }] },
     contents,
-    generationConfig: { maxOutputTokens: maxTokens, temperature },
+    generationConfig: {
+      maxOutputTokens: maxTokens,
+      temperature,
+      ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
+    },
   }
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
   const res = await fetch(url, {
@@ -93,13 +98,17 @@ async function callOpenAICompatible(
   systemPrompt: string,
   messages: { role: string; content: string }[],
   maxTokens: number,
-  temperature: number
+  temperature: number,
+  jsonMode = false
 ): Promise<LLMResult> {
-  const body = {
+  const body: Record<string, unknown> = {
     model,
     messages: [{ role: 'system', content: systemPrompt }, ...messages],
     max_tokens: maxTokens,
     temperature,
+  }
+  if (jsonMode) {
+    body.response_format = { type: 'json_object' }
   }
   const res = await fetch(baseUrl, {
     method: 'POST',
@@ -128,10 +137,11 @@ export interface LLMCallParams {
   messages: { role: string; content: string }[]
   maxTokens?: number
   temperature?: number
+  jsonMode?: boolean
 }
 
 export async function callLLM(params: LLMCallParams): Promise<LLMResult | null> {
-  const { purpose, systemPrompt, messages, maxTokens = 800, temperature = 0.2 } = params
+  const { purpose, systemPrompt, messages, maxTokens = 800, temperature = 0.2, jsonMode = false } = params
 
   const geminiFallbackKey =
     process.env.GEMINI_API_KEY ||
@@ -191,22 +201,22 @@ export async function callLLM(params: LLMCallParams): Promise<LLMResult | null> 
   try {
     if (useGroq) {
       try {
-        return await callOpenAICompatible(GROQ_URL, 'Groq', apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
+        return await callOpenAICompatible(GROQ_URL, 'Groq', apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature, jsonMode)
       } catch (groqErr) {
         const msg = groqErr instanceof Error ? groqErr.message : String(groqErr)
         if (msg.includes('404') || msg.includes('model_not_found')) {
           const fallbackGroqModel = await resolveAvailableGroqModel(apiKey)
           if (fallbackGroqModel && fallbackGroqModel !== resolvedModel) {
-            return await callOpenAICompatible(GROQ_URL, 'Groq', apiKey, fallbackGroqModel, systemPrompt, messages, maxTokens, temperature)
+            return await callOpenAICompatible(GROQ_URL, 'Groq', apiKey, fallbackGroqModel, systemPrompt, messages, maxTokens, temperature, jsonMode)
           }
         }
         throw groqErr
       }
     }
     if (useOpenAI) {
-      return await callOpenAICompatible(OPENAI_URL, 'OpenAI', apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
+      return await callOpenAICompatible(OPENAI_URL, 'OpenAI', apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature, jsonMode)
     }
-    return await callGemini(apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
+    return await callGemini(apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature, jsonMode)
   } catch (primaryErr) {
     // Fallback to alternate provider if a second key is available
     if (!useGroq && !useOpenAI && openaiFallbackKey) {
@@ -219,11 +229,12 @@ export async function callLLM(params: LLMCallParams): Promise<LLMResult | null> 
         systemPrompt,
         messages,
         maxTokens,
-        temperature
+        temperature,
+        jsonMode
       )
     }
     if ((useGroq || useOpenAI) && geminiFallbackKey) {
-      return callGemini(geminiFallbackKey, 'gemini-2.5-flash', systemPrompt, messages, maxTokens, temperature)
+      return callGemini(geminiFallbackKey, 'gemini-2.5-flash', systemPrompt, messages, maxTokens, temperature, jsonMode)
     }
     throw primaryErr
   }
