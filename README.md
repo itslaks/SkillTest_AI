@@ -1,545 +1,552 @@
-# SkillTest_AI - Mavericks Execution Platform
+<a id="top"></a>
 
-> AI-powered Training Management System for enterprise learning teams.
-> Quizzes - Evidence Packs - Compliance Reporting - Optional AI Proctoring - Certificates - Attendance - in one Next.js app.
+# SkillTest_AI — AI-Assisted Coding Assessment & Enterprise Training Platform
+
+> **Assess how developers prompt, debug, and reason with AI—combined with enterprise training operations, ML proctoring, and compliance reporting in one Next.js 16 application.**
+
+[![Next.js](https://img.shields.io/badge/Next.js-16.2.6-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.2.6-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Deployed on Vercel](https://img.shields.io/badge/Vercel-Ready-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
 
 ---
 
 ## Table of Contents
 
-- [What is this?](#what-is-this)
-- [Who uses it?](#who-uses-it)
-- [Feature Map](#feature-map)
+- [Explain It in 30 Seconds](#explain-it-in-30-seconds)
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Architecture Diagram](#architecture-diagram)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [How It Works](#how-it-works)
-- [Quick Start](#quick-start)
-- [Key Pages](#key-pages)
-- [Roles & Permissions](#roles--permissions)
-- [Docs](#docs)
-- [Changelog](#changelog)
+  - [Live Coding & Bug-Injection Sequence](#live-coding--bug-injection-sequence)
+  - [Module & Dependency Map](#module--dependency-map)
+  - [Database Schema (`st_*` Core)](#database-schema-st_-core)
+  - [Session Lifecycle State Machine](#session-lifecycle-state-machine)
+  - [Deployment & Runtime Topology](#deployment--runtime-topology)
+- [Getting Started](#getting-started)
+- [Usage & API Reference](#usage--api-reference)
+- [FAQ, Troubleshooting & Advanced Config](#faq-troubleshooting--advanced-config)
+- [Roadmap](#roadmap)
+- [Contributing, License & Contact](#contributing-license--contact)
 
 ---
 
-## What is this?
+## Explain It in 30 Seconds
 
-SkillTest_AI runs the full lifecycle of employee training and assessment:
+**SkillTest_AI** solves a modern hiring and upskilling problem: *traditional coding tests only grade final code, not whether a developer can effectively direct an AI assistant and debug real regressions.*
 
+In SkillTest_AI, candidates code inside a proctored **Monaco IDE** with an **embedded AI assistant** and a **difficulty-scaled token budget** (`4,000` Easy / `12,000` Medium / `16,000` Hard). Once their code passes all public tests, the server **injects a deterministic bug** that they must diagnose and fix. The platform then produces an **explainable 100-point scorecard** (`Prompt Quality 40 + Prompt Improvement 10 + Test Cases 30 + Debug 20`), tracks **token efficiency**, and runs alongside a full **Training Management System (TMS)** for quizzes, batches, attendance, certificates, and compliance exports.
+
+```mermaid
+flowchart LR
+    classDef frontend fill:#4FC3F7,stroke:#0277BD,color:#000,font-weight:bold
+    classDef backend fill:#81C784,stroke:#2E7D32,color:#000,font-weight:bold
+    classDef database fill:#FFB74D,stroke:#E65100,color:#000,font-weight:bold
+    classDef external fill:#BA68C8,stroke:#6A1B9A,color:#fff,font-weight:bold
+
+    subgraph Client["🌐 Frontend (Next.js 16 / React 19)"]
+        UI["🖥️ Monaco IDE + AI Chat"]:::frontend
+        Proc["📷 TF.js COCO-SSD Proctor"]:::frontend
+    end
+
+    subgraph Server["⚙️ Backend (App Router APIs & Actions)"]
+        API["🔌 Session & Admin APIs"]:::backend
+        Engine["🧠 Optimizer, Sandbox & Scorer"]:::backend
+    end
+
+    subgraph Data["🗄️ Data & External Services"]
+        DB["🗄️ Supabase Postgres & Auth"]:::database
+        LLM["☁️ Groq / Gemini / OpenAI"]:::external
+        Mail["📧 Nodemailer SMTP / Resend"]:::external
+    end
+
+    UI -->|"REST / Server Actions"| API
+    Proc -->|"Integrity Events & WebM"| API
+    API --> Engine
+    Engine -->|"SQL / RLS / JWT"| DB
+    Engine -->|"Chat & Rubric Judge"| LLM
+    Engine -->|"OTP, Assign & Reports"| Mail
 ```
-Onboard employees -> Assign quizzes -> Run proctored tests
--> Auto-score -> Issue certificates -> Generate reports -> Prove compliance
+
+*Caption: High-level overview showing how the browser IDE and ML proctor communicate with Next.js server routes, which coordinate Supabase, multi-provider LLMs, and SMTP email.*
+
+[Back to top](#top)
+
+---
+
+## Overview
+
+### The Problem
+- Standard coding assessments ban AI or ignore how candidates prompt, leading to blind copy-pasting or unrealistic testing conditions.
+- Enterprise training teams struggle to connect assessments, proctoring evidence, attendance, and compliance reports in a single auditable system.
+
+### The Solution
+- **AI-Native Coding Assessment**: Evaluates prompt clarity, iterative refinement, edge-case coverage, token discipline, and post-injection bug diagnosis.
+- **Zero-Trust Proctoring**: Client-side TensorFlow.js (`coco-ssd`, `face-detection`, `face-landmarks-detection`) runs on downscaled frames (`256×192`) to prevent editor lag while strictly enforcing multi-person, device, gaze, and tab-switch rules.
+- **Unified Training Ops**: Includes MCQ quizzes, batch management, attendance imports, certificates, badges, leaderboards, and Excel/PDF compliance exports.
+
+### Audience
+| Role | Portal Routes | Core Responsibilities |
+|---|---|---|
+| **Admin** | `/admin`, `/manager/admin` | Bootstrap system, manage reviewers/users, create challenges, configure platform settings, view all audits |
+| **Reviewer** *(Staff / Trainer)* | `/reviewer`, `/manager/coding-tests` | Create & assign coding tests/quizzes, inspect prompt timelines & proctoring logs, override scores, export Excel/PDF |
+| **Candidate** *(Employee)* | `/candidate`, `/employee/coding-tests`, `/test/[sessionId]` | Authenticate via Email OTP, complete pre-test checks, solve coding tests with AI, review explainable scorecards |
+
+[Back to top](#top)
+
+---
+
+## Key Features
+
+### AI Coding Assessment Engine
+- 💻 **14-Language Monaco IDE**: Supports `Python`, `C`, `C++`, `Java`, `JavaScript`, `TypeScript`, `Scala`, `Go`, `Rust`, `C#`, `Kotlin`, `Swift`, `Ruby`, and `PHP` with starter templates.
+- 🤖 **Multi-Provider LLM Routing**: Automatically routes `gsk_...` keys to **Groq** (with `/openai/v1/models` 404 auto-discovery), `AIza...` keys to **Gemini**, and `sk-...` keys to **OpenAI** with cross-provider fallback.
+- 🪙 **Difficulty-Scaled Token Budgets**: Enforces **4,000** (Easy), **12,000** (Medium), and **16,000** (Hard) token limits with a live token meter, sparkline, and context summarization (`CONTEXT_SUMMARIZE_AFTER_TURNS=4`).
+- 🐞 **Deterministic Bug Injection**: On the candidate's first 100% public test pass, the server mutates the code (e.g., `<=` to `<`) and enters the debug phase.
+- 📊 **Explainable 100-Point Rubric**: Every score outputs `Score X/Y. Reason: ...` across **Prompt Quality (40)**, **Prompt Improvement (10)**, **Test Cases (30)**, and **Debug Test Cases (20)**, plus informational Token Efficiency.
+- 🧪 **Hybrid Code Sandbox**: Fast in-process Node `vm` for JavaScript, local `python3`/`python` subprocess, Wandbox remote compiler fallback, and optional isolated Docker runner (`sandbox/`).
+- ✨ **AI & Multi-Format Challenge Studio**: Create challenges manually, via natural-language AI generation, or by uploading **CSV, TXT, PDF, XLSX, or JSON** files.
+
+### Proctoring, Training Ops & Notifications
+- 🛡️ **ML Proctoring (`ProctorMonitor.tsx`)**: Camera/mic/background/fullscreen pre-checks, 2-frame strict multi-person detection alert banner, electronic device detection, gaze tracking, and chunked WebM recording uploads.
+- 📧 **Automated Email & In-App Alerts**: Sends Email OTPs, assignment notices, and rich HTML scorecard reports via Nodemailer SMTP or Resend, plus `training_notifications`.
+- 🎓 **Enterprise TMS Suite**: Adaptive MCQ quizzes, batch lifecycle ops, attendance tracking, 250+ gamified badges, PDF certificates, AI Command Chatbot, and Excel/PDF exports.
+- ⚖️ **Privacy & Legal Pages**: Built-in `/privacy`, `/terms`, `/refund`, `/cookies`, `/data-deletion`, and `/unsubscribe` routes with cookie consent banner.
+
+[Back to top](#top)
+
+---
+
+## Architecture Diagram
+
+```mermaid
+flowchart LR
+    classDef frontend fill:#4FC3F7,stroke:#0277BD,color:#000,font-weight:bold
+    classDef backend fill:#81C784,stroke:#2E7D32,color:#000,font-weight:bold
+    classDef database fill:#FFB74D,stroke:#E65100,color:#000,font-weight:bold
+    classDef external fill:#BA68C8,stroke:#6A1B9A,color:#fff,font-weight:bold
+
+    subgraph Browser["🌐 Browser Client"]
+        AuthPages["🔐 OTP Auth & Onboarding"]:::frontend
+        StudioPages["🛠️ Admin & Reviewer Studio"]:::frontend
+        Workspace["💻 TestWorkspace & Prompt Rail"]:::frontend
+        Proctor["📷 ProctorMonitor (TF.js)"]:::frontend
+    end
+
+    subgraph NextServer["⚙️ Next.js 16 Server"]
+        Actions["⚡ Server Actions (coding-tests.ts)"]:::backend
+        SessionRoutes["🔌 /api/skilltest/sessions/*"]:::backend
+        AdminRoutes["🔌 /api/skilltest/admin & reviewer/*"]:::backend
+        CoreLib["🧠 llm.ts · sandbox.ts · scoring.ts"]:::backend
+    end
+
+    subgraph Storage["🗄️ Supabase & External"]
+        Supabase["🗄️ Supabase Postgres + Auth + Storage"]:::database
+        LLM["☁️ Groq / Gemini / OpenAI"]:::external
+        Wandbox["🧪 Node VM / Python / Wandbox"]:::external
+        SMTP["📧 Nodemailer SMTP / Resend"]:::external
+    end
+
+    AuthPages -->|"OTP & JWT"| Supabase
+    StudioPages -->|"Form / File Upload"| Actions
+    Workspace -->|"Chat, Run, Autosave, Submit"| SessionRoutes
+    Proctor -->|"Events & WebM Chunks"| SessionRoutes
+    StudioPages -->|"Review & Export"| AdminRoutes
+
+    Actions --> CoreLib
+    SessionRoutes --> CoreLib
+    AdminRoutes --> Supabase
+
+    CoreLib -->|"Read/Write st_*"| Supabase
+    CoreLib -->|"Prompts & Judge"| LLM
+    CoreLib -->|"Execute Tests"| Wandbox
+    CoreLib -->|"HTML Reports & Alerts"| SMTP
 ```
 
-It is built for training managers and HR teams who need **training execution evidence**, not just a quiz screen.
+*Caption: Full system architecture separating browser components, Next.js server routes/actions, core SkillTest engine libraries, and external persistence/AI/execution services.*
 
----
-
-## Who uses it?
-
-| Role | Color | What they do |
-|------|-------|-------------|
-| Admin | Red | Full platform control: user governance, approvals, SaaS/billing/SSO setup, all reports |
-| Manager | Orange | Create and assign quizzes, manage employees, run analytics, review proctoring |
-| Training Coordinator | Yellow | Manage batches, attendance, score uploads, feedback windows, and scoped operations |
-| Trainer | Green | Use assigned training tools, create training assessments, run AI commands, review assigned risk, and update assigned learners |
-| Employee | Blue | Take quizzes, earn badges, view certificates, track leaderboard |
-
----
-
-## Feature Map
-
-### Employee Features
-| Feature | Description |
-|---------|-------------|
-| Adaptive Quiz Engine | Questions reorder by difficulty based on live performance signals |
-| Optional AI Proctoring | Camera - baseline face identity - multiple-face detection - gadget detection - gaze tracking - browser lock, with staff review for false-positive handling |
-| Certificates | Auto-issued on pass; downloadable with custom title, message, and template |
-| Badge Universe | 250+ badges across 12 categories earned from quiz performance and streaks |
-| Leaderboard | Live and cumulative rankings with points and streaks |
-| AI Learner Coach | Personalized recommendations plus post-result topic coaching based on question responses |
-
-### Manager Features
-| Feature | Description |
-|---------|-------------|
-| AI Quiz Generation | Generate MCQs from a topic, uploaded file, or natural-language command |
-| Integrity Center | Review flagged attempts with evidence thumbnails, approve/reject/retest |
-| AI Insights | Batch health, trainer performance, quiz outcome coaching, and weak-topic visualizations from employee responses |
-| Assessment Analyzer | Upload score sheets and chat with AI about weak areas |
-| Command Chatbot | "Create quiz on Python, assign to Ram" -> quiz created |
-| Import Workflows | Employees, quiz questions, attendance, scores - CSV/TXT/XLSX/DOCX/PDF/XML/JSON |
-| Reports | Excel + PDF exports for attendance, assessment, feedback, toppers |
-| Compliance Evidence Pack | Downloadable workbook that packages attendance, assessment, feedback, notification, audit, and BRD coverage evidence |
-
-### Training Operations
-| Feature | Description |
-|---------|-------------|
-| Batch Management | Create batches, assign trainers and learners, link assessments |
-| Attendance | Cutoff enforcement, late reasons, version history, bulk import |
-| Session Wiring | Admin and AI-created sessions sync trainer access, selected learners, meeting links, attendance placeholders, and mandatory employee/trainer email delivery logs |
-| Project Evaluations | Trainer-submitted evaluation forms per batch |
-| Email Automation | Quiz assignment, session allocation, AI result-analysis, completion, and proctoring alert emails via SMTP or Resend with BRD delivery logs |
+[Back to top](#top)
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|------------|
-| Framework | Next.js 16 App Router |
-| Language | TypeScript + TSX |
-| UI | React 19 - Tailwind CSS 4 - shadcn/Radix |
-| Auth | Supabase Auth |
-| Database | Supabase PostgreSQL + Row-Level Security |
-| AI | OpenAI -> Groq -> Gemini (waterfall fallback) |
-| Vision | TensorFlow.js (face - gaze - object detection) |
-| Email | Nodemailer (SMTP) or Resend API |
-| Excel | SheetJS `xlsx` |
-| PDF | `jspdf` + `jspdf-autotable` |
-| Charts | Recharts |
-| Deployment | Vercel |
+| Layer | Technology | Purpose |
+|---|---|---|
+| **Framework** | Next.js `16.2.6` (App Router, Turbopack) | Full-stack React SSR, Server Actions, and REST API routes |
+| **Language** | TypeScript `5.x` & React `19.2.6` | End-to-end type safety and interactive UI |
+| **Styling & UI** | Tailwind CSS `4.3`, Radix UI, Lucide, Phosphor Icons | Accessible components, dark IDE theme, and responsive dashboards |
+| **Code Editor** | `@monaco-editor/react` `4.7.0` | Live multi-language editor and revision diff viewer |
+| **Database & Auth** | Supabase (`@supabase/ssr`, `@supabase/supabase-js`) | PostgreSQL with RLS, Email OTP Auth, and private recording storage |
+| **AI / LLM** | Groq (`llama-3.3-70b-versatile` / `qwen/qwen3.8-27b`), Gemini, OpenAI | Coding assistant, challenge generation, and LLM-as-judge scoring |
+| **ML Proctoring** | `@tensorflow/tfjs` + `@tensorflow-models/coco-ssd` & `face-detection` | Client-side person, device, and gaze detection |
+| **Sandbox** | Node `vm`, local Python, Wandbox API, optional Docker (`sandbox/`) | Isolated multi-language test execution |
+| **Files & Exports** | `xlsx`, `pdf-parse`, `mammoth`, `jspdf`, `jspdf-autotable` | Import CSV/XLSX/PDF/DOCX challenges; export Excel & PDF reports |
+| **Email** | `nodemailer` `8.0.10` & `resend` `6.12.2` | Custom SMTP / Resend delivery for OTPs, assignments, and reports |
+| **Testing** | Node native test runner (`tests/*.test.ts`), Playwright `1.59.1` | Unit tests and browser smoke tests |
+
+[Back to top](#top)
 
 ---
 
 ## Project Structure
 
-```
+```text
 SkillTest_AI/
-|
-+-- app/                      FRONTEND - Next.js pages + API routes
-|   +-- api/                   <- REST endpoints (AI, proctoring, exports, imports)
-|   |   +-- skilltest/         <- Coding-test API routes (auth, admin, candidate, reviewer, sessions)
-|   |   +-- privacy/           <- Data deletion & email unsubscribe endpoints
-|   +-- auth/                  <- Supabase auth (login, sign-up, reset password, callback)
-|   +-- login/ - register/ - verify/ - onboarding/ <- Passwordless OTP skilltest flow
-|   +-- employee/              <- Employee workspace (quizzes, coding-tests, badges, training)
-|   +-- manager/               <- Manager workspace (quizzes, coding-tests, analytics, integrity)
-|   +-- candidate/ - reviewer/ - admin/ - test/[sessionId]/ <- Coding assessment portals & IDE
-|   +-- certificates/          <- Public certificate viewer
-|   +-- privacy/ - terms/ - refund/ - cookies/ - data-deletion/ - unsubscribe/ <- Legal & compliance
-|
-+-- components/               FRONTEND - Reusable React components
-|   +-- ui/                    <- Base shadcn/Radix components (50+)
-|   +-- manager/               <- Manager-specific widgets
-|   +-- employee/              <- Employee-specific widgets (incl. ViolationToast, start-coding-test-button)
-|   +-- skilltest/             <- Coding-test IDE, PreTestChecks, ProctorMonitor, SkilltestShell
-|   +-- legal/                 <- CookieConsentBanner, ConsentAnalytics, LegalPageShell
-|   +-- avatar/ - landing/ - quiz/ - certificates/ - ...
-|
-+-- lib/                      BACKEND - Business logic & utilities
-|   +-- actions/               <- Next.js server actions (auth, employee, manager, coding-tests, training)
-|   +-- backend/               <- Controllers -> Services -> Repositories
-|   |   +-- controllers/       <- Route orchestration
-|   |   +-- services/          <- Business rules
-|   |   +-- repositories/      <- Database queries
-|   +-- skilltest/             <- Coding-test auth, db, unified email, llm, sandbox, scoring
-|   +-- security/              <- Zod validation, rate limiting, env URL helpers
-|   +-- supabase/              <- DB client helpers
-|   +-- proctoring.ts          <- Shared risk weights & auto-submit thresholds (Quiz + Coding)
-|   +-- proctoring-server.ts   <- Server-side session & evidence
-|   +-- proctoring-vision.ts   <- Browser BlazeFace + FaceMesh + COCO-SSD + DOM proctoring
-|   +-- email.ts               <- Unified Email builder (SMTP / Resend) with List-Unsubscribe
-|   +-- rbac.ts                <- Role access control
-|
-+-- database/                 DATABASE - All SQL and seed files
-|   +-- migrations/            <- 001-050 sequential schema migrations
-|   +-- seeds/                 <- Seed data and fixture generators
-|   +-- fixes/                 <- One-off patches (already applied)
-|
-+-- supabase/                 SUPABASE - Additional SQL migrations (incl. st_* coding schema)
-+-- backend/                  OPTIONAL - Legacy FastAPI backend reference
-+-- sandbox/                  SANDBOX - Isolated Docker code runner
-+-- docs/                     DOCUMENTATION
-|   +-- ARCHITECTURE.md        <- Full architecture with flow diagrams
-|   +-- SETUP.md               <- Step-by-step local setup
-|   +-- TECHNICAL_OVERVIEW.md  <- Technical reference
-|   +-- PROCTORING.md          <- AI proctoring deep-dive
-|
-+-- hooks/                     <- Custom React hooks
-+-- public/                    <- Static assets + import templates
-+-- styles/                    <- Global CSS + styles/skilltest.css
-+-- proxy.ts                   <- Edge rate-limiting, session checks & redirect handling
-+-- README.md                  <- You are here
-+-- SKILLTEST_README.md        <- Coding-assessment module guide
+├── app/                              # Next.js App Router pages & REST endpoints
+│   ├── api/
+│   │   ├── skilltest/                # SkillTest REST API (auth, sessions, reviewer, admin)
+│   │   ├── export/                   # Excel & PDF report exporters
+│   │   ├── cron/                     # Scheduled governance & email retry jobs
+│   │   └── privacy/                  # Data deletion & unsubscribe endpoints
+│   ├── admin/                        # Admin portal (challenges, reviewers, settings)
+│   ├── reviewer/                     # Reviewer portal & session inspector
+│   ├── candidate/                    # Candidate dashboard & scorecard reports
+│   ├── test/[sessionId]/             # Live proctored coding workspace
+│   ├── manager/                      # TMS Staff portal (coding-tests, quizzes, ops)
+│   ├── employee/                     # Learner portal (coding-tests, quizzes, badges)
+│   ├── login/, verify/, register/    # Email OTP auth & onboarding pages
+│   └── privacy/, terms/, cookies/    # Legal & compliance pages
+├── components/
+│   ├── skilltest/                    # TestWorkspace, ProctorMonitor, PreTestChecks, TokenMeter
+│   ├── manager/                      # AssignCodingTestDialog, sidebar, header, analytics
+│   ├── employee/                     # EmployeeShellNav, quiz & badge views
+│   ├── legal/                        # Cookie consent banner & legal page shell
+│   └── ui/                           # 50+ Radix/shadcn primitives
+├── lib/
+│   ├── skilltest/                    # Core engine: llm.ts, sandbox.ts, scoring.ts, email.ts, auth.ts
+│   ├── actions/                      # Server Actions (coding-tests.ts, quizzes, operations)
+│   ├── backend/                      # Layered controllers -> services -> repositories
+│   ├── proctoring.ts & vision.ts     # Risk weights & TensorFlow detection helpers
+│   └── supabase/                     # Browser, server, and service-role DB clients
+├── database/migrations/              # 001+ sequential TMS SQL migrations
+├── supabase/migrations/              # 20261128_skilltest_schema.sql (st_* tables & RLS)
+├── backend/                          # Optional Python FastAPI backend & seed_runner.py
+├── sandbox/                          # Optional isolated Docker runner image
+├── docs/                             # Architecture, proctoring, BRD, and setup guides
+├── tests/                            # Unit tests (node --test)
+├── docker-compose.yml                # Multi-container local stack (frontend, backend, sandbox)
+└── vercel.json                       # Vercel Cron configuration
 ```
 
-> **Note for new developers:** Next.js requires `app/`, `components/`, `lib/` at the root level - these cannot be nested inside a subdirectory. The `database/` folder holds all SQL; the `docs/` folder explains everything else.
+[Back to top](#top)
 
 ---
 
 ## How It Works
 
-### Layer Overview
+### Live Coding & Bug-Injection Sequence
 
-```
-+--------------------------------------------------------------+
-| FRONTEND (Browser)                                           |
-| app/pages - components - TensorFlow vision                   |
-+--------------------------------------------------------------+
-| BACKEND (Node.js / Vercel Edge)                              |
-| app/api routes - lib/actions - lib/backend                   |
-+--------------------------------------------------------------+
-| DATABASE (Supabase PostgreSQL + RLS)                         |
-| profiles - quizzes - attempts - proctoring - certificates    |
-+--------------------------------------------------------------+
-```
+```mermaid
+sequenceDiagram
+    actor C as 👤 Candidate
+    participant IDE as 🖥️ TestWorkspace
+    participant API as 🔌 Session API
+    participant LLM as ☁️ Groq/Gemini/OpenAI
+    participant SBX as 🧪 Sandbox
+    participant DB as 🗄️ Supabase
 
-### Request Flow
+    C->>IDE: Enter prompt (Ctrl+Shift+L)
+    IDE->>API: POST /sessions/{id}/chat
+    API->>LLM: Optimized context + code diff
+    LLM-->>API: Solution + token counts
+    API->>DB: Save st_prompt_turns & deduct tokens
+    API-->>IDE: AI response + updated TokenMeter
 
-```
-Browser Request
-      |
-      v
- app/api/route.ts          <- thin adapter only
-      |
-      v
- lib/backend/controllers/  <- orchestrate the request
-      |
-      v
- lib/backend/services/     <- apply business rules
-      |
-      v
- lib/backend/repositories/ <- query the database
-      |
-      v
- Supabase PostgreSQL       <- data
+    C->>IDE: Click Run Tests
+    IDE->>API: POST /sessions/{id}/run-tests
+    API->>SBX: Execute public tests
+    SBX-->>API: 100% pass (coding phase)
+    API->>DB: Inject bug mutation (phase = bug_injected)
+    API->>SBX: Re-run mutated code
+    API-->>IDE: Mutated code + failing tests alert
+
+    C->>IDE: Debug & Submit (or Timer Expiry)
+    IDE->>API: POST /sessions/{id}/submit
+    API->>SBX: Run pre-bug & post-bug hidden tests
+    API->>LLM: Judge prompt quality & tips (4s cap)
+    API->>DB: Save st_scorecards & complete session
+    API-->>IDE: Redirect to /candidate/reports/{id}
 ```
 
-### Quiz Attempt Flow
+*Caption: End-to-end request lifecycle from AI prompting through deterministic bug injection to hidden-test scoring.*
 
-```
-Employee opens quiz
-       |
-       +- No proctoring ------------------> Start quiz immediately
-       |
-       +- Proctoring required
-              |
-              v
-        Pre-check screen
-         Camera - Mic - Fullscreen - Exactly one centered face - Consent
-              | (all pass)
-              v
-        Capture baseline face signature
-              |
-              v
-        startQuizAttempt() - creates attempt + proctoring_session
-              |
-              v
-        Quiz player
-         TF.js runs every 1.5 s
-              |
-         Violation detected?
-           +-- YES -> POST /api/proctoring/events
-           |          Evidence uploaded + risk score calculated
-           |          Threshold reached? -> Auto-submit (suspicious)
-           +-- NO  -> continue
-              |
-         Time up / last question
-              |
-              v
-        submitQuizAttempt()
-         Score - Badges - Certificate - Email
-              |
-              v
-        Result page
+### Module & Dependency Map
+
+```mermaid
+flowchart LR
+    classDef frontend fill:#4FC3F7,stroke:#0277BD,color:#000,font-weight:bold
+    classDef backend fill:#81C784,stroke:#2E7D32,color:#000,font-weight:bold
+    classDef database fill:#FFB74D,stroke:#E65100,color:#000,font-weight:bold
+
+    Pages["🖥️ app/**/page.tsx"]:::frontend
+    Comps["🧩 components/skilltest/*"]:::frontend
+    Actions["⚡ lib/actions/coding-tests.ts"]:::backend
+    Routes["🔌 app/api/skilltest/**"]:::backend
+    Engine["🧠 lib/skilltest/{llm,sandbox,scoring}"]:::backend
+    DB["🗄️ lib/skilltest/db.ts (Supabase)"]:::database
+
+    Pages --> Comps
+    Pages --> Actions
+    Comps --> Routes
+    Actions --> Engine
+    Actions --> DB
+    Routes --> Engine
+    Routes --> DB
+    Engine --> DB
 ```
 
-### AI Proctoring Rules
+*Caption: Dependency flow from Next.js pages and UI components into server actions, API routes, core engine modules, and Supabase.*
 
-Pre-check now captures a baseline face only when camera permission is active, lighting is acceptable, exactly one face is visible, and the face is centered. The baseline stores a browser-generated FaceMesh geometry signature and metadata on `proctoring_sessions`; the quiz will not start if zero faces or multiple faces are visible.
+### Database Schema (`st_*` Core)
 
-AI proctoring is an assistive integrity signal, not a standalone fraud verdict. Camera quality, lighting, browser performance, model loading, accessibility needs, and device differences can create false positives or false negatives, so production rollouts should pilot with real users/devices and keep manager review, retest, and appeal workflows enabled.
+```mermaid
+erDiagram
+    st_profiles ||--o{ st_assignments : receives
+    st_challenges ||--o{ st_assignments : assigned_in
+    st_challenges ||--o{ st_sessions : instantiates
+    st_profiles ||--o{ st_sessions : takes
+    st_sessions ||--o{ st_prompt_turns : logs
+    st_sessions ||--o{ st_code_revisions : tracks
+    st_sessions ||--o{ st_test_runs : records
+    st_sessions ||--o{ st_integrity_logs : monitors
+    st_sessions ||--|| st_scorecards : produces
 
-During the quiz, TensorFlow.js runs in the browser and sends structured events through `/api/proctoring/events`:
-
-| Rule | Warning | Evidence / metadata |
-|------|---------|---------------------|
-| Multiple faces | `Multiple faces detected: 2 faces visible` | Screenshot, `detected_count`, detector counts, high risk |
-| Different person | `Different person detected` | Screenshot, similarity score, threshold, critical risk |
-| Face missing | `Face not visible` / no-face warning | Screenshot, confidence, medium/high risk |
-| Mobile phone | `Mobile phone detected` | Screenshot, object label, confidence, high risk |
-| Electronic gadget | `Laptop detected`, `Remote detected`, etc. | Screenshot, object label, confidence, high risk |
-
-Warnings use type-specific cooldowns so the UI does not spam the employee, but ongoing violations can still create additional evidence after cooldown. Major events persist `session_id`, `attempt_id`, event type, timestamp, confidence, detected count or object label, risk delta, screenshot storage path, and metadata JSON for manager review.
-
-### AI Provider Waterfall
-
+    st_profiles {
+        uuid id PK
+        text role "admin | reviewer | candidate"
+        text email
+        jsonb skills
+        boolean onboarded
+    }
+    st_challenges {
+        uuid id PK
+        text slug UK
+        text difficulty "easy | medium | hard"
+        int token_budget
+        jsonb bug_mutations
+    }
+    st_sessions {
+        uuid id PK
+        text status "pending | active | completed"
+        text phase "coding | bug_injected | scored"
+        int tokens_used
+        text pre_bug_code
+        text final_code
+    }
+    st_scorecards {
+        uuid id PK
+        float total_score
+        boolean passed
+        text token_efficiency_rating
+    }
 ```
-Quiz generation / chatbot request
-         |
-         v
-    OpenAI (primary)
-         | fail / unavailable
-         v
-    Groq (fallback)
-         | fail / unavailable
-         v
-    Google Gemini (fallback)
-         | fail / unavailable
-         v
-    Template questions (never blocks the user)
+
+*Caption: Core SkillTest PostgreSQL schema defined in `supabase/migrations/20261128_skilltest_schema.sql` with Row-Level Security.*
+
+### Session Lifecycle State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: Assignment Created
+    pending --> active_coding: Pre-test Checks Passed (/begin)
+    active_coding --> active_coding: AI Prompts & Test Runs
+    active_coding --> bug_injected: First 100% Public Pass
+    bug_injected --> bug_injected: Debug Prompts & Re-tests
+    active_coding --> scored: Manual / Auto-Submit (/submit)
+    bug_injected --> scored: Debug Fixed & Submitted (/submit)
+    scored --> [*]: Scorecard + Email Sent
 ```
+
+*Caption: Assessment session states from initial assignment through pre-bug coding, injected regression debugging, and final scoring.*
+
+### Deployment & Runtime Topology
+
+```mermaid
+flowchart LR
+    classDef frontend fill:#4FC3F7,stroke:#0277BD,color:#000,font-weight:bold
+    classDef backend fill:#81C784,stroke:#2E7D32,color:#000,font-weight:bold
+    classDef external fill:#BA68C8,stroke:#6A1B9A,color:#fff,font-weight:bold
+
+    Git["📦 GitHub (origin/main)"]:::external
+    Vercel["☁️ Vercel Build & Hosting"]:::backend
+    Cron["⏰ Vercel Cron (04:30 UTC)"]:::backend
+    Docker["🐳 Docker Compose (Local/Alt)"]:::frontend
+
+    Git -->|"Auto Deploy"| Vercel
+    Vercel -->|"Triggers /api/cron/training-governance"| Cron
+    Git -.->|"docker compose up --build"| Docker
+```
+
+*Caption: Production deployment via GitHub + Vercel (with daily governance cron from `vercel.json`) and optional local Docker Compose stack.*
+
+[Back to top](#top)
 
 ---
 
-## Quick Start
+## Getting Started
+
+### Prerequisites
+- **Node.js 22+** and **npm**
+- A **Supabase** project (free tier works)
+- At least one LLM API key (**Groq**, **Gemini**, or **OpenAI**)
+- Custom **SMTP** credentials (Gmail App Password, Brevo, or Resend) for Email OTP & reports
+
+### 1. Clone & Install
 
 ```bash
-# 1. Clone
 git clone https://github.com/itslaks/SkillTest_AI.git
 cd SkillTest_AI
+npm install --legacy-peer-deps
+```
 
-# 2. Install
-npm install
+### 2. Configure Database
+Run the SkillTest schema migration in the **Supabase SQL Editor**:
+- `supabase/migrations/20261128_skilltest_schema.sql` (creates `st_*` tables, RLS policies, and the `skilltest-recordings` bucket).
+- *(If setting up the full TMS portal from scratch, also apply migrations in `database/migrations/`.)*
 
-# 3. Environment
-cp .env.local.example .env.local
-# Fill in Supabase URL, keys, and AI provider key
+### 3. Environment Variables
+Copy `.env.example` to `.env.local` and configure the required keys:
 
-# 4. Database - run in Supabase SQL Editor in numeric order:
-#    database/migrations/001_create_profiles.sql
-#    database/migrations/002_create_quizzes.sql
-#    ... through ...
-#    database/migrations/050_proctoring_validation_program.sql
+| Variable | Purpose | Example / Default |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | `https://xyz.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public anon key | `eyJ...` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side admin key (never expose to client) | `eyJ...` |
+| `NEXT_PUBLIC_APP_URL` | Canonical app URL for report & auth links | `http://localhost:3000` |
+| `ADMIN_EMAIL` | Pre-seeded admin email address | `admin@company.com` |
+| `LLM_PROVIDER` | Primary provider (`groq`, `gemini`, `openai`) | `groq` |
+| `CANDIDATE_AI_API_KEY` | API key for candidate coding assistant | `gsk_...` / `AIza...` / `sk-...` |
+| `CANDIDATE_AI_MODEL` | Model for candidate chat | `llama-3.1-8b-instant` |
+| `ADMIN_REVIEWER_AI_API_KEY` | API key for challenge gen & scoring judge | `gsk_...` / `AIza...` / `sk-...` |
+| `ADMIN_REVIEWER_AI_MODEL` | Model for challenge generation | `qwen/qwen3.8-27b` |
+| `JUDGE_MODEL` | Model for 100-point rubric tips | `qwen/qwen3.8-27b` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Custom SMTP delivery | `smtp.gmail.com`, `587` |
+| `DEV_OTP_BYPASS` | Log 6-digit OTP codes to console in local dev | `false` |
+| `NEXT_PUBLIC_AI_HOTKEY` | Shortcut to focus AI chat *(avoid `Win+L`)* | `Ctrl+Shift+L` |
+| `PASS_THRESHOLD` | Minimum score out of 100 to pass | `60` |
 
-# 5. Seed (optional)
-node database/seeds/seed_admin.js
+> [!TIP]
+> You can use **Groq** (`gsk_...`), **Gemini** (`AIza...`), or **OpenAI** (`sk-...`) keys in `CANDIDATE_AI_API_KEY` / `ADMIN_REVIEWER_AI_API_KEY`—the router in `lib/skilltest/llm.ts` auto-detects the provider from the key prefix and even auto-discovers available Groq models on `404`.
 
-# 6. Start
+### 4. Run, Test & Deploy
+
+```bash
+# Development server
 npm run dev
-# -> http://localhost:3000
+
+# Unit tests + lint + typecheck
+npm test
+
+# Production build & start
+npm run build
+npm run start
 ```
 
-> Full setup guide: [docs/SETUP.md](docs/SETUP.md)
-
----
-
-## Key Pages
-
-### Employee
-| Route | What it is |
-|-------|-----------|
-| `/employee/quizzes` | All assigned quizzes |
-| `/employee/quizzes/[id]` | Quiz player (with AI proctoring) |
-| `/employee/quizzes/[id]/results` | Score, certificate, feedback |
-| `/employee/coding-tests` | Assigned & practice AI coding challenges |
-| `/test/[sessionId]` | Live Monaco coding workspace with shared quiz-grade AI proctoring |
-| `/candidate/reports/[sessionId]` | 40/10/30/20 coding assessment scorecard & feedback |
-| `/employee/badges` | Badge collection |
-| `/employee/leaderboard` | Live + cumulative rankings |
-| `/employee/training` | Assigned training batches |
-
-### Manager / Training Staff Console
-| Route | What it is |
-|-------|-----------|
-| `/manager/quizzes` | Quiz management (create, edit, assign) |
-| `/manager/quizzes/new` | Create quiz (manual, AI, or file upload) |
-| `/manager/coding-tests` | Coding test management & candidate assignment |
-| `/manager/coding-tests/new` | Create coding challenge (Manual, AI Generate, or File Import) |
-| `/reviewer` | Coding-test reviewer portal & Excel export |
-| `/manager/employees` | Employee management + domain import |
-| `/manager/integrity` | AI proctoring review center |
-| `/manager/analytics` | AI-powered batch and quiz insights |
-| `/manager/operations` | Training batch management |
-| `/manager/reports` | Excel / PDF report downloads |
-| `/manager/compliance` | BRD evidence workbook |
-
-### Auth & Legal
-| Route | What it is |
-|-------|-----------|
-| `/auth/login` · `/login` | Sign in (Supabase password / OTP) |
-| `/auth/sign-up` · `/register` | Register (with Terms, Privacy & 16+ age consent) |
-| `/auth/reset-password` | Password reset |
-| `/privacy` · `/terms` · `/refund` · `/cookies` | Legal policies |
-| `/data-deletion` · `/unsubscribe` | GDPR/CCPA data deletion & email preferences |
-
----
-
-## Roles & Permissions
-
-RBAC is enforced by server actions, API guards, database policies, and scoped queries. Some roles see the same page names in the console, but the available data and allowed actions are different.
-
-| Area | Admin | Manager | Coordinator | Trainer | Employee |
-|------|-------|---------|-------------|---------|----------|
-| Admin console / role governance | Full | No | No | No | No |
-| User management | Full | Scoped employee operations | Scoped operations | Assigned learners only | No |
-| Quiz Studio / create assessments | Full | Yes | Yes, training scope | Yes, training scope | No |
-| Edit/delete quizzes | Full | Own/scoped | Own/scoped | Own/scoped | No |
-| Assign quizzes | Full | Yes | Scoped | Assigned batch scope | No |
-| AI Commands | Full | Yes | Yes, scoped | Yes, scoped | No |
-| Risk Center / integrity review | Full | Scoped | Scoped | Assigned quizzes/batches only | No |
-| Training batches | Full | Scoped | Scoped | Assigned only | Assigned learner view |
-| Attendance | Full | Scoped | Scoped | Assigned only | No |
-| Reports | All | Scoped | Scoped | Assigned/scoped training data | No |
-| Proctoring evidence | Full | Scoped | Scoped | Assigned review scope | Never |
-| Billing, tenant, SSO settings | Full | No | No | No | No |
-
-Admin is the only unrestricted governance role. Manager, coordinator, and trainer share parts of the manager console for speed, but trainer access is limited to assigned batches, own/scoped quizzes, assigned learners, and assigned integrity evidence.
-
----
-
-## Docs
-
-| Document | What it covers |
-|----------|---------------|
-| [docs/SETUP.md](docs/SETUP.md) | Step-by-step local + production setup |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Full architecture with Mermaid flow diagrams |
-| [docs/TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVIEW.md) | Technical reference: routes, API, deployment |
-| [docs/PROCTORING.md](docs/PROCTORING.md) | AI proctoring deep-dive: vision, risk, evidence, review |
-| [docs/FINAL_REVIEW_AUDIT.md](docs/FINAL_REVIEW_AUDIT.md) | Final review audit: feature coverage, endpoint inventory, validation results, caveats |
-| [docs/BRD_COMPLIANCE.md](docs/BRD_COMPLIANCE.md) | BRD requirement coverage, implementation references, and value-added features |
-| [docs/TEST_EVIDENCE.md](docs/TEST_EVIDENCE.md) | Acceptance checklist and benchmark/test evidence |
-| [docs/DEPLOYMENT_READINESS.md](docs/DEPLOYMENT_READINESS.md) | Health, readiness, uptime monitoring, and deployment checklist |
-| [database/README.md](database/README.md) | Migration guide and SQL file index |
-
----
-
-## Changelog
-
-### June 2026
-
-| Area | Change |
-|------|--------|
-| **Proctoring** | Multiple-face banner shows exact face count; auto-clears after 30 s; type-specific cooldowns prevent alert spam |
-| **Integrity Center** | `useFormStatus` loading states on review buttons; skeleton loader on page revalidation |
-| **Emails** | Result links are correct; passing score is quiz-specific; certificate download included; HTML-escaped |
-| **Results Page** | Fixed crash on multiple attempts; certificate card in sidebar |
-| **Quiz Creation** | Certificate fields hidden until toggle is enabled |
-| **Camera (2nd quiz)** | Auto-starts stream when browser permission already granted - no black screen |
-| **Structure** | `scripts/` -> `database/migrations/seeds/fixes/`; root junk files removed; docs expanded |
-
----
-
-## License
-
-Private. All rights reserved.
-
----
-
-## Latest Product Updates
-
-| Area | Change |
-|------|--------|
-| AI Command | Added confirmation previews, audit logs, CSV/PDF chat exports, saved templates, schedule storage, scoped data access, and recent-command history. |
-| AI Command | Quiz creation prompts now require complete compliance details before preview: assignees/team, difficulty, question count, passing score, time limit, certificate rule, and AI proctoring decision. |
-| AI Command | Added a numbered Quiz Launchpad for create-and-assign or existing-quiz assignment, with searchable bulk recipients, rule controls, review, and confirmation preview. |
-| AI Command | Trainer-scoped roster questions such as "how many employees are there" now return deterministic counts from assigned batches instead of a generic clarification. |
-| Training Ops | Session allocations now support professional meeting links, learner-specific allocation notices, and 15-second live refresh on trainer/admin/employee consoles. |
-| AI Command | Parser moved into a tested library and now handles broken-English quiz prompts such as "plz make hard python quiz 12 mcq give to Ram by tomorrow". |
-| Readiness | Quiz readiness and predicted score now use direct topic history, related domain evidence, difficulty, recency, streak, and training tenure. The UI shows confidence and evidence count so predictions are not presented as random values. |
-| AI Command | Admin AI Command can shortlist candidates for role openings such as Java, RAG/data engineering, cloud, frontend, AI, and testing using assessment evidence, domain fit, credentials, attendance, and recency. |
-| Profiles | `avatar-01` is now a neutral default avatar for users who have not selected a profile image; users can change it from profile settings. |
-
----
-
-## AI Command Operations Copilot
-
-AI Command is now designed as a safe operations copilot, not a generic help bot.
-
-Core behavior:
-
-- Data questions are answered from SkillTest_AI records instead of returning onboarding help.
-- Follow-up prompts such as "only Data Engineering", "send reminder to them", and "export this" reuse the current chat context.
-- Multi-step planning combines attendance, assessments, scores, pending assignments, inactivity, and proctoring risk.
-- Executive mode responds to `/exec` or "Executive Summary" with organization KPIs and leadership recommendations.
-- Anomaly detection handles prompts such as "Anything unusual this week?" across scores, attendance, proctoring, inactivity, and certificates.
-- Root-cause explanations trace business rules for blocked users, missing certificates, failed assessments, and hidden quizzes.
-- Proactive briefing loads when the console opens with critical items and recommended actions.
-- Safe query builder maps natural language to predefined scoped templates instead of raw SQL.
-- Drill-down actions, one-click follow-ups, editable reminder drafts, and browser voice input are available in the AI Command console.
-- Data-quality scans flag duplicate emails, missing domains, invalid employee IDs, and orphan references.
-- Manager dashboard includes a daily AI briefing card for quick action routing.
-- Quiz creation commands ask for missing details before preview if the admin omits assignees/team, difficulty, question count, passing score, time limit, certificate threshold/disabled decision, or AI proctoring setting.
-- The full console provides a four-step Quiz Launchpad (`Quiz`, `People`, `Rules`, `Review`) so admins do not need to type command syntax.
-- Any data-changing or message-sending action creates a server-side preview first.
-- Confirm / Cancel is required before employee deletes, quiz assignments, reminders, schedule creation, and other operational mutations execute.
-- Pending confirmations expire after 15 minutes and cannot be confirmed by another user.
-- Admins have full access; trainers, managers, and coordinators are scoped to assigned batches/employees/domains; employees cannot access AI Command.
-
-Audit and export:
-
-- `ai_command_audit_logs` records prompt, detected intent, action type, status, affected entities, result summary, and errors.
-- `ai_command_pending_actions` stores pending action previews and confirmation tokens server-side.
-- `ai_command_schedules` stores daily/weekly/monthly recurring command definitions.
-- Chat responses can be exported with "export this as CSV" or "download this report as PDF".
-- Exports include title, generated date, requester, filters, and response content.
-
-Default templates:
-
-- Weekly inactive employees
-- Employees with no tests in last 10 days
-- Failed employees by quiz
-- Low performers below 60%
-- High-risk proctoring summary
-- Batch performance report
-- Pending assessments
-- Overdue assessments
-- Domain performance comparison
-- Certificate eligibility report
-
-Scheduler deployment note:
-
-The app stores recurring AI command schedules in `ai_command_schedules`. To execute them automatically in production, add a Vercel Cron or external worker that reads enabled schedules due at `next_run_at`, runs the stored `command_text` through the same scoped AI Command service, writes an audit log, and updates `last_run_at` / `next_run_at`. Message-sending scheduled commands must still create audit records for each execution.
-
----
-
-## Production Auth And Email Checklist
-
-Set these environment variables in production:
-
+Optional Docker Compose stack (Frontend + FastAPI backend + isolated Docker sandbox):
 ```bash
-NEXT_PUBLIC_APP_URL=https://your-production-domain.com
-ADMIN_ALERT_EMAIL=skilltestai01@gmail.com
-RESEND_API_KEY=re_... # or configure SMTP_HOST, SMTP_USER, SMTP_PASS
-EMAIL_FROM="SkillTest_AI <noreply@yourdomain.com>"
+docker compose up --build
 ```
 
-Supabase dashboard requirements:
-
-- Auth -> Providers -> Email: Confirm Email must be ON.
-- Auth -> URL Configuration -> Site URL must match `NEXT_PUBLIC_APP_URL`.
-- Auth -> URL Configuration -> Redirect URLs must include `https://your-production-domain.com/auth/callback`.
-- Auth -> URL Configuration -> Redirect URLs must include `https://your-production-domain.com/auth/update-password`.
-- Supabase email provider, SMTP, or Resend must be configured so signup verification and password reset emails are actually delivered.
-- Production must not use localhost, Vercel preview URLs, or `NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL` for auth emails.
-
-Auth behavior:
-
-- Employee/trainer signup creates an unverified account and sends a verification email.
-- Unverified employees/trainers cannot sign in or open protected routes by direct URL.
-- Login shows a resend verification option when an unverified user is blocked.
-- Proctoring, flag, and security alert emails are sent to `ADMIN_ALERT_EMAIL`; for this deployment that is `skilltestai01@gmail.com`.
-
-Employee Auth repair:
-
-```bash
-npm run cleanup:auth-user -- employee@example.com
-```
-
-Use this only for a stuck deleted employee email. The script uses the Supabase Admin API, keeps active profiles, and deletes only orphan employee Auth users.
+[Back to top](#top)
 
 ---
 
-## Recent Platform Updates (AI Coding Assessment & Proctoring)
+## Usage & API Reference
 
-- **AI Coding Assessment Studio (`/manager/coding-tests`, `/manager/coding-tests/new`)**:
-  - Create coding challenges via **Manual Builder**, **AI Generate** (natural-language prompt to full challenge + tests + bug mutation), or **File Import** (`CSV`, `TXT`, `PDF`, `XLSX`, `JSON`).
-  - Assign coding tests via searchable **multi-candidate dropdown** with due dates, triggering non-blocking **HTML assignment emails** and in-app `training_notifications`.
-- **Multi-Language Live Coding Workspace (`/test/[sessionId]`)**:
-  - Supports **Python, C, C++, Java, JavaScript, TypeScript, Scala, Go, Rust, C#, Kotlin, Swift, Ruby, and PHP** in Monaco Editor with language-specific starter code.
-  - Toggleable **Workspace Sidebar** (expanded by default) with **Prompt History** previews, token usage bars, and one-click scroll-to-turn navigation.
-  - Fast **Sandbox Execution**: in-process Node `vm` execution for JavaScript, local Python subprocess, and Wandbox multi-language compiler fallback with normalized input/expected comparison.
-- **Difficulty-Scaled AI Token Budgets & Multi-Provider LLM Routing**:
-  - Token budgets scale by difficulty: **Easy = 4,000**, **Medium = 12,000**, **Hard = 16,000**, tracked via a live token meter.
-  - Auto-routes `gsk_...` keys to **Groq** (`llama-3.3-70b-versatile`), `AIza...` keys to **Gemini** (`gemini-2.5-flash`), and `sk-...` keys to **OpenAI** (`gpt-4o-mini`) with automatic cross-provider fallback.
-- **Automated Bug Injection, Fast Submission & Rich Scorecard Emails**:
-  - On first full public test pass, the server injects a deterministic bug mutation and transitions the session to debug mode.
-  - Parallelized submission pipeline (`/api/skilltest/sessions/[sessionId]/submit`) with safe auto-submit redirect and a **styled HTML scorecard report email** sent to the candidate.
-- **ML Proctoring, Compliance & Unified Mailer**:
-  - Coding tests (`/test/[sessionId]`) now use the same `lib/proctoring-vision.ts` (BlazeFace + FaceMesh + COCO-SSD + DOM listeners + reference face-match) and `lib/proctoring.ts` risk scoring / auto-submit thresholds as quizzes, with `ViolationToast` alerts and `/api/skilltest/sessions/[sessionId]/proctor-event` persistence.
-  - `lib/skilltest/email.ts` delegates to `lib/email.ts` (supporting both SMTP and Resend) with `getSiteUrl()` links and `List-Unsubscribe` headers.
-  - Added `/privacy`, `/terms`, `/refund`, `/cookies`, `/data-deletion`, `/unsubscribe`, consent-gated analytics (`components/legal/consent-analytics.tsx`), and equal-choice cookie banner (`components/legal/cookie-consent-banner.tsx`).
-  - Standardized role display: **Candidate** shows email only (no role label); **Admin** and **Reviewer** show `<email> · Admin` / `<email> · Reviewer`.
+### Key SkillTest Endpoints (`app/api/skilltest/`)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/api/skilltest/auth/send-otp` | Send 6-digit Email OTP (blocks unregistered/unverified users) |
+| `POST` | `/api/skilltest/auth/verify-otp` | Verify OTP and establish role session |
+| `POST` | `/api/skilltest/sessions/start` | Initialize or resume an assigned coding session |
+| `POST` | `/api/skilltest/sessions/[sessionId]/begin` | Mark pre-test checks complete and start timer |
+| `POST` | `/api/skilltest/sessions/[sessionId]/chat` | Send prompt to AI assistant, optimize context, deduct tokens |
+| `POST` | `/api/skilltest/sessions/[sessionId]/run-tests` | Execute public tests; inject bug mutation on first 100% pass |
+| `POST` | `/api/skilltest/sessions/[sessionId]/proctor-event` | Log ML proctoring or DOM integrity events with snapshot |
+| `POST` | `/api/skilltest/sessions/[sessionId]/submit` | Run hidden tests, compute 100-pt scorecard, email rich HTML report |
+| `GET` | `/api/skilltest/reviewer/export` | Export candidate sessions & scorecards to `.xlsx` |
+| `GET` | `/api/health` & `/api/ready` | Health and readiness probes |
+
+### Quick 7-Minute Demo Walkthrough
+1. **Admin Login**: Visit `/login`, enter `ADMIN_EMAIL`, and verify the 6-digit OTP at `/verify`.
+2. **Create & Assign**: Open `/manager/coding-tests/new` to generate a challenge with **AI** or upload a **CSV/TXT/PDF/XLSX/JSON** file, then assign it to candidates via the searchable dropdown.
+3. **Candidate Workspace**: Log in as a candidate, pass camera/mic/background/fullscreen checks, and solve the problem in `/test/[sessionId]`.
+4. **Bug Injection & Report**: Pass all public tests to trigger the injected bug, debug it, submit, and inspect the explainable scorecard at `/candidate/reports/[sessionId]` (also delivered via email).
+
+[Back to top](#top)
 
 ---
 
-**Built for training teams that need execution, evidence, and insight in one place.**
+## FAQ, Troubleshooting & Advanced Config
+
+<details>
+<summary><strong>FAQ: Why do Easy, Medium, and Hard tests have different token budgets?</strong></summary>
+
+Token budgets scale with problem complexity (**Easy: 4,000**, **Medium: 12,000**, **Hard: 16,000**) so candidates are rewarded for writing concise, structured prompts rather than dumping entire problem statements repeatedly.
+
+</details>
+
+<details>
+<summary><strong>Troubleshooting: Groq returns <code>404 model_not_found</code></strong></summary>
+
+Some Groq accounts restrict specific models (like `llama-3.3-70b-versatile`). Set `CANDIDATE_AI_MODEL=llama-3.1-8b-instant` and `ADMIN_REVIEWER_AI_MODEL=qwen/qwen3.8-27b`, or rely on the built-in `resolveAvailableGroqModel()` fallback in `lib/skilltest/llm.ts` which automatically queries `https://api.groq.com/openai/v1/models` and selects an enabled model.
+
+</details>
+
+<details>
+<summary><strong>Troubleshooting: Why not use <code>Windows+L</code> for the AI hotkey?</strong></summary>
+
+Windows reserves `Win+L` at the OS level to lock the workstation, so browsers cannot intercept it. Use `Ctrl+Shift+L` (default) or `Cmd+Shift+L` on macOS.
+
+</details>
+
+<details>
+<summary><strong>Advanced Config: Proctoring, Token Thresholds & Scoring Tuning</strong></summary>
+
+All thresholds are configurable via `.env.local` / Vercel Environment Variables:
+- `NEXT_PUBLIC_PROCTOR_SENSITIVITY` (`low` | `medium` | `high`)
+- `NEXT_PUBLIC_PROCTOR_CONFIRM_FRAMES` (default `5` in API, `3` in client fallback; multi-person enforces `2` frames)
+- `NEXT_PUBLIC_GAZE_AWAY_SECONDS` (default `5`)
+- `NEXT_PUBLIC_TOKEN_AMBER_PERCENT` (`70`) & `NEXT_PUBLIC_TOKEN_RED_PERCENT` (`90`)
+- `SIMILARITY_THRESHOLD` (`0.85` Jaccard threshold for duplicate prompt penalties)
+- `DEBUG_TOKEN_PENALTY_PERCENT` (`30`)
+
+</details>
+
+[Back to top](#top)
+
+---
+
+## Roadmap
+
+- [x] Email OTP authentication, onboarding, and strict Admin / Reviewer / Candidate RBAC
+- [x] 14-language Monaco IDE with difficulty-scaled token meter and prompt history sidebar
+- [x] Deterministic bug injection and 100-point explainable rubric scoring
+- [x] Client-side TF.js COCO-SSD proctoring with downscaled frames and multi-person enforcement
+- [x] AI & multi-format (`CSV`, `TXT`, `PDF`, `XLSX`, `JSON`) challenge creation
+- [x] Multi-provider LLM router (Groq, Gemini, OpenAI) with automatic fallback
+- [ ] TODO: Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) for automated PR lint/typecheck/unit tests
+- [ ] TODO: Add downloadable PDF scorecard attachment alongside the rich HTML scorecard email
+
+[Back to top](#top)
+
+---
+
+## Contributing, License & Contact
+
+### Contributing
+1. Fork the repository and create a feature branch (`git checkout -b feat/your-feature`).
+2. Run `npm test` (lint, TypeScript check, and unit tests) before opening a pull request.
+3. Keep all tunable thresholds in environment variables (`.env.example`) rather than hardcoding values.
+
+### License & Contact
+- **License**: `TODO` — Add a `LICENSE` file (e.g., MIT or proprietary) to the repository root.
+- **Maintainer / Contact**: `TODO` — Add maintainer name, email, or organization details here.
+
+[Back to top](#top)
