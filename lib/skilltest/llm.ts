@@ -60,6 +60,31 @@ async function callGemini(
   return { text, promptTokens: pTok, completionTokens: cTok, totalTokens: pTok + cTok, model }
 }
 
+async function resolveAvailableGroqModel(apiKey: string): Promise<string | null> {
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(4000),
+    })
+    if (!res.ok) return null
+    const data = await res.json()
+    const ids: string[] = (data?.data ?? []).map((m: { id?: string }) => m.id).filter(Boolean)
+    const preferred = [
+      'llama-3.3-70b-versatile',
+      'qwen/qwen3.8-27b',
+      'openai/gpt-oss-120b',
+      'llama-3.1-8b-instant',
+      'openai/gpt-oss-20b',
+    ]
+    for (const p of preferred) {
+      if (ids.includes(p)) return p
+    }
+    return ids.find((id) => !id.includes('whisper') && !id.includes('guard')) || null
+  } catch {
+    return null
+  }
+}
+
 async function callOpenAICompatible(
   baseUrl: string,
   providerLabel: string,
@@ -165,7 +190,18 @@ export async function callLLM(params: LLMCallParams): Promise<LLMResult | null> 
 
   try {
     if (useGroq) {
-      return await callOpenAICompatible(GROQ_URL, 'Groq', apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
+      try {
+        return await callOpenAICompatible(GROQ_URL, 'Groq', apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
+      } catch (groqErr) {
+        const msg = groqErr instanceof Error ? groqErr.message : String(groqErr)
+        if (msg.includes('404') || msg.includes('model_not_found')) {
+          const fallbackGroqModel = await resolveAvailableGroqModel(apiKey)
+          if (fallbackGroqModel && fallbackGroqModel !== resolvedModel) {
+            return await callOpenAICompatible(GROQ_URL, 'Groq', apiKey, fallbackGroqModel, systemPrompt, messages, maxTokens, temperature)
+          }
+        }
+        throw groqErr
+      }
     }
     if (useOpenAI) {
       return await callOpenAICompatible(OPENAI_URL, 'OpenAI', apiKey, resolvedModel, systemPrompt, messages, maxTokens, temperature)
