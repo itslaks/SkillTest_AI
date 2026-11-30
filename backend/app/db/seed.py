@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timedelta, timezone
+import bcrypt
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -574,6 +575,53 @@ SYNTHETIC_CANDIDATES = [
 ]
 
 
+def _hash_pw(plain: str) -> str:
+    return bcrypt.hashpw(plain.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+# Pre-configured accounts with password authentication
+PRECONFIGURED_ACCOUNTS = [
+    # Candidates
+    {
+        "email": "sjlakshan2004@gmail.com",
+        "role": "candidate",
+        "first_name": "Lakshan",
+        "last_name": "SJ",
+        "password": "Lakshan,098",
+    },
+    {
+        "email": "sjlakshan107@gmail.com",
+        "role": "candidate",
+        "first_name": "Lakshan",
+        "last_name": "107",
+        "password": "Lakshan,098",
+    },
+    {
+        "email": "sjlakshan04@gmail.com",
+        "role": "candidate",
+        "first_name": "Lakshan",
+        "last_name": "04",
+        "password": "Lakshan,098",
+    },
+    # Reviewer
+    {
+        "email": "flamefinder003@gmail.com",
+        "role": "reviewer",
+        "first_name": "Flame",
+        "last_name": "Finder",
+        "password": "Flamefinder,098",
+    },
+    # Admin
+    {
+        "email": "skilltest01@gmail.com",
+        "role": "admin",
+        "first_name": "SkillTest",
+        "last_name": "Admin",
+        "password": "Skilltest,098",
+    },
+]
+
+
 def run_seed(db: Session) -> dict:
     settings = get_settings()
     admin_email = (settings.ADMIN_EMAIL or "admin@skilltest.local").strip().lower()
@@ -593,6 +641,37 @@ def run_seed(db: Session) -> dict:
         )
         db.add(admin)
         db.flush()
+
+    # Seed pre-configured accounts with passwords
+    preconfigured_count = 0
+    for acct in PRECONFIGURED_ACCOUNTS:
+        existing = db.query(StProfile).filter(StProfile.email == acct["email"]).first()
+        if existing:
+            # Update password if not set yet
+            if not existing.password_hash:
+                existing.password_hash = _hash_pw(acct["password"])
+                existing.email_verified = True
+                preconfigured_count += 1
+            continue
+        profile = StProfile(
+            id=uuid.uuid4(),
+            email=acct["email"],
+            role=acct["role"],
+            first_name=acct["first_name"],
+            last_name=acct["last_name"],
+            password_hash=_hash_pw(acct["password"]),
+            phone="",
+            skills=["Python", "Algorithms"] if acct["role"] == "candidate" else ["Python", "System Design"],
+            onboarded=True,
+            active=True,
+            email_verified=True,
+        )
+        db.add(profile)
+        db.flush()
+        preconfigured_count += 1
+        # Also set as admin if this is the admin account
+        if acct["role"] == "admin":
+            admin = profile
 
     challenges_by_slug: dict[str, StChallenge] = {}
     for ch_data in CHALLENGES_SEED:
@@ -779,4 +858,5 @@ def run_seed(db: Session) -> dict:
         "admin_email": admin_email,
         "challenges_count": len(challenges_by_slug),
         "synthetic_candidates_seeded": seeded_candidates,
+        "preconfigured_accounts_seeded": preconfigured_count,
     }

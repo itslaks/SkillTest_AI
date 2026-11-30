@@ -1,9 +1,9 @@
 import logging
-import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr
+import bcrypt
 import httpx
 from sqlalchemy.orm import Session
 
@@ -16,9 +16,18 @@ from app.services.email_service import send_email
 logger = logging.getLogger("skilltest.auth")
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# In-memory OTP store for DEV_OTP_BYPASS / custom SMTP OTP fallback
-_OTP_STORE: dict[str, tuple[str, datetime]] = {}
 
+# ─── Helpers ────────────────────────────────────────────────────────────
+
+def _hash_password(plain: str) -> str:
+    return bcrypt.hashpw(plain.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def _verify_password(plain: str, hashed: str) -> bool:
+    return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
+
+
+# ─── Request / response models ─────────────────────────────────────────
 
 class RegisterRequest(BaseModel):
     first_name: str
@@ -27,13 +36,9 @@ class RegisterRequest(BaseModel):
     phone: str
 
 
-class SendOtpRequest(BaseModel):
+class LoginRequest(BaseModel):
     email: EmailStr
-
-
-class VerifyOtpRequest(BaseModel):
-    email: EmailStr
-    code: str
+    password: str
 
 
 class OnboardingRequest(BaseModel):
@@ -83,6 +88,8 @@ async def _supabase_create_user(email: str, role: str, first_name: str, last_nam
         logger.warning("Supabase user create skipped/failed: %s", exc)
     return None
 
+
+# ─── Registration (candidate self-signup) ───────────────────────────────
 
 @router.post("/register")
 async def register_candidate(payload: RegisterRequest, db: Session = Depends(get_db)):
@@ -137,6 +144,8 @@ async def register_candidate(payload: RegisterRequest, db: Session = Depends(get
     }
 
 
+# ─── Email confirmation (token from verification email) ────────────────
+
 @router.post("/confirm-email")
 async def confirm_email(token: str, db: Session = Depends(get_db)):
     profile = await get_current_profile(authorization=f"Bearer {token}", db=db)
@@ -145,21 +154,37 @@ async def confirm_email(token: str, db: Session = Depends(get_db)):
     return {"status": "verified", "email": profile.email}
 
 
-@router.post("/send-otp")
-async def send_otp(payload: SendOtpRequest, db: Session = Depends(get_db)):
+# ─── Password-based login ──────────────────────────────────────────────
+
+async def _verify_supabase_password(email: str, password: str) -> bool:
     settings = get_settings()
+    sb_url = settings.resolved_supabase_url
+    sb_anon = settings.resolved_supabase_anon_key
+    if not sb_url or not sb_anon:
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{sb_url.rstrip('/')}/auth/v1/token?grant_type=password",
+                headers={"apikey": sb_anon, "Content-Type": "application/json"},
+                json={"email": email, "password": password},
+            )
+        return resp.status_code == 200
+    except Exception as exc:
+        logger.warning("Supabase password verify failed: %s", exc)
+        return False
+
+
+@router.post("/login")
+async def login(payload: LoginRequest, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
+    password = payload.password
 
     profile = db.query(StProfile).filter(StProfile.email == email).first()
     if not profile:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Email is not registered. Please create a candidate account first.",
-        )
-    if not profile.email_verified:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Email is not verified yet. Please check your verification email.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
         )
     if not profile.active:
         raise HTTPException(
@@ -167,72 +192,22 @@ async def send_otp(payload: SendOtpRequest, db: Session = Depends(get_db)):
             detail="This account has been deactivated by an administrator.",
         )
 
-    code = f"{secrets.randbelow(1000000):06d}"
-    _OTP_STORE[email] = (code, datetime.now(timezone.utc) + timedelta(minutes=10))
+    valid = False
+    if profile.password_hash:
+        valid = _verify_password(password, profile.password_hash)
+    else:
+        valid = await _verify_supabase_password(email, password)
 
-    if settings.DEV_OTP_BYPASS:
-        logger.warning("[DEV_OTP_BYPASS] Login OTP for %s: %s", email, code)
-        print(f"\n[DEV_OTP_BYPASS] OTP for {email}: {code}\n", flush=True)
-        return {"status": "otp_sent", "email": email, "dev_bypass": True}
+    if not valid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
 
-    # Try custom SMTP first, or Supabase Auth OTP
-    sent = await send_email(
-        to_email=email,
-        subject="Your skilltest sign-in code",
-        html_body=f"<p>Your 6-digit sign-in code is: <strong>{code}</strong></p><p>Expires in 10 minutes.</p>",
-        text_body=f"Your 6-digit skilltest sign-in code is: {code}",
-    )
-    if not sent:
-        sb_url = settings.resolved_supabase_url
-        sb_anon = settings.resolved_supabase_anon_key
-        if sb_url and sb_anon:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                await client.post(
-                    f"{sb_url.rstrip('/')}/auth/v1/otp",
-                    headers={"apikey": sb_anon, "Content-Type": "application/json"},
-                    json={"email": email, "create_user": False},
-                )
-    return {"status": "otp_sent", "email": email, "dev_bypass": False}
-
-
-@router.post("/verify-otp")
-async def verify_otp(payload: VerifyOtpRequest, db: Session = Depends(get_db)):
-    settings = get_settings()
-    email = payload.email.strip().lower()
-    code = payload.code.strip()
-
-    profile = db.query(StProfile).filter(StProfile.email == email).first()
-    if not profile or not profile.email_verified or not profile.active:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account not eligible for login")
-
-    entry = _OTP_STORE.get(email)
-    verified = False
-    if entry:
-        expected_code, expires_at = entry
-        if datetime.now(timezone.utc) <= expires_at and secrets.compare_digest(expected_code, code):
-            verified = True
-            _OTP_STORE.pop(email, None)
-
-    if not verified:
-        # Fallback to Supabase Auth verify endpoint
-        sb_url = settings.resolved_supabase_url
-        sb_anon = settings.resolved_supabase_anon_key
-        if sb_url and sb_anon:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                resp = await client.post(
-                    f"{sb_url.rstrip('/')}/auth/v1/verify",
-                    headers={"apikey": sb_anon, "Content-Type": "application/json"},
-                    json={"type": "email", "email": email, "token": code},
-                )
-            if resp.status_code == 200:
-                data = resp.json()
-                return {
-                    "access_token": data.get("access_token"),
-                    "profile": _serialize_profile(profile),
-                }
-
-    if not verified:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired 6-digit code")
+    # Auto-mark as email verified on successful password login
+    if not profile.email_verified:
+        profile.email_verified = True
+        db.commit()
 
     token = issue_dev_token(profile)
     return {
@@ -241,10 +216,14 @@ async def verify_otp(payload: VerifyOtpRequest, db: Session = Depends(get_db)):
     }
 
 
+# ─── Current user ──────────────────────────────────────────────────────
+
 @router.get("/me")
 def get_me(profile: StProfile = Depends(get_current_profile)):
     return {"profile": _serialize_profile(profile)}
 
+
+# ─── Onboarding ────────────────────────────────────────────────────────
 
 @router.post("/onboarding")
 def complete_onboarding(

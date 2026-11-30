@@ -29,6 +29,7 @@ export interface StProfile {
   onboarded: boolean
   active: boolean
   email_verified: boolean
+  password_hash?: string | null
   cid?: string | null
   resume_path?: string | null
   resume_filename?: string | null

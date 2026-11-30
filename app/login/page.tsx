@@ -3,13 +3,15 @@
 import React, { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowRight, CheckCircle, TerminalWindow, WarningCircle } from '@phosphor-icons/react'
-import { apiFetch, clearAuthToken } from '@/lib/skilltest/api'
+import { ArrowRight, CheckCircle, Eye, EyeSlash, TerminalWindow, WarningCircle } from '@phosphor-icons/react'
+import { apiFetch, clearAuthToken, roleHomePath, setAuthToken, type StProfile } from '@/lib/skilltest/api'
 
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -27,7 +29,7 @@ function LoginForm() {
       )
         .then((res) => {
           setEmail(res.email)
-          setNotice('Email verified. Enter your email to receive a 6-digit sign-in code.')
+          setNotice('Email verified! You can now sign in.')
         })
         .catch(() => {
           setError('Verification link is invalid or expired.')
@@ -44,19 +46,24 @@ function LoginForm() {
       setError('Enter your email address.')
       return
     }
+    if (!password) {
+      setError('Enter your password.')
+      return
+    }
     setLoading(true)
     try {
-      await apiFetch('/auth/send-otp', {
+      const res = await apiFetch<{ access_token: string; profile: StProfile }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: trimmed }),
+        body: JSON.stringify({ email: trimmed, password }),
       })
+      setAuthToken(res.access_token, res.profile)
       const redirectTo = searchParams.get('redirect')
-      const nextUrl = redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')
-        ? `/verify?email=${encodeURIComponent(trimmed)}&redirect=${encodeURIComponent(redirectTo)}`
-        : `/verify?email=${encodeURIComponent(trimmed)}`
-      router.push(nextUrl)
+      const safeRedirect = redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')
+        ? redirectTo
+        : null
+      router.push(safeRedirect || roleHomePath(res.profile))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to send sign-in code.')
+      setError(err instanceof Error ? err.message : 'Sign in failed.')
     } finally {
       setLoading(false)
     }
@@ -71,10 +78,10 @@ function LoginForm() {
             <span>skilltest</span>
           </div>
           <h1 className="text-[20px] font-semibold tracking-tight text-[#F3F4F6]">
-            Sign in with email code
+            Sign in
           </h1>
           <p className="text-[13px] text-[#9CA3AF]">
-            Passwordless access for candidates, reviewers, and administrators.
+            Sign in with your email and password.
           </p>
         </div>
 
@@ -114,12 +121,42 @@ function LoginForm() {
             />
           </div>
 
+          <div className="space-y-1.5">
+            <label htmlFor="login-password" className="block text-[12px] font-medium text-[#9CA3AF]">
+              Password
+            </label>
+            <div className="relative">
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="st-input pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#F3F4F6] transition-colors"
+                tabIndex={-1}
+              >
+                {showPassword ? (
+                  <EyeSlash size={16} weight="regular" />
+                ) : (
+                  <Eye size={16} weight="regular" />
+                )}
+              </button>
+            </div>
+          </div>
+
           <button
             type="submit"
             disabled={loading}
             className="st-btn st-btn-primary w-full"
           >
-            <span>{loading ? 'Sending code...' : 'Send code'}</span>
+            <span>{loading ? 'Signing in...' : 'Sign in'}</span>
             <ArrowRight size={15} weight="regular" />
           </button>
         </form>

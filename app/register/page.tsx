@@ -2,20 +2,22 @@
 
 import React, { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, CheckCircle, TerminalWindow, WarningCircle } from '@phosphor-icons/react'
-import { apiFetch } from '@/lib/skilltest/api'
+import { useRouter } from 'next/navigation'
+import { ArrowRight, Eye, EyeSlash, TerminalWindow, WarningCircle } from '@phosphor-icons/react'
+import { apiFetch, roleHomePath, setAuthToken, type StProfile } from '@/lib/skilltest/api'
 
 export default function RegisterPage() {
+  const router = useRouter()
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [confirmedAge, setConfirmedAge] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null)
-  const [devVerifyUrl, setDevVerifyUrl] = useState<string | null>(null)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -28,9 +30,13 @@ export default function RegisterPage() {
       setError('Please confirm that you are at least 16 years old.')
       return
     }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.')
+      return
+    }
     setLoading(true)
     try {
-      const res = await apiFetch<{ status: string; email: string; dev_verify_url?: string | null }>(
+      const res = await apiFetch<{ status: string; email: string; access_token?: string; profile?: StProfile }>(
         '/auth/register',
         {
           method: 'POST',
@@ -39,44 +45,21 @@ export default function RegisterPage() {
             last_name: lastName.trim(),
             email: email.trim().toLowerCase(),
             phone: phone.trim(),
+            password,
           }),
         },
       )
-      setSubmittedEmail(res.email)
-      setDevVerifyUrl(res.dev_verify_url || null)
+      if (res.access_token && res.profile) {
+        setAuthToken(res.access_token, res.profile)
+        router.push(roleHomePath(res.profile))
+      } else {
+        router.push('/login')
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed.')
     } finally {
       setLoading(false)
     }
-  }
-
-  if (submittedEmail) {
-    return (
-      <div className="skilltest-theme flex items-center justify-center min-h-screen px-4">
-        <div className="st-card w-full max-w-[420px] p-6 space-y-5">
-          <div className="flex items-center gap-2.5 text-[#3FB950]">
-            <CheckCircle size={20} weight="regular" />
-            <h1 className="text-[18px] font-semibold text-[#F3F4F6]">Check your email</h1>
-          </div>
-          <p className="text-[13px] text-[#9CA3AF] leading-relaxed">
-            We sent a verification link to <span className="st-mono text-[#F3F4F6]">{submittedEmail}</span>.
-            Click the link in that email to confirm your account and return to sign in.
-          </p>
-          {devVerifyUrl && (
-            <div className="p-3 rounded-[6px] bg-[#171A21] border border-white/[0.08] space-y-1.5">
-              <p className="text-[11px] uppercase tracking-wider text-[#9CA3AF]">Local dev verification link</p>
-              <Link href={devVerifyUrl} className="text-[12px] text-[#3FB950] underline break-all">
-                Confirm email now
-              </Link>
-            </div>
-          )}
-          <Link href="/login" className="st-btn w-full">
-            Back to sign in
-          </Link>
-        </div>
-      </div>
-    )
   }
 
   return (
@@ -160,6 +143,37 @@ export default function RegisterPage() {
               placeholder="+1 555 0199"
               className="st-input"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="reg-password" className="block text-[12px] font-medium text-[#9CA3AF]">
+              Password
+            </label>
+            <div className="relative">
+              <input
+                id="reg-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="st-input pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#F3F4F6] transition-colors"
+                tabIndex={-1}
+              >
+                {showPassword ? (
+                  <EyeSlash size={16} weight="regular" />
+                ) : (
+                  <Eye size={16} weight="regular" />
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2.5 text-[12px] text-[#9CA3AF]">
