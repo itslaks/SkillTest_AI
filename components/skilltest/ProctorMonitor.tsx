@@ -26,6 +26,8 @@ interface ProctorEventResponse {
   should_auto_submit?: boolean
   total_violations?: number
   violation_limit?: number
+  phone_occurrences?: number
+  phone_limit?: number
   total_risk_score?: number
   risk_level?: string
   risk_score?: number
@@ -120,8 +122,10 @@ export function ProctorMonitor({
           setFlagCount(Number(res.total_violations || 0))
           if (typeof res.violation_limit === 'number') setViolationLimit(res.violation_limit)
           if (!SILENT_EVENTS.has(eventType)) {
-            const suffix =
-              typeof res.total_violations === 'number' && typeof res.violation_limit === 'number'
+            const isPhone = eventType === 'phone_detected' || eventType === 'phone-detected'
+            const suffix = isPhone && typeof res.phone_occurrences === 'number' && typeof res.phone_limit === 'number'
+              ? ` (${res.phone_occurrences} of ${res.phone_limit} allowed phone flags)`
+              : typeof res.total_violations === 'number' && typeof res.violation_limit === 'number'
                 ? ` (${res.total_violations} of ${res.violation_limit} allowed flags)`
                 : ''
             pushToast(`${label}${suffix}`)

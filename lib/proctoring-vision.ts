@@ -243,13 +243,13 @@ export async function validateCameraFrameForProctoring(
     return { status: 'covered', message: 'Camera appears covered or too dark. Remove the cover and keep your face visible.', confidence: frame.confidence }
   }
 
-  const models = await loadProctoringModels()
+  const models = await loadFaceDetectorOnly()
   if (!models.ok) {
     return { status: 'model_error', message: models.error, confidence: 0 }
   }
 
   try {
-    const faces = await models.models.faceDetector.estimateFaces(videoElement, { flipHorizontal: false })
+    const faces = await models.faceDetector.estimateFaces(videoElement, { flipHorizontal: false })
     const vw = videoElement.videoWidth
     const vh = videoElement.videoHeight
 
@@ -1018,6 +1018,43 @@ function cosineSimilarity(a: number[], b: number[]): number {
 
 // ── Model Loading ─────────────────────────────────────────────────────────────
 
+let faceDetectorPromise: Promise<{ ok: true; faceDetector: any } | { ok: false; error: string; cause?: unknown }> | null = null
+
+export async function loadFaceDetectorOnly(): Promise<
+  { ok: true; faceDetector: any } | { ok: false; error: string; cause?: unknown }
+> {
+  if (typeof window === 'undefined') {
+    return { ok: false, error: 'AI proctoring models can only load in the browser.' }
+  }
+  if (faceDetectorPromise) return faceDetectorPromise
+
+  faceDetectorPromise = (async () => {
+    try {
+      const tf = await import('@tensorflow/tfjs')
+      const backend = await prepareTensorflowBackend(tf)
+      if (!backend) {
+        return { ok: false, error: 'AI proctoring model failed to load. Please refresh or contact admin.' }
+      }
+      const faceDetection = (await import('@tensorflow-models/face-detection')) as any
+      const faceDetector = await faceDetection.createDetector(
+        faceDetection.SupportedModels.MediaPipeFaceDetector,
+        { runtime: 'tfjs', modelType: 'short', maxFaces: 8, scoreThreshold: FACE_SCORE_THRESHOLD },
+      )
+      return { ok: true, faceDetector }
+    } catch (error) {
+      console.error('[proctoring-vision] face detector load failed:', error)
+      modelLoadFailed = true
+      return {
+        ok: false,
+        error: 'AI proctoring model failed to load. Please refresh or contact admin.',
+        cause: error,
+      }
+    }
+  })()
+
+  return faceDetectorPromise
+}
+
 export async function loadProctoringModels(): Promise<ProctoringModelLoadResult> {
   if (typeof window === 'undefined') {
     return { ok: false, error: 'AI proctoring models can only load in the browser.' }
@@ -1026,35 +1063,27 @@ export async function loadProctoringModels(): Promise<ProctoringModelLoadResult>
 
   modelPromise = (async () => {
     try {
-      const tf = await import('@tensorflow/tfjs')
-      const backend = await prepareTensorflowBackend(tf)
-      if (!backend) {
-        return { ok: false, error: 'AI proctoring model failed to load. Please refresh or contact admin.' }
-      }
-
-      const [faceDetection, faceLandmarksDetection, cocoSsd] = await Promise.all([
-        import('@tensorflow-models/face-detection'),
+      const [fdRes, faceLandmarksDetection, cocoSsd] = await Promise.all([
+        loadFaceDetectorOnly(),
         import('@tensorflow-models/face-landmarks-detection'),
         import('@tensorflow-models/coco-ssd'),
       ])
-      const faceDetectionRuntime = faceDetection as any
+      if (!fdRes.ok) {
+        return { ok: false, error: fdRes.error, cause: fdRes.cause }
+      }
       const faceLandmarksRuntime = faceLandmarksDetection as any
       const cocoSsdRuntime = cocoSsd as any
 
-      // Load all three models in parallel to reduce startup time
-      const [faceDetector, landmarkDetector, objectDetector] = await Promise.all([
-        faceDetectionRuntime.createDetector(
-          faceDetectionRuntime.SupportedModels.MediaPipeFaceDetector,
-          { runtime: 'tfjs', modelType: 'short', maxFaces: 8, scoreThreshold: FACE_SCORE_THRESHOLD },
-        ),
+      // Load landmark & object models in parallel while reusing the already-loaded faceDetector
+      const [landmarkDetector, objectDetector] = await Promise.all([
         faceLandmarksRuntime.createDetector(
           faceLandmarksRuntime.SupportedModels.MediaPipeFaceMesh,
-          { runtime: 'tfjs', refineLandmarks: true },
+          { runtime: 'tfjs', refineLandmarks: false },
         ),
         cocoSsdRuntime.load(),
       ])
 
-      return { ok: true, models: { faceDetector, landmarkDetector, objectDetector } }
+      return { ok: true, models: { faceDetector: fdRes.faceDetector, landmarkDetector, objectDetector } }
     } catch (error) {
       console.error('[proctoring-vision] model load failed:', error)
       modelLoadFailed = true
@@ -1070,6 +1099,7 @@ export async function loadProctoringModels(): Promise<ProctoringModelLoadResult>
 }
 
 export function resetProctoringModelCache() {
+  faceDetectorPromise = null
   modelPromise = null
   modelLoadFailed = false
 }

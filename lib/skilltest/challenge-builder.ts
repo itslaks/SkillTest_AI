@@ -46,7 +46,7 @@ export interface DraftOptions {
   timeLimitMinutes?: number
 }
 
-export const DEFAULT_TOKEN_BUDGET: Record<Difficulty, number> = { easy: 8000, medium: 12000, hard: 16000 }
+export const DEFAULT_TOKEN_BUDGET: Record<Difficulty, number> = { easy: 3500, medium: 4500, hard: 6000 }
 
 type Obj = Record<string, unknown>
 

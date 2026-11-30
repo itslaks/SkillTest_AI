@@ -93,7 +93,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     if (logErr) console.error('[proctor-event] could not store event:', logErr.message)
 
     const limits = proctorLimits()
-    const shouldAutoSubmit = scored && (totalViolations >= limits.violationLimit || totalRiskScore > limits.criticalRisk)
+    const isPhoneEvent = eventType === 'phone_detected' || eventType === 'phone-detected'
+    const phoneOccurrences =
+      priorScored.filter((l) => {
+        const t = (l as { event_type: string }).event_type
+        return t === 'phone_detected' || t === 'phone-detected'
+      }).length + (isPhoneEvent ? 1 : 0)
+    const shouldAutoSubmit =
+      scored &&
+      (totalViolations >= limits.violationLimit ||
+        totalRiskScore > limits.criticalRisk ||
+        (isPhoneEvent && phoneOccurrences >= limits.phoneLimit))
 
     return ok({
       logged: !logErr,
@@ -103,6 +113,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       total_risk_score: totalRiskScore,
       total_violations: totalViolations,
       violation_limit: limits.violationLimit,
+      phone_occurrences: isPhoneEvent ? phoneOccurrences : undefined,
+      phone_limit: limits.phoneLimit,
       risk_level: riskLevel,
       should_auto_submit: shouldAutoSubmit,
       first_warning: scored && occurrence === 1,

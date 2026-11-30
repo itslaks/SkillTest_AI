@@ -141,7 +141,7 @@ export function shouldAutoSubmitForIntegrity(events: ProctoringEvent[], violatio
     || risk.score > PROCTORING_CRITICAL_RISK_SCORE
     || typeCount('multiple-faces') > 3
     || typeCount('multiple_faces') > 3
-    || typeCount('phone-detected') > 3
+    || (typeCount('phone-detected') + typeCount('phone_detected')) >= 3
     || typeCount('face-covered') > 3
     || typeCount('no_face') > 3
   )

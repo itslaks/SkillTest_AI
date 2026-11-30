@@ -62,6 +62,8 @@ export function proctorLimits() {
   return {
     /** Number of scored violations before the session is auto-submitted. */
     violationLimit: num('PROCTOR_VIOLATION_LIMIT', 10),
+    /** Number of phone detections before the session is auto-submitted. */
+    phoneLimit: num('PROCTOR_PHONE_LIMIT', 3),
     /** Cumulative risk above which the session is auto-submitted. */
     criticalRisk: num('PROCTOR_CRITICAL_RISK_SCORE', 200),
     /** Cumulative risk at which admins and reviewers are alerted. */

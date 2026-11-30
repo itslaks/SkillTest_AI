@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle, Microphone, ShieldCheck, WarningCircle } from '@phosphor-icons/react'
 import {
   captureReferenceFace,
+  loadFaceDetectorOnly,
+  loadProctoringModels,
   validateCameraFrameForProctoring,
   type ReferenceFaceCapture,
 } from '@/lib/proctoring-vision'
@@ -48,6 +50,13 @@ export function PreTestChecks({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
+    // Warm up the fast face detector immediately on mount, then background-load full proctoring models
+    loadFaceDetectorOnly().then(() => {
+      loadProctoringModels().catch(() => undefined)
+    }).catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
     if (videoRef.current && stream) {
       videoRef.current.srcObject = stream
     }
@@ -90,7 +99,8 @@ export function PreTestChecks({
           peak = normalized
           setMicPeak(peak)
         }
-        if (Date.now() - start >= 3000) {
+        const elapsed = Date.now() - start
+        if ((elapsed >= 800 && peak >= 6) || elapsed >= 1500) {
           window.clearInterval(interval)
           src.disconnect()
           ctx.close()
@@ -99,7 +109,7 @@ export function PreTestChecks({
             setMicPassed(true)
             setStep('background')
           } else {
-            setError('No microphone signal detected during 3-second check. Speak clearly and retry.')
+            setError('No microphone signal detected during check. Speak clearly and retry.')
           }
         }
       }, 80)
@@ -120,7 +130,10 @@ export function PreTestChecks({
       }
       const check = await validateCameraFrameForProctoring(videoRef.current, canvasRef.current)
       if (check.status === 'visible') {
-        const refCapture = await captureReferenceFace(videoRef.current, canvasRef.current).catch(() => null)
+        const refCapture = await Promise.race([
+          captureReferenceFace(videoRef.current, canvasRef.current).catch(() => null),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+        ])
         if (refCapture) setReferenceCapture(refCapture)
         setBgPassed(true)
         setBgFeedback(check.message || 'Single face and clear frame verified.')

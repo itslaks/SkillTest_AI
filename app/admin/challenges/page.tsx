@@ -98,7 +98,7 @@ export default function AdminChallengesPage() {
   // Shared generation settings (upload + AI)
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium')
   const [stack, setStack] = useState<string[]>(['python', 'javascript'])
-  const [tokenLimit, setTokenLimit] = useState('12000')
+  const [tokenLimit, setTokenLimit] = useState('4500')
 
   // AI assistant
   const [count, setCount] = useState('3')
@@ -386,7 +386,15 @@ export default function AdminChallengesPage() {
     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
       <div className="space-y-1.5">
         <label className="block text-[12px] text-[#9CA3AF]">Difficulty</label>
-        <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as 'easy' | 'medium' | 'hard')} className="st-input">
+        <select
+          value={difficulty}
+          onChange={(e) => {
+            const next = e.target.value as 'easy' | 'medium' | 'hard'
+            setDifficulty(next)
+            setTokenLimit(next === 'easy' ? '3500' : next === 'hard' ? '6000' : '4500')
+          }}
+          className="st-input"
+        >
           <option value="easy">Easy</option>
           <option value="medium">Medium</option>
           <option value="hard">Hard</option>
