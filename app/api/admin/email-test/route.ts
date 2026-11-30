@@ -23,8 +23,8 @@ export async function POST(request: NextRequest) {
     eventType: 'email_configuration_test',
     to: recipient,
     recipientRole: 'admin',
-    subject: 'Maverick Execution Platform email configuration test',
-    html: `<p>Email delivery is configured for the Maverick Execution Platform.</p><p>Requested by ${profile?.full_name || profile?.email || 'admin'}.</p>`,
+    subject: 'skilltest email configuration test',
+    html: `<p>Email delivery is configured for skilltest.</p><p>Requested by ${profile?.full_name || profile?.email || 'admin'}.</p>`,
   })
 
   return NextResponse.json({

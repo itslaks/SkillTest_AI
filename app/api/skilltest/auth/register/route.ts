@@ -15,10 +15,11 @@ export async function POST(req: NextRequest) {
     const firstName = String(body?.first_name ?? '').trim().slice(0, 80)
     const lastName = String(body?.last_name ?? '').trim().slice(0, 80)
     const email = String(body?.email ?? '').trim().toLowerCase()
-    const phone = body?.phone ? String(body.phone).trim().slice(0, 30) : null
+    const phone = String(body?.phone ?? '').trim().slice(0, 30)
 
-    if (!firstName || !lastName || !email) return err('first_name, last_name, and email are required')
+    if (!firstName || !lastName || !email || !phone) return err('first_name, last_name, email, and phone are required')
     if (!EMAIL_RE.test(email)) return err('Please enter a valid email address.')
+    if (!/^[+\d(][\d\s().-]{5,29}$/.test(phone)) return err('Please enter a valid phone number.')
 
     const { data: existing } = await svc().from('st_profiles').select('*').eq('email', email).maybeSingle()
 

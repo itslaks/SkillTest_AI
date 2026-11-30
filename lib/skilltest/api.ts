@@ -17,25 +17,16 @@ export interface StProfile {
 export function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null
   const direct = window.localStorage.getItem('st_access_token')
-  if (direct) return direct
+  if (direct?.startsWith('st_') && direct.indexOf('.', 3) > 0) return direct
+  if (direct) window.localStorage.removeItem('st_access_token')
 
   // Check cookie
   const match = document.cookie.match(/(?:^|;\s*)st_access_token=([^;]+)/)
-  if (match) return decodeURIComponent(match[1])
-
-  // Check Supabase auth session token in localStorage
-  try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i)
-      if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
-        const item = window.localStorage.getItem(key)
-        if (item) {
-          const parsed = JSON.parse(item)
-          if (parsed?.access_token) return parsed.access_token
-        }
-      }
-    }
-  } catch {}
+  if (match) {
+    const cookieToken = decodeURIComponent(match[1])
+    if (cookieToken.startsWith('st_') && cookieToken.indexOf('.', 3) > 0) return cookieToken
+    document.cookie = 'st_access_token=; path=/; max-age=0; SameSite=Lax'
+  }
   return null
 }
 
@@ -61,32 +52,6 @@ export function getStoredProfile(): StProfile | null {
       return JSON.parse(raw) as StProfile
     } catch {}
   }
-  // Fallback to Supabase user from localStorage if logged in via TMS
-  try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i)
-      if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
-        const item = window.localStorage.getItem(key)
-        if (item) {
-          const parsed = JSON.parse(item)
-          if (parsed?.user) {
-            const u = parsed.user
-            return {
-              id: u.id,
-              email: u.email || '',
-              role: (u.user_metadata?.role as any) || 'candidate',
-              first_name: u.user_metadata?.first_name || u.email?.split('@')[0] || 'Candidate',
-              last_name: u.user_metadata?.last_name || '',
-              skills: [],
-              onboarded: true,
-              active: true,
-              email_verified: true,
-            }
-          }
-        }
-      }
-    }
-  } catch {}
   return null
 }
 

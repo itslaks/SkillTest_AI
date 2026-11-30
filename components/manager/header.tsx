@@ -80,7 +80,7 @@ export function ManagerHeader({ profile, notifications = [] }: ManagerHeaderProp
           <HeaderAction href="/manager/operations" icon={CalendarDays} label="Create Batch" hint="Ops" />
           <HeaderAction href="/manager/operations#attendance" icon={FileSpreadsheet} label="Upload Attendance" hint="Daily" />
           <HeaderAction href="/manager/operations#assessment" icon={FileQuestion} label="Upload Scores" hint="Excel" />
-          <HeaderAction href="/manager/coding-tests/new" icon={Code2} label="Coding Test" hint="AI Code" />
+          <HeaderAction href="/admin/challenges" icon={Code2} label="Coding Test" hint="AI Code" />
           <HeaderAction href="/manager/reports" icon={BarChart3} label="Reports" hint="Export" />
         </div>
         <Button size="sm" className="h-9 gap-1.5 rounded-xl bg-black text-white hover:bg-black/85 shadow-sm 2xl:hidden" asChild>

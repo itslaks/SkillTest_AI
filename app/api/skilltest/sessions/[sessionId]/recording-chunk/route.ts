@@ -11,7 +11,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
 
     const { data: session, error: sErr } = await svc().from('st_sessions').select('id,candidate_id,recording_paths').eq('id', sessionId).maybeSingle()
     if (sErr || !session) return err('Session not found', 404)
-    if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
+    if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
 
     const formData = await req.formData()
     const chunkIndex = Number(formData.get('chunk_index') ?? 0)

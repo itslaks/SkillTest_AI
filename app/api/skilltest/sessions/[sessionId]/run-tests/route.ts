@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
 
     const { data: session, error: sErr } = await svc().from('st_sessions').select('*').eq('id', sessionId).maybeSingle()
     if (sErr || !session) return err('Session not found', 404)
-    if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
+    if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
     if (session.status === 'completed') return err('This session has already been submitted.', 409)
     if (session.status === 'terminated') return err('This session was closed by an administrator.', 409)
     if (session.status !== 'active') return err('The session has not started yet.', 409)
@@ -64,8 +64,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     if (runErr) console.error('[run-tests] could not store test run:', runErr.message)
 
     // Update latest turn pass rate
-    const { data: latestTurn } = await svc().from('st_prompt_turns').select('id').eq('session_id', sessionId).order('turn_index', { ascending: false }).limit(1).maybeSingle()
-    if (latestTurn) {
+    const { data: latestTurn } = await svc().from('st_prompt_turns').select('id,created_at').eq('session_id', sessionId).order('turn_index', { ascending: false }).limit(1).maybeSingle()
+    const latestTurnAfterBug = session.phase === 'bug_injected'
+      && session.bug_injected_at
+      && latestTurn?.created_at
+      && new Date(latestTurn.created_at).getTime() > new Date(session.bug_injected_at).getTime()
+    if (latestTurn && (session.phase !== 'bug_injected' || latestTurnAfterBug)) {
       await svc().from('st_prompt_turns').update({ test_pass_rate_after: execRes.pass_rate }).eq('id', latestTurn.id)
     }
 

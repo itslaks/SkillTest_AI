@@ -44,10 +44,28 @@ interface ReviewerSessionRow {
   sparkline: number[]
 }
 
+interface AssignedCandidate {
+  id: string
+  name: string
+  email: string
+  skills: string[]
+}
+
+interface AvailableChallenge {
+  id: string
+  title: string
+  difficulty: string
+}
+
 export default function ReviewerDashboardPage() {
   const router = useRouter()
   const [profile, setProfile] = useState<StProfile | null>(null)
   const [sessions, setSessions] = useState<ReviewerSessionRow[]>([])
+  const [assignedCandidates, setAssignedCandidates] = useState<AssignedCandidate[]>([])
+  const [challenges, setChallenges] = useState<AvailableChallenge[]>([])
+  const [selectedCandidate, setSelectedCandidate] = useState('')
+  const [selectedChallenge, setSelectedChallenge] = useState('')
+  const [assigningChallenge, setAssigningChallenge] = useState(false)
   const [sortBy, setSortBy] = useState<'total_score' | 'tokens_used' | 'proctor_flag_count'>('total_score')
   const [sortAsc, setSortAsc] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -66,9 +84,18 @@ export default function ReviewerDashboardPage() {
       return
     }
     setProfile(p)
-    apiFetch<{ sessions: ReviewerSessionRow[] }>('/reviewer/sessions')
-      .then((res) => setSessions(res.sessions ?? []))
-      .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : 'Could not load assessments.'))
+    Promise.all([
+      apiFetch<{ sessions: ReviewerSessionRow[] }>('/reviewer/sessions'),
+      apiFetch<{ candidates: AssignedCandidate[]; challenges: AvailableChallenge[] }>('/reviewer/assignments'),
+    ])
+      .then(([sessionRes, assignmentRes]) => {
+        setSessions(sessionRes.sessions ?? [])
+        setAssignedCandidates(assignmentRes.candidates ?? [])
+        setChallenges(assignmentRes.challenges ?? [])
+        setSelectedCandidate((prev) => prev || assignmentRes.candidates?.[0]?.id || '')
+        setSelectedChallenge((prev) => prev || assignmentRes.challenges?.[0]?.id || '')
+      })
+      .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : 'Could not load reviewer data.'))
       .finally(() => setLoading(false))
   }, [router])
 
@@ -122,6 +149,25 @@ export default function ReviewerDashboardPage() {
     }
   }
 
+  async function handleAssignChallenge() {
+    if (!selectedCandidate || !selectedChallenge) return
+    setAssigningChallenge(true)
+    setToastMsg(null)
+    try {
+      const result = await apiFetch<{ email_sent: boolean }>('/reviewer/assignments', {
+        method: 'POST',
+        body: JSON.stringify({ candidate_id: selectedCandidate, challenge_id: selectedChallenge }),
+      })
+      setToastMsg(result.email_sent ? 'Assessment assigned and candidate notified by email.' : 'Assessment assigned. Candidate email could not be delivered; check the mail settings.')
+      window.setTimeout(() => setToastMsg(null), 7000)
+    } catch (e) {
+      setToastMsg(e instanceof Error ? e.message : 'Could not assign the assessment.')
+      window.setTimeout(() => setToastMsg(null), 7000)
+    } finally {
+      setAssigningChallenge(false)
+    }
+  }
+
   function toggleSort(col: 'total_score' | 'tokens_used' | 'proctor_flag_count') {
     if (sortBy === col) setSortAsc((prev) => !prev)
     else {
@@ -161,10 +207,40 @@ export default function ReviewerDashboardPage() {
         </div>
 
         {toastMsg && (
-          <div className="st-floating fixed bottom-5 right-5 z-40 px-4 py-3 flex items-center gap-2 text-[13px] text-[#3FB950]">
+          <div className="st-floating fixed bottom-5 right-5 z-40 px-4 py-3 flex items-center gap-2 text-[13px] text-[#F3F4F6]">
             <CheckCircle size={16} />
             <span>{toastMsg}</span>
           </div>
+        )}
+
+        {profile?.role === 'reviewer' && (
+          <section className="st-card p-5 space-y-4">
+            <div>
+              <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Assign an assessment</h2>
+              <p className="text-[12px] text-[#9CA3AF] mt-1">Choose a candidate assigned to you by an admin, then assign a coding challenge. The candidate will receive an email.</p>
+            </div>
+            {assignedCandidates.length === 0 ? (
+              <p className="text-[13px] text-[#9CA3AF]">No candidates are assigned to you yet. Ask an admin to assign candidates from the Reviewers page.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+                <label className="space-y-1.5">
+                  <span className="block text-[12px] text-[#9CA3AF]">Candidate</span>
+                  <select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)} className="st-input">
+                    {assignedCandidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email}</option>)}
+                  </select>
+                </label>
+                <label className="space-y-1.5">
+                  <span className="block text-[12px] text-[#9CA3AF]">Coding assessment</span>
+                  <select value={selectedChallenge} onChange={(e) => setSelectedChallenge(e.target.value)} className="st-input">
+                    {challenges.map((challenge) => <option key={challenge.id} value={challenge.id}>{challenge.title} · {challenge.difficulty}</option>)}
+                  </select>
+                </label>
+                <button type="button" disabled={assigningChallenge || !selectedCandidate || !selectedChallenge} onClick={handleAssignChallenge} className="st-btn st-btn-primary">
+                  {assigningChallenge ? 'Assigning...' : 'Assign to candidate'}
+                </button>
+              </div>
+            )}
+          </section>
         )}
 
         {/* Analytics Tile */}

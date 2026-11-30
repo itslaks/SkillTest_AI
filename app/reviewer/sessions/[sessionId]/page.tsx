@@ -94,6 +94,15 @@ interface DetailPayload {
     scope: string
     passed_count: number
     total_count: number
+    results?: Array<{
+      id?: string
+      passed?: boolean
+      input?: unknown
+      expected?: unknown
+      actual?: unknown
+      error?: string | null
+      runtime_ms?: number
+    }>
     created_at: string
   }>
   bug_history: {
@@ -645,14 +654,55 @@ export default function ReviewerSessionDetailPage() {
                     </thead>
                     <tbody>
                       {detail.test_runs.map((r, i) => (
-                        <tr key={r.id} className="border-b border-white/[0.04]">
-                          <td className="py-1.5 st-num text-[#9CA3AF]">{i + 1}</td>
-                          <td className="text-[#F3F4F6]">{r.scope}</td>
-                          <td className={`st-num ${r.passed_count === r.total_count ? 'text-[#3FB950]' : 'text-[#D29922]'}`}>
-                            {r.passed_count}/{r.total_count}
-                          </td>
-                          <td className="text-[#7C8494]">{fmtDate(r.created_at)}</td>
-                        </tr>
+                        <React.Fragment key={r.id}>
+                          <tr className="border-b border-white/[0.04]">
+                            <td className="py-1.5 st-num text-[#9CA3AF]">{i + 1}</td>
+                            <td className="text-[#F3F4F6]">{r.scope}</td>
+                            <td className={`st-num ${r.passed_count === r.total_count ? 'text-[#3FB950]' : 'text-[#D29922]'}`}>
+                              {r.passed_count}/{r.total_count}
+                            </td>
+                            <td className="text-[#7C8494]">{fmtDate(r.created_at)}</td>
+                          </tr>
+                          {r.results?.length ? (
+                            <tr className="border-b border-white/[0.04]">
+                              <td colSpan={4} className="py-2">
+                                <details>
+                                  <summary className="cursor-pointer text-[11px] text-[#9CA3AF]">
+                                    Inspect {r.results.length} test case result(s)
+                                  </summary>
+                                  <div className="mt-2 space-y-2">
+                                    {r.results.map((result, caseIndex) => (
+                                      <div key={`${result.id ?? 'case'}-${caseIndex}`} className="st-tile p-3 space-y-2">
+                                        <div className="flex flex-wrap justify-between gap-2 text-[11px]">
+                                          <span className="st-mono text-[#F3F4F6]">{result.id || `Case ${caseIndex + 1}`}</span>
+                                          <span className={result.passed ? 'text-[#3FB950]' : 'text-[#F85149]'}>
+                                            {result.passed ? 'Passed' : 'Failed'}
+                                            {typeof result.runtime_ms === 'number' ? ` · ${result.runtime_ms} ms` : ''}
+                                          </span>
+                                        </div>
+                                        <div className="grid gap-2 md:grid-cols-3">
+                                          {[
+                                            ['Input', result.input],
+                                            ['Expected', result.expected],
+                                            ['Actual', result.actual],
+                                          ].map(([label, value]) => (
+                                            <div key={String(label)} className="min-w-0">
+                                              <p className="text-[10px] uppercase tracking-wide text-[#7C8494]">{label}</p>
+                                              <pre className="st-mono mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words text-[10px] text-[#D1D5DB]">
+                                                {JSON.stringify(value, null, 2) ?? 'null'}
+                                              </pre>
+                                            </div>
+                                          ))}
+                                        </div>
+                                        {result.error && <p className="text-[11px] text-[#F85149]">{result.error}</p>}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </details>
+                              </td>
+                            </tr>
+                          ) : null}
+                        </React.Fragment>
                       ))}
                     </tbody>
                   </table>

@@ -35,7 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
 
     const { data: session, error: sErr } = await svc().from('st_sessions').select('*').eq('id', sessionId).maybeSingle()
     if (sErr || !session) return err('Session not found', 404)
-    if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
+    if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
 
     // Already scored: return the existing scorecard
     if (session.status === 'completed') {

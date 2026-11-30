@@ -47,7 +47,7 @@ export function FooterSection() {
               <BrandLogo className="w-52 transition-transform group-hover:scale-[1.02]" imageClassName="aspect-[1100/360]" />
             </Link>
             <p className="text-muted-foreground max-w-xs mb-4">
-              SkillTest_AI: Mavericks Execution Platform for modern training teams.
+              skilltest for coding assessments and reviews.
             </p>
             <p className="text-xs text-muted-foreground mb-6">
               SkillTest_AI Technologies · Bengaluru, Karnataka, India · support@skilltest.ai

@@ -89,7 +89,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
         diff_from_prev: r.diff_from_prev, created_at: r.created_at,
       })),
       test_runs: runs.map((r) => ({
-        id: r.id, scope: r.scope, passed_count: r.passed_count, total_count: r.total_count, created_at: r.created_at,
+        id: r.id,
+        scope: r.scope,
+        passed_count: r.passed_count,
+        total_count: r.total_count,
+        results: Array.isArray(r.results) ? r.results.slice(0, 100) : [],
+        created_at: r.created_at,
       })),
       bug_history: {
         injected: Boolean(s.bug_injected_at),

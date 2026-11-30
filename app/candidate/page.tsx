@@ -76,7 +76,7 @@ export default function CandidateDashboardPage() {
     try {
       const res = await apiFetch<{ session_id: string }>('/sessions/start', {
         method: 'POST',
-        body: JSON.stringify({ challenge_id: challengeId, assignment_id: assignmentId, language: 'python' }),
+        body: JSON.stringify({ challenge_id: challengeId, assignment_id: assignmentId }),
       })
       router.push(`/test/${res.session_id}`)
     } catch (e) {

@@ -373,7 +373,7 @@ export async function GET(request: NextRequest) {
   const pdfBytes = doc.output('arraybuffer')
   const buffer = Buffer.from(pdfBytes)
   const ts = new Date().toISOString().split('T')[0]
-  const filename = `skilltest-ai-mavericks-${reportType}-report-${ts}.pdf`
+  const filename = `skilltest-${reportType}-report-${ts}.pdf`
 
   return new NextResponse(buffer, {
     headers: {

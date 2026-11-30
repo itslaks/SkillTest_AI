@@ -21,9 +21,17 @@ interface ReviewLink {
   reviewer_id: string
   reviewer_name: string
   reviewer_email: string
+  candidate_id: string
   candidate_name: string
   candidate_email: string
-  session_id: string
+  session_id: string | null
+}
+
+interface AssignableCandidate {
+  candidate_id: string
+  candidate_name: string
+  candidate_email: string
+  assigned_reviewer_id: string | null
 }
 
 interface AssignableSession {
@@ -39,6 +47,7 @@ export default function AdminReviewersPage() {
   const [reviewers, setReviewers] = useState<Reviewer[]>([])
   const [links, setLinks] = useState<ReviewLink[]>([])
   const [sessions, setSessions] = useState<AssignableSession[]>([])
+  const [candidates, setCandidates] = useState<AssignableCandidate[]>([])
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [devVerifyUrl, setDevVerifyUrl] = useState<string | null>(null)
@@ -51,6 +60,7 @@ export default function AdminReviewersPage() {
 
   const [assignReviewer, setAssignReviewer] = useState('')
   const [pickedSessions, setPickedSessions] = useState<string[]>([])
+  const [pickedCandidates, setPickedCandidates] = useState<string[]>([])
   const [assigning, setAssigning] = useState(false)
 
   const flash = useCallback((message: string) => {
@@ -61,7 +71,7 @@ export default function AdminReviewersPage() {
   const load = useCallback(async () => {
     const [r, l] = await Promise.allSettled([
       apiFetch<{ reviewers: Reviewer[] }>('/admin/reviewers'),
-      apiFetch<{ assignments: ReviewLink[]; assignable_sessions: AssignableSession[] }>('/admin/reviewer-assignments'),
+      apiFetch<{ assignments: ReviewLink[]; assignable_sessions: AssignableSession[]; assignable_candidates: AssignableCandidate[] }>('/admin/reviewer-assignments'),
     ])
     if (r.status === 'fulfilled') {
       setReviewers(r.value.reviewers ?? [])
@@ -72,6 +82,7 @@ export default function AdminReviewersPage() {
     if (l.status === 'fulfilled') {
       setLinks(l.value.assignments ?? [])
       setSessions(l.value.assignable_sessions ?? [])
+      setCandidates(l.value.assignable_candidates ?? [])
     } else {
       setError(l.reason instanceof Error ? l.reason.message : 'Could not load reviewer assignments.')
     }
@@ -135,6 +146,26 @@ export default function AdminReviewersPage() {
     }
   }
 
+  async function handleAssignCandidates(e: React.FormEvent) {
+    e.preventDefault()
+    if (!assignReviewer || pickedCandidates.length === 0) return
+    setError(null)
+    setAssigning(true)
+    try {
+      const res = await apiFetch<{ assigned_count: number }>('/admin/reviewer-assignments', {
+        method: 'POST',
+        body: JSON.stringify({ reviewer_id: assignReviewer, candidate_ids: pickedCandidates }),
+      })
+      flash(`Assigned ${res.assigned_count} candidate(s) to the reviewer.`)
+      setPickedCandidates([])
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not assign the candidates.')
+    } finally {
+      setAssigning(false)
+    }
+  }
+
   async function removeLink(id: string) {
     setError(null)
     try {
@@ -152,7 +183,7 @@ export default function AdminReviewersPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-[#F3F4F6]">Reviewers</h1>
-          <p className="text-[13px] text-[#9CA3AF]">Register reviewers, assign submitted assessments, and see who reviews whom.</p>
+          <p className="text-[13px] text-[#9CA3AF]">Register reviewers, assign candidates before an assessment, and route submitted sessions for review.</p>
         </div>
 
         {notice && (
@@ -224,6 +255,55 @@ export default function AdminReviewersPage() {
         </div>
 
         <section className="st-card p-5 space-y-4">
+          <div>
+            <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Assign candidates to a reviewer</h2>
+            <p className="text-[12px] text-[#9CA3AF] mt-1">The reviewer can then assign a coding assessment to those candidates.</p>
+          </div>
+          {candidates.length === 0 ? (
+            <p className="text-[13px] text-[#9CA3AF]">No active, email-verified candidates are available.</p>
+          ) : (
+            <form onSubmit={handleAssignCandidates} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="block text-[12px] text-[#9CA3AF]">Reviewer</label>
+                  <select value={assignReviewer} onChange={(e) => setAssignReviewer(e.target.value)} className="st-input">
+                    {activeReviewers.length === 0 && <option value="">No active reviewers</option>}
+                    {activeReviewers.map((r) => (
+                      <option key={r.id} value={r.id}>{r.first_name} {r.last_name} ({r.email})</option>
+                    ))}
+                  </select>
+                </div>
+                <button type="submit" disabled={assigning || !assignReviewer || pickedCandidates.length === 0} className="st-btn st-btn-primary">
+                  {assigning ? 'Assigning...' : `Assign selected (${pickedCandidates.length})`}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto">
+                {candidates.map((c) => {
+                  const checked = pickedCandidates.includes(c.candidate_id)
+                  const assignedReviewer = reviewers.find((r) => r.id === c.assigned_reviewer_id)
+                  return (
+                    <label key={c.candidate_id} className={`st-tile p-2.5 flex items-center gap-2.5 cursor-pointer text-[12px] ${checked ? 'border-[#3FB950]' : ''}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => setPickedCandidates((prev) => (prev.includes(c.candidate_id) ? prev.filter((x) => x !== c.candidate_id) : [...prev, c.candidate_id]))}
+                        className="accent-[#2EA043]"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[#F3F4F6] truncate">{c.candidate_name || c.candidate_email}</div>
+                        <div className="text-[11px] text-[#7C8494] truncate">
+                          {assignedReviewer ? `Currently assigned to ${assignedReviewer.first_name} ${assignedReviewer.last_name} · selecting moves them` : c.candidate_email}
+                        </div>
+                      </div>
+                    </label>
+                  )
+                })}
+              </div>
+            </form>
+          )}
+        </section>
+
+        <section className="st-card p-5 space-y-4">
           <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Assign submitted assessments</h2>
           {sessions.length === 0 ? (
             <p className="text-[13px] text-[#9CA3AF]">No candidate has submitted a test yet. Reviewers can only be assigned after submission.</p>
@@ -293,7 +373,7 @@ export default function AdminReviewersPage() {
                     <div className="st-mono text-[11px] text-[#7C8494]">{l.candidate_email}</div>
                   </td>
                   <td className="text-right whitespace-nowrap space-x-2">
-                    <Link href={`/reviewer/sessions/${l.session_id}`} className="st-btn px-3 inline-flex">Scorecard</Link>
+                    {l.session_id ? <Link href={`/reviewer/sessions/${l.session_id}`} className="st-btn px-3 inline-flex">Scorecard</Link> : <span className="text-[11px] text-[#7C8494]">Candidate access</span>}
                     <button type="button" className="st-btn px-3" onClick={() => removeLink(l.id)}>Remove</button>
                   </td>
                 </tr>

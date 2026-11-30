@@ -21,7 +21,7 @@ const navigation = [
   { name: 'Dashboard', mobileName: 'Home', href: '/employee', icon: LayoutDashboard },
   { name: 'Training', mobileName: 'Training', href: '/employee/training', icon: CalendarDays },
   { name: 'Quizzes', mobileName: 'Quizzes', href: '/employee/quizzes', icon: FileQuestion },
-  { name: 'Coding Tests', mobileName: 'Coding', href: '/employee/coding-tests', icon: Code2 },
+  { name: 'Coding Tests', mobileName: 'Coding', href: '/candidate', icon: Code2 },
   { name: 'Leaderboard', mobileName: 'Ranks', href: '/employee/leaderboard', icon: Trophy },
   { name: 'Accomplishments', mobileName: 'Badges', href: '/employee/badges', icon: Award },
 ]

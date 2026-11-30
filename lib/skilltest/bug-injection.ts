@@ -242,15 +242,63 @@ function __stCorrupt(r) {
 solve = (function (f) { return function () { return __stCorrupt(f.apply(this, arguments)); }; })(solve);
 `
 
+const PY_LRU_CORRUPT = `
+
+def __st_corrupt(r):
+    if isinstance(r, bool):
+        return not r
+    if isinstance(r, (int, float)):
+        return r + 1
+    if isinstance(r, str):
+        return r[::-1]
+    if isinstance(r, list):
+        return r[:-1] if r else [0]
+    if isinstance(r, dict):
+        d = dict(r)
+        d["__bug__"] = 1
+        return d
+    return 0
+
+__st_original_get = LRUCache.get
+def __st_buggy_get(self, *args, **kwargs):
+    return __st_corrupt(__st_original_get(self, *args, **kwargs))
+LRUCache.get = __st_buggy_get
+`
+
+const JS_LRU_CORRUPT = `
+
+function __stCorrupt(r) {
+  if (typeof r === 'boolean') return !r;
+  if (typeof r === 'number') return r + 1;
+  if (typeof r === 'string') return r.split('').reverse().join('');
+  if (Array.isArray(r)) return r.length ? r.slice(0, -1) : [0];
+  if (r && typeof r === 'object') { var c = Object.assign({}, r); c.__bug = 1; return c; }
+  return 0;
+}
+
+var __stOriginalGet = LRUCache.prototype.get;
+LRUCache.prototype.get = function () { return __stCorrupt(__stOriginalGet.apply(this, arguments)); };
+`
+
 function buildWrapperCandidate(code: string, lang: SandboxLanguage): Candidate | null {
   const description = 'The returned value is post-processed incorrectly (output regression).'
   if (lang === 'python') {
-    if (!/^\s*(def\s+solve\b|solve\s*=)/m.test(code)) return null
-    return { code: code.replace(/\s+$/, '') + PY_CORRUPT, mutation: { id: 'auto-wrapper', description } }
+    if (/^\s*(def\s+solve\b|solve\s*=)/m.test(code)) {
+      return { code: code.replace(/\s+$/, '') + PY_CORRUPT, mutation: { id: 'auto-wrapper', description } }
+    }
+    if (/^\s*class\s+LRUCache\b/m.test(code)) {
+      return { code: code.replace(/\s+$/, '') + PY_LRU_CORRUPT, mutation: { id: 'auto-lru-wrapper', description } }
+    }
+    return null
   }
-  if (!/\b(function\s+solve\b|(?:const|let|var)\s+solve\b)/.test(code)) return null
-  const relaxed = code.replace(/\bconst\s+solve\b/, 'let solve')
-  return { code: relaxed.replace(/\s+$/, '') + JS_CORRUPT, mutation: { id: 'auto-wrapper', description } }
+  if (/\b(function\s+solve\b|(?:const|let|var)\s+solve\b)/.test(code)) {
+    const relaxed = code.replace(/\bconst\s+solve\b/, 'let solve')
+    return { code: relaxed.replace(/\s+$/, '') + JS_CORRUPT, mutation: { id: 'auto-wrapper', description } }
+  }
+  if (/\bclass\s+LRUCache\b/.test(code)) {
+    return { code: code.replace(/\s+$/, '') + JS_LRU_CORRUPT, mutation: { id: 'auto-lru-wrapper', description } }
+  }
+  return null
 }
 
 function onlySyntaxFailures(res: ExecuteResult): boolean {
@@ -295,7 +343,7 @@ export async function injectBug(args: {
   const limit = Math.max(1, args.maxAttempts ?? 6)
   let attempts = 0
   for (const candidate of candidates) {
-    const isWrapper = candidate.mutation.id === 'auto-wrapper'
+    const isWrapper = candidate.mutation.id === 'auto-wrapper' || candidate.mutation.id === 'auto-lru-wrapper'
     if (attempts >= limit && !isWrapper) continue
     attempts++
     const execution = await executeTests(candidate.code, lang, args.tests, { compareMode: args.compareMode })

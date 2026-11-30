@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError, crypto_uuid } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
-import { normalizeLanguage } from '@/lib/skilltest/sandbox'
+import { normalizeLanguage, SUPPORTED_LANGUAGES } from '@/lib/skilltest/sandbox'
 import { starterFor } from '@/lib/skilltest/starter'
 
 // POST /api/skilltest/sessions/start
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
       .from('st_sessions')
       .select('id')
       .eq('candidate_id', profile.id)
-      .eq('challenge_id', challenge_id)
+      .eq('assignment_id', assignment.id)
       .in('status', ['pending', 'active'])
       .order('created_at', { ascending: false })
       .limit(1)
@@ -61,7 +61,15 @@ export async function POST(req: NextRequest) {
 
     if (existing) return ok({ session_id: existing.id, resumed: true })
 
-    const requested = normalizeLanguage(body?.language) ?? 'python'
+    const configuredLanguages = Array.isArray(ch.languages) ? ch.languages : ['python']
+    const allowedLanguages = configuredLanguages
+      .map((language: unknown) => normalizeLanguage(String(language)))
+      .filter((language): language is (typeof SUPPORTED_LANGUAGES)[number] => Boolean(language))
+    const languages = allowedLanguages.length ? Array.from(new Set(allowedLanguages)) : ['python' as const]
+    const requested = normalizeLanguage(body?.language) ?? languages[0]
+    if (!languages.includes(requested)) {
+      return err(`This challenge supports ${languages.join(' and ')} only.`, 400)
+    }
     const sessionId = crypto_uuid()
     const now = new Date().toISOString()
     const tokenBudget = Number(assignment.token_budget) > 0 ? Number(assignment.token_budget) : (ch.token_budget ?? 12000)

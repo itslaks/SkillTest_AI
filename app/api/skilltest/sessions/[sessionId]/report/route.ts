@@ -11,7 +11,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
 
     const { data: session, error: sErr } = await svc().from('st_sessions').select('*').eq('id', sessionId).maybeSingle()
     if (sErr || !session) return err('Session not found', 404)
-    if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
+    if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
 
     const { data: ch } = await svc().from('st_challenges').select('title,difficulty').eq('id', session.challenge_id).maybeSingle()
     const { data: sc } = await svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle()

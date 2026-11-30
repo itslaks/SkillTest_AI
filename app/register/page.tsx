@@ -149,11 +149,12 @@ export default function RegisterPage() {
 
           <div className="space-y-1.5">
             <label htmlFor="reg-phone" className="block text-[12px] font-medium text-[#9CA3AF]">
-              Phone number <span className="text-[#949BA8]">(optional)</span>
+              Phone number
             </label>
             <input
               id="reg-phone"
               type="tel"
+              required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+1 555 0199"

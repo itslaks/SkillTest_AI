@@ -218,6 +218,29 @@ def __resolve(ns):
     fn = ns.get("solve")
     if callable(fn) and not inspect.isclass(fn):
         return fn
+    cache_cls = ns.get("LRUCache")
+    if inspect.isclass(cache_cls):
+        def __run_lru(operations, args):
+            instance = None
+            output = []
+            for operation, values in zip(operations, args):
+                values = values if isinstance(values, (list, tuple)) else [values]
+                if operation in ("LRUCache", "LRUCache()", "constructor"):
+                    instance = cache_cls(*values)
+                    output.append(None)
+                elif operation == "put":
+                    if instance is None:
+                        raise ValueError("LRUCache must be constructed before put().")
+                    instance.put(*values)
+                    output.append(None)
+                elif operation == "get":
+                    if instance is None:
+                        raise ValueError("LRUCache must be constructed before get().")
+                    output.append(instance.get(*values))
+                else:
+                    raise ValueError("Unsupported LRUCache operation: " + str(operation))
+            return output
+        return __run_lru
     sol = ns.get("Solution")
     if inspect.isclass(sol):
         inst = sol()
@@ -474,9 +497,38 @@ function __args(fn, inp) {
   return [inp];
 }
 
+function __lruAdapter(Cache) {
+  return function (operations, args) {
+    var instance = null;
+    var output = [];
+    for (var i = 0; i < operations.length; i++) {
+      var operation = operations[i];
+      var values = Array.isArray(args[i]) ? args[i] : [args[i]];
+      if (operation === 'LRUCache' || operation === 'LRUCache()' || operation === 'constructor') {
+        instance = new Cache(...values);
+        output.push(null);
+      } else if (operation === 'put') {
+        if (!instance) throw new Error('LRUCache must be constructed before put().');
+        instance.put(...values);
+        output.push(null);
+      } else if (operation === 'get') {
+        if (!instance) throw new Error('LRUCache must be constructed before get().');
+        output.push(instance.get(...values));
+      } else {
+        throw new Error('Unsupported LRUCache operation: ' + operation);
+      }
+    }
+    return output;
+  };
+}
+
 function __resolve(u) {
   if (typeof u.solve === 'function') return u.solve;
   var ex = u.module.exports;
+  var Cache = typeof u.LRUCache === 'function' ? u.LRUCache : null;
+  if (!Cache && ex && typeof ex.LRUCache === 'function') Cache = ex.LRUCache;
+  if (!Cache && typeof ex === 'function' && ex.name === 'LRUCache') Cache = ex;
+  if (Cache) return __lruAdapter(Cache);
   if (typeof ex === 'function') return ex;
   if (ex && typeof ex.solve === 'function') return ex.solve;
   if (ex && typeof ex === 'object') {
@@ -509,7 +561,7 @@ function __finish(results) {
   var fn = null;
   try {
     var wrapped = '(function (require) { var module = { exports: {} }; var exports = module.exports; ' + __USER_CODE +
-      String.fromCharCode(10) + ';return { module: module, solve: (typeof solve === "function" ? solve : undefined), Solution: (typeof Solution === "function" ? Solution : undefined) }; })';
+      String.fromCharCode(10) + ';return { module: module, solve: (typeof solve === "function" ? solve : undefined), Solution: (typeof Solution === "function" ? Solution : undefined), LRUCache: (typeof LRUCache === "function" ? LRUCache : undefined) }; })';
     var script = new __vm.Script(wrapped, { filename: 'solution.js' });
     var user = script.runInThisContext()(require);
     fn = __resolve(user);

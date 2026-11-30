@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError, crypto_uuid } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
-import { SUPPORTED_LANGUAGES } from '@/lib/skilltest/sandbox'
+import { normalizeLanguage, SUPPORTED_LANGUAGES } from '@/lib/skilltest/sandbox'
 import { starterMap } from '@/lib/skilltest/starter'
 import { proctorLimits } from '@/lib/skilltest/proctor-report'
 
@@ -14,7 +14,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
 
     const { data: session, error: sErr } = await svc().from('st_sessions').select('*').eq('id', sessionId).maybeSingle()
     if (sErr || !session) return err('Session not found', 404)
-    if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
+    if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
+
+    const { data: assignment } = session.assignment_id
+      ? await svc().from('st_assignments').select('proctoring_enabled').eq('id', session.assignment_id).maybeSingle()
+      : { data: null }
 
     const { data: ch } = await svc().from('st_challenges').select('*').eq('id', session.challenge_id).maybeSingle()
     const { data: turns } = await svc().from('st_prompt_turns').select('*').eq('session_id', sessionId).order('turn_index', { ascending: true })
@@ -49,6 +53,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       questions = []
     }
 
+    const configuredLanguages = Array.isArray(ch?.languages) ? ch.languages : ['python']
+    const challengeLanguages = configuredLanguages
+      .map((language: unknown) => normalizeLanguage(String(language)))
+      .filter((language): language is (typeof SUPPORTED_LANGUAGES)[number] => Boolean(language))
+    const supportedChallengeLanguages = challengeLanguages.length
+      ? Array.from(new Set(challengeLanguages))
+      : ['python' as const]
+
+    const snapshot = session.state_snapshot as Record<string, unknown> | null
+    const proctoringEnabled = typeof assignment?.proctoring_enabled === 'boolean'
+      ? assignment.proctoring_enabled
+      : snapshot?.proctoring_enabled !== false
+
     return ok({
       questions,
       session: {
@@ -67,7 +84,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       challenge: ch ? {
         id: ch.id, slug: ch.slug, title: ch.title, difficulty: ch.difficulty, statement: ch.statement,
         constraints: ch.constraints ?? [],
-        languages: SUPPORTED_LANGUAGES,
+        languages: supportedChallengeLanguages,
         starter_code: starterMap(ch.starter_code),
         sample_io: ch.sample_io ?? [], time_limit_minutes: ch.time_limit_minutes, token_budget: ch.token_budget,
       } : null,
@@ -91,7 +108,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
         proctor_confirm_frames: Number(process.env.NEXT_PUBLIC_PROCTOR_CONFIRM_FRAMES ?? 5),
         token_amber_percent: Number(process.env.NEXT_PUBLIC_TOKEN_AMBER_PERCENT ?? 70),
         token_red_percent: Number(process.env.NEXT_PUBLIC_TOKEN_RED_PERCENT ?? 90),
-        proctoring_enabled: (session.state_snapshot as Record<string, unknown> | null)?.proctoring_enabled !== false,
+        proctoring_enabled: proctoringEnabled,
         proctor_violation_limit: proctorLimits().violationLimit,
       },
     })

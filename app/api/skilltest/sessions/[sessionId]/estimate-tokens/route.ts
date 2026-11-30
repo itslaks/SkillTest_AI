@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       .eq('id', sessionId)
       .maybeSingle()
     if (sErr || !session) return err('Session not found', 404)
-    if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
+    if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
 
     const remaining = Math.max(0, session.token_budget - session.tokens_used)
     const promptTokens = countTokens(prompt)

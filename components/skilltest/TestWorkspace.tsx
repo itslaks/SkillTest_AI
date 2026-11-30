@@ -260,11 +260,11 @@ export function TestWorkspace({
   const buffersRef = useRef<Record<string, string>>(initialBuffers)
   const [language, setLanguage] = useState<string>(() => {
     const saved = (initialData.session.language || 'python').toLowerCase()
-    return WORKSPACE_LANGUAGES.includes(saved) ? saved : 'python'
+    return supportedLanguages.includes(saved) ? saved : supportedLanguages[0] || 'python'
   })
   const [code, setCode] = useState<string>(() => {
     const saved = (initialData.session.language || 'python').toLowerCase()
-    const lang = WORKSPACE_LANGUAGES.includes(saved) ? saved : 'python'
+    const lang = supportedLanguages.includes(saved) ? saved : supportedLanguages[0] || 'python'
     return (
       initialBuffers[lang] ??
       initialData.challenge.starter_code?.[lang] ??

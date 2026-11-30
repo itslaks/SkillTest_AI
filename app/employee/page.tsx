@@ -1,22 +1,17 @@
 import { getEmployeeStats, getAvailableQuizzes } from '@/lib/actions/employee'
-import { getEmployeeCodingTests } from '@/lib/actions/coding-tests'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { Button } from '@/components/ui/button'
 import { ReadinessMeter } from '@/components/insights/readiness-meter'
 import { AiLearnRecommend } from '@/components/employee/ai-learn-recommend'
 import { AvatarView } from '@/components/avatar/avatar-view'
-import { StartCodingTestButton } from '@/components/employee/start-coding-test-button'
 import Link from 'next/link'
 import {
   ArrowRight,
   Award,
   BookOpenCheck,
   CalendarDays,
-  Code2,
-  Cpu,
   FileQuestion,
   Flame,
-  Shield,
   ShieldAlert,
   Sparkles,
   Star,
@@ -39,12 +34,9 @@ export default async function EmployeeDashboard() {
   const firstName = fullName?.split(' ')[0] || 'there'
   const { data: stats } = await getEmployeeStats()
   const { data: quizzes } = await getAvailableQuizzes()
-  const { data: codingTests } = await getEmployeeCodingTests(user?.id || '', user?.email || '')
 
   const openQuizzes = quizzes?.filter((quiz: any) => quiz.attemptStatus !== 'completed') || []
   const completedQuizzes = quizzes?.filter((quiz: any) => quiz.attemptStatus === 'completed') || []
-  const assignedCoding = codingTests?.filter((t: any) => t.is_assigned) || []
-  const displayCodingTests = assignedCoding.length > 0 ? assignedCoding : (codingTests || []).slice(0, 3)
   const nextQuiz = openQuizzes[0]
   const retentionRisk = stats?.retentionChecks?.find((item: any) => item.daysSinceLastAssessment >= 14)
 
@@ -61,7 +53,7 @@ export default async function EmployeeDashboard() {
         <div className="grid gap-0 xl:grid-cols-[1.1fr_0.9fr]">
           <div className="relative min-w-0 bg-black p-6 text-white md:p-8 dashboard-grid-bg">
             <div className="absolute right-6 top-6 hidden rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60 md:block">
-              SkillTest_AI: Mavericks Execution Platform | Learner
+              skilltest | Candidate
             </div>
             <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-white/70">
               <Sparkles className="h-3.5 w-3.5 text-cyan-200" />
@@ -141,88 +133,16 @@ export default async function EmployeeDashboard() {
           <section className="rounded-[1.5rem] border border-zinc-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
+                <div className="inline-flex items-center gap-2 rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-700">
                   <Terminal className="h-3.5 w-3.5" />
-                  AI-Assisted Coding Tests
+                  Coding assessments
                 </div>
-                <h2 className="mt-2 text-xl font-semibold text-black">Coding Assessments &amp; Debugging</h2>
-                <p className="mt-1 text-sm text-zinc-500">Live Monaco IDE, dynamic token budget meter, bug mutation injection, and ML proctoring.</p>
+                <h2 className="mt-2 text-xl font-semibold text-black">AI coding workspace</h2>
+                <p className="mt-1 text-sm text-zinc-500">View assigned tests, continue an assessment, and open past scorecards.</p>
               </div>
               <Button variant="outline" className="rounded-full" asChild>
-                <Link href="/employee/coding-tests">View all ({codingTests?.length || 0})</Link>
+                <Link href="/candidate">Open coding dashboard</Link>
               </Button>
-            </div>
-
-            <div className="mt-5 space-y-4">
-              {displayCodingTests.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-8 text-center text-sm text-zinc-500">
-                  No coding assessments available right now. Check back when your manager assigns one.
-                </div>
-              ) : (
-                displayCodingTests.map((test: any) => (
-                  <article key={test.id} className="grid gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 lg:grid-cols-[minmax(0,1fr)_260px]">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {test.is_assigned ? (
-                          <span className="rounded-full bg-violet-600 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white">
-                            Assigned
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-zinc-600 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white">
-                            Practice
-                          </span>
-                        )}
-                        <span className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${
-                          test.difficulty === 'easy'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : test.difficulty === 'hard'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {test.difficulty}
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-cyan-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-800">
-                          <Cpu className="h-3 w-3" />
-                          {test.token_budget ? `${test.token_budget.toLocaleString()} AI Tokens` : 'Dynamic Tokens'}
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-zinc-200 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-700">
-                          <Shield className="h-3 w-3 text-emerald-600" />
-                          Proctored
-                        </span>
-                      </div>
-                      <h3 className="mt-3 text-xl font-semibold text-black">{test.title}</h3>
-                      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-zinc-500">{test.statement}</p>
-                      
-                      <div className="mt-4 flex flex-wrap items-center gap-3">
-                        <StartCodingTestButton
-                          challengeId={test.id}
-                          userId={user?.id || ''}
-                          email={user?.email || ''}
-                          sessionId={test.session_id}
-                          sessionStatus={test.session_status}
-                          score={test.scorecard?.total_score}
-                          passed={test.scorecard?.passed}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3 text-xs">
-                      <div>
-                        <p className="font-semibold text-zinc-800">Environment Specs</p>
-                        <ul className="mt-2 space-y-1 text-zinc-500">
-                          <li>• Monaco split-pane IDE</li>
-                          <li>• Live 12-segment Token Meter</li>
-                          <li>• Bug mutation round upon public pass</li>
-                          <li>• Camera &amp; Mic integrity monitor</li>
-                        </ul>
-                      </div>
-                      <div className="mt-3 border-t border-zinc-100 pt-2 text-[11px] text-zinc-400">
-                        Duration: {test.time_limit_minutes || 30} mins
-                      </div>
-                    </div>
-                  </article>
-                ))
-              )}
             </div>
           </section>
 

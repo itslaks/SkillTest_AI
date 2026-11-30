@@ -13,7 +13,7 @@ export async function downloadTrainingOpsEvidencePack() {
   }
 
   const buffer = buildTrainingOpsEvidenceWorkbook(result.data)
-  const filename = `skilltest-ai-mavericks-evidence-pack-${new Date().toISOString().slice(0, 10)}.xlsx`
+  const filename = `skilltest-evidence-pack-${new Date().toISOString().slice(0, 10)}.xlsx`
 
   return new NextResponse(buffer, {
     headers: {
@@ -33,7 +33,7 @@ export async function downloadTrainingOpsPdfReport() {
   return new NextResponse(Buffer.from(pdf, 'binary'), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="skilltest-ai-mavericks-training-ops-${new Date().toISOString().slice(0, 10)}.pdf"`,
+      'Content-Disposition': `attachment; filename="skilltest-training-ops-${new Date().toISOString().slice(0, 10)}.pdf"`,
     },
   })
 }

@@ -35,7 +35,7 @@ export function HeroCommandScene() {
       <div className="relative z-10 flex min-h-[430px] flex-col justify-between p-5 text-white sm:min-h-[540px] sm:p-6 lg:min-h-[620px]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-cyan-100">Mavericks Command Lattice</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.35em] text-cyan-100">skilltest assessment workspace</p>
             <p className="mt-2 max-w-sm text-sm leading-6 text-slate-300">
               Live training signals connected from assignment to evidence.
             </p>

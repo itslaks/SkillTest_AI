@@ -5,7 +5,7 @@ import { svc } from '@/lib/skilltest/db'
 import { isMissingTableError, MIGRATION_HINT } from '@/lib/skilltest/db-compat'
 
 // GET /api/skilltest/admin/reviewer-assignments
-// Returns every assignment (who reviews whom) plus the submitted sessions that can still be assigned.
+// Returns reviewer links, candidates for upfront assignment, and submitted sessions for review.
 export async function GET(req: NextRequest) {
   try {
     const profile = await requireAuth(req)
@@ -21,17 +21,26 @@ export async function GET(req: NextRequest) {
     }
     const rows = (links ?? []) as Array<Record<string, unknown>>
 
-    const { data: submitted } = await svc()
-      .from('st_sessions')
-      .select('id,candidate_id,challenge_id,submitted_at')
-      .eq('status', 'completed')
-      .order('submitted_at', { ascending: false })
+    const [{ data: submitted }, { data: candidates }] = await Promise.all([
+      svc().from('st_sessions')
+        .select('id,candidate_id,challenge_id,submitted_at')
+        .eq('status', 'completed')
+        .order('submitted_at', { ascending: false }),
+      svc().from('st_profiles')
+        .select('id,first_name,last_name,email')
+        .eq('role', 'candidate')
+        .eq('active', true)
+        .eq('email_verified', true)
+        .order('first_name', { ascending: true }),
+    ])
     const submittedRows = (submitted ?? []) as Array<Record<string, unknown>>
+    const candidateRows = (candidates ?? []) as Array<Record<string, unknown>>
 
     const profileIds = Array.from(new Set([
       ...rows.map((r) => String(r.reviewer_id)),
       ...rows.map((r) => String(r.candidate_id)),
       ...submittedRows.map((s) => String(s.candidate_id)),
+      ...candidateRows.map((c) => String(c.id)),
     ]))
     const challengeIds = Array.from(new Set(submittedRows.map((s) => String(s.challenge_id))))
 
@@ -46,7 +55,10 @@ export async function GET(req: NextRequest) {
     const titleOf = new Map<string, string>()
     for (const c of (chRes.data ?? []) as Array<Record<string, unknown>>) titleOf.set(String(c.id), String(c.title ?? ''))
 
-    const assignedSessionIds = new Set(rows.map((r) => String(r.session_id)))
+    const assignedSessionIds = new Set(rows.filter((r) => r.session_id).map((r) => String(r.session_id)))
+    const candidateReviewer = new Map(
+      rows.filter((r) => !r.session_id).map((r) => [String(r.candidate_id), String(r.reviewer_id)]),
+    )
     return ok({
       assignments: rows.map((r) => ({
         id: r.id,
@@ -56,8 +68,14 @@ export async function GET(req: NextRequest) {
         candidate_id: r.candidate_id,
         candidate_name: nameOf.get(String(r.candidate_id))?.name ?? '',
         candidate_email: nameOf.get(String(r.candidate_id))?.email ?? '',
-        session_id: r.session_id,
+        session_id: r.session_id ?? null,
         created_at: r.created_at,
+      })),
+      assignable_candidates: candidateRows.map((c) => ({
+        candidate_id: c.id,
+        candidate_name: `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim(),
+        candidate_email: c.email,
+        assigned_reviewer_id: candidateReviewer.get(String(c.id)) ?? null,
       })),
       assignable_sessions: submittedRows.map((s) => ({
         session_id: s.id,
@@ -72,8 +90,9 @@ export async function GET(req: NextRequest) {
   } catch (e) { return handleError(e) }
 }
 
-// POST /api/skilltest/admin/reviewer-assignments  { reviewer_id, session_ids: string[] }
-// Only submitted (completed) assessments can be assigned to a reviewer.
+// POST /api/skilltest/admin/reviewer-assignments { reviewer_id, candidate_ids: string[] }
+// Candidate-level assignment gives the reviewer access before the first assessment.
+// { reviewer_id, session_ids: string[] } continues to assign submitted sessions for review.
 export async function POST(req: NextRequest) {
   try {
     const profile = await requireAuth(req)
@@ -81,12 +100,39 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json()
     const reviewerId = String(body?.reviewer_id ?? '')
+    const candidateIds: string[] = Array.isArray(body?.candidate_ids) ? Array.from(new Set(body.candidate_ids.map((x: unknown) => String(x)))) : []
     const sessionIds: string[] = Array.isArray(body?.session_ids) ? body.session_ids.map((x: unknown) => String(x)) : []
-    if (!reviewerId || !sessionIds.length) return err('reviewer_id and at least one session are required.')
+    if (!reviewerId || (!sessionIds.length && !candidateIds.length)) return err('reviewer_id and at least one candidate or submitted session are required.')
 
     const { data: reviewer } = await svc().from('st_profiles').select('id,active').eq('id', reviewerId).eq('role', 'reviewer').maybeSingle()
     if (!reviewer) return err('Reviewer not found', 404)
     if (reviewer.active === false) return err('This reviewer account is deactivated.', 409)
+
+    if (candidateIds.length) {
+      if (sessionIds.length) return err('Assign candidates or submitted sessions in separate requests.')
+      const { data: candidates, error: candidateErr } = await svc().from('st_profiles')
+        .select('id,active').in('id', candidateIds).eq('role', 'candidate')
+      if (candidateErr) return err(candidateErr.message, 500)
+      const candidateRows = (candidates ?? []) as Array<{ id: string; active: boolean | null }>
+      if (candidateRows.length !== candidateIds.length) return err('One or more selected candidates were not found.', 404)
+      if (candidateRows.some((c) => c.active === false)) return err('A selected candidate account is deactivated.', 409)
+
+      const { error: deleteErr } = await svc().from('st_reviewer_assignments')
+        .delete().is('session_id', null).in('candidate_id', candidateIds)
+      if (deleteErr) return err(deleteErr.message, 500)
+      const { error: insertErr } = await svc().from('st_reviewer_assignments').insert(candidateIds.map((candidateId) => ({
+        id: crypto_uuid(),
+        reviewer_id: reviewerId,
+        candidate_id: candidateId,
+        session_id: null,
+        assigned_by: profile.id,
+      })))
+      if (insertErr) {
+        if (isMissingTableError(insertErr)) return err(MIGRATION_HINT, 500)
+        return err(insertErr.message, 500)
+      }
+      return ok({ assigned_count: candidateIds.length })
+    }
 
     const { data: sessions } = await svc().from('st_sessions').select('id,candidate_id,status').in('id', sessionIds)
     const sessionRows = (sessions ?? []) as Array<{ id: string; candidate_id: string; status: string }>

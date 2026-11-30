@@ -241,7 +241,7 @@ export default async function ManagerDashboard() {
                 size="lg"
                 className="rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 hover:from-emerald-300 hover:to-teal-300 shadow-lg font-semibold border-0"
               >
-                <Link href="/manager/coding-tests/new">
+                <Link href="/admin/challenges">
                   <Code2 className="mr-2 h-5 w-5" />
                   Create Coding Test
                 </Link>

@@ -71,7 +71,7 @@ export function HeroSection() {
         <div className="mb-8 hero-rise" style={{ animationDelay: "80ms" }}>
           <span className="inline-flex items-center gap-3 rounded-full border border-violet-200 bg-white/90 py-1.5 pl-2 pr-4 text-sm font-semibold text-slate-700 shadow-sm">
             <BrandLogo variant="mark" tone="light" className="w-8" imageClassName="aspect-square" />
-            SkillTest_AI: Mavericks Execution Platform
+            skilltest coding assessments
           </span>
         </div>
 

@@ -197,8 +197,10 @@ export function startVisionProctoring(config: VisionProctoringConfig) {
   // Attach DOM-based proctoring (tab switch, copy/paste, shortcuts …)
   setupDomProctoring(config, state)
 
+  let inspectionInProgress = false
   const tick = async () => {
-    if (!state.running) return
+    if (!state.running || inspectionInProgress) return
+    inspectionInProgress = true
     try {
       if (emitCoveredCameraViolationIfNeeded(config, state)) return
       const result = await loadProctoringModels()
@@ -206,6 +208,8 @@ export function startVisionProctoring(config: VisionProctoringConfig) {
       await inspectFrame(config, state, result.models)
     } catch (error) {
       console.warn('[proctoring-vision] frame inspection failed:', error)
+    } finally {
+      inspectionInProgress = false
     }
   }
 
