@@ -681,11 +681,13 @@ export default function ReviewerSessionDetailPage() {
                                           </span>
                                         </div>
                                         <div className="grid gap-2 md:grid-cols-3">
-                                          {[
-                                            ['Input', result.input],
-                                            ['Expected', result.expected],
-                                            ['Actual', result.actual],
-                                          ].map(([label, value]) => (
+                                          {(
+                                            [
+                                              ['Input', result.input],
+                                              ['Expected', result.expected],
+                                              ['Actual', result.actual],
+                                            ] as Array<[string, unknown]>
+                                          ).map(([label, value]) => (
                                             <div key={String(label)} className="min-w-0">
                                               <p className="text-[10px] uppercase tracking-wide text-[#7C8494]">{label}</p>
                                               <pre className="st-mono mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words text-[10px] text-[#D1D5DB]">

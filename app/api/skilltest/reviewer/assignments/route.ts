@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
       proctoring_enabled: true,
       status: 'assigned',
     }, OPTIONAL_ASSIGNMENT_COLUMNS)
-    if (insertErr) return err(insertErr.message, 500)
+    if (insertErr) return err(insertErr.message ?? 'Could not create assignment', 500)
 
     const sent = await sendAssignmentEmail({
       email: String(candidate.email),

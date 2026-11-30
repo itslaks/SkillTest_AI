@@ -56,7 +56,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     const configuredLanguages = Array.isArray(ch?.languages) ? ch.languages : ['python']
     const challengeLanguages = configuredLanguages
       .map((language: unknown) => normalizeLanguage(String(language)))
-      .filter((language): language is (typeof SUPPORTED_LANGUAGES)[number] => Boolean(language))
+      .filter((language: ReturnType<typeof normalizeLanguage>): language is (typeof SUPPORTED_LANGUAGES)[number] => Boolean(language))
     const supportedChallengeLanguages = challengeLanguages.length
       ? Array.from(new Set(challengeLanguages))
       : ['python' as const]

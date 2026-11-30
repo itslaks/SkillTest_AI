@@ -64,8 +64,8 @@ export async function POST(req: NextRequest) {
     const configuredLanguages = Array.isArray(ch.languages) ? ch.languages : ['python']
     const allowedLanguages = configuredLanguages
       .map((language: unknown) => normalizeLanguage(String(language)))
-      .filter((language): language is (typeof SUPPORTED_LANGUAGES)[number] => Boolean(language))
-    const languages = allowedLanguages.length ? Array.from(new Set(allowedLanguages)) : ['python' as const]
+      .filter((language: ReturnType<typeof normalizeLanguage>): language is (typeof SUPPORTED_LANGUAGES)[number] => Boolean(language))
+    const languages: (typeof SUPPORTED_LANGUAGES)[number][] = allowedLanguages.length ? Array.from(new Set(allowedLanguages)) : ['python']
     const requested = normalizeLanguage(body?.language) ?? languages[0]
     if (!languages.includes(requested)) {
       return err(`This challenge supports ${languages.join(' and ')} only.`, 400)
