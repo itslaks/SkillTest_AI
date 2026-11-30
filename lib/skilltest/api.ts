@@ -79,8 +79,17 @@ export async function apiFetch<T>(
   if (!res.ok) {
     let detail = `Request failed (${res.status})`
     try {
-      const errBody = await res.json()
-      if (typeof errBody?.detail === 'string') detail = errBody.detail
+      const text = await res.text()
+      if (text) {
+        try {
+          const errBody = JSON.parse(text)
+          if (typeof errBody?.detail === 'string') detail = errBody.detail
+          else if (typeof errBody?.error === 'string') detail = errBody.error
+          else if (typeof errBody?.message === 'string') detail = errBody.message
+        } catch {
+          detail = `Request failed (${res.status}): ${text.slice(0, 140)}`
+        }
+      }
     } catch {
       // ignore parse error
     }

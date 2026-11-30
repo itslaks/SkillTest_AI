@@ -1,79 +1,108 @@
-import { NextRequest } from 'next/server'
-import { ok, err, handleError } from '@/lib/skilltest/helpers'
+import { NextRequest, NextResponse } from 'next/server'
 import { issueSkilltestToken } from '@/lib/skilltest/token'
-import { svc } from '@/lib/skilltest/db'
-import type { StProfile } from '@/lib/skilltest/db'
 
-function serializeProfile(p: StProfile) {
-  return {
-    id: p.id,
-    email: p.email,
-    role: p.role,
-    first_name: p.first_name,
-    last_name: p.last_name,
-    phone: p.phone,
-    skills: p.skills || [],
-    onboarded: p.onboarded,
-    active: p.active,
-    email_verified: p.email_verified,
-  }
-}
+export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
-async function verifySupabasePassword(email: string, password: string): Promise<{ ok: boolean; reason?: string }> {
-  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/+$/, '')
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || ''
-  if (!url || !anonKey) {
-    return { ok: false, reason: 'Supabase auth environment variables are not configured' }
-  }
-  const resp = await fetch(`${url}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: {
-      apikey: anonKey,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ email, password }),
-  })
-  if (!resp.ok) {
-    return { ok: false }
-  }
-  const data = await resp.json().catch(() => null)
-  return { ok: Boolean(data?.user || data?.access_token) }
+function jsonErr(detail: string, status = 400) {
+  return NextResponse.json({ detail }, { status })
 }
 
 // POST /api/skilltest/auth/login
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
-    const { email: rawEmail, password } = body ?? {}
-    if (!rawEmail || typeof rawEmail !== 'string') return err('Email is required')
-    if (!password || typeof password !== 'string') return err('Password is required')
+    const body = await req.json().catch(() => null)
+    const rawEmail = body?.email
+    const password = body?.password
+    if (!rawEmail || typeof rawEmail !== 'string') return jsonErr('Email is required', 400)
+    if (!password || typeof password !== 'string') return jsonErr('Password is required', 400)
 
     const email = rawEmail.trim().toLowerCase()
+    const sbUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/+$/, '')
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || ''
+    const srvKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
 
-    const { data: profile, error: profileErr } = await svc()
-      .from('st_profiles')
-      .select('*')
-      .eq('email', email)
-      .maybeSingle()
-
-    if (profileErr) return err(profileErr.message || 'Database lookup failed', 500)
-    if (!profile) return err('Invalid email or password.', 401)
-    if (!profile.active) return err('This account has been deactivated by an administrator.', 403)
-
-    const authResult = await verifySupabasePassword(email, password)
-    if (!authResult.ok) {
-      if (authResult.reason) return err(authResult.reason, 500)
-      return err('Invalid email or password.', 401)
+    if (!sbUrl || !anonKey || !srvKey) {
+      return jsonErr(
+        `Missing Supabase env vars on server (url=${Boolean(sbUrl)}, anon=${Boolean(anonKey)}, service=${Boolean(srvKey)})`,
+        500,
+      )
     }
 
+    // 1. Fetch profile from Supabase PostgREST
+    const profResp = await fetch(
+      `${sbUrl}/rest/v1/st_profiles?email=eq.${encodeURIComponent(email)}&select=*&limit=1`,
+      {
+        headers: {
+          apikey: srvKey,
+          Authorization: `Bearer ${srvKey}`,
+        },
+        cache: 'no-store',
+      },
+    )
+
+    if (!profResp.ok) {
+      const errText = await profResp.text().catch(() => '')
+      return jsonErr(`Profile lookup failed (${profResp.status}): ${errText.slice(0, 120)}`, 500)
+    }
+
+    const rows = (await profResp.json()) as Array<Record<string, unknown>>
+    const profile = rows?.[0]
+    if (!profile) return jsonErr('Invalid email or password.', 401)
+    if (profile.active === false) return jsonErr('This account has been deactivated by an administrator.', 403)
+
+    // 2. Verify password via Supabase Auth REST API
+    const authResp = await fetch(`${sbUrl}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: {
+        apikey: anonKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email, password }),
+      cache: 'no-store',
+    })
+
+    if (!authResp.ok) {
+      return jsonErr('Invalid email or password.', 401)
+    }
+
+    // 3. Auto-verify email_verified flag if needed
     if (!profile.email_verified) {
-      await svc().from('st_profiles').update({ email_verified: true }).eq('id', profile.id)
+      await fetch(`${sbUrl}/rest/v1/st_profiles?id=eq.${encodeURIComponent(String(profile.id))}`, {
+        method: 'PATCH',
+        headers: {
+          apikey: srvKey,
+          Authorization: `Bearer ${srvKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email_verified: true }),
+      }).catch(() => undefined)
       profile.email_verified = true
     }
 
-    const access_token = issueSkilltestToken({ id: profile.id, email, typ: 'access' })
-    return ok({ access_token, profile: serializeProfile(profile as StProfile) })
+    const access_token = issueSkilltestToken({
+      id: String(profile.id),
+      email,
+      typ: 'access',
+    })
+
+    return NextResponse.json({
+      access_token,
+      profile: {
+        id: profile.id,
+        email: profile.email,
+        role: profile.role,
+        first_name: profile.first_name,
+        last_name: profile.last_name,
+        phone: profile.phone ?? null,
+        skills: profile.skills || [],
+        onboarded: Boolean(profile.onboarded),
+        active: profile.active !== false,
+        email_verified: Boolean(profile.email_verified),
+      },
+    })
   } catch (e) {
-    return handleError(e)
+    const msg = e instanceof Error ? e.message : 'Internal server error'
+    return jsonErr(msg, 500)
   }
 }
