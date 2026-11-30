@@ -38,6 +38,14 @@ function applyNoStoreHeaders(response: NextResponse): NextResponse {
 export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname
 
+  if (path === '/employee/coding-tests' || path.startsWith('/employee/coding-tests/')) {
+    return NextResponse.redirect(new URL('/candidate', request.url))
+  }
+
+  if (path === '/manager/coding-tests' || path.startsWith('/manager/coding-tests/')) {
+    return NextResponse.redirect(new URL('/admin/challenges', request.url))
+  }
+
   if (path.startsWith('/api/')) {
     const result = checkIpRateLimit(`api:${getClientIp(request.headers)}`, API_IP_LIMIT)
     if (!result.allowed) return rateLimitResponse(result)
