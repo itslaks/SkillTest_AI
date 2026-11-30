@@ -57,7 +57,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true">
       <div className="st-floating w-full max-w-[600px] max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#F3F4F6]">{title}</h2>
+          <h2 className="text-[15px] font-semibold text-zinc-900">{title}</h2>
           <button type="button" onClick={onClose} className="st-btn px-2" aria-label="Close">
             <X size={14} />
           </button>
@@ -72,7 +72,7 @@ function LanguagePicker({ value, onChange }: { value: string[]; onChange: (next:
   return (
     <div className="flex gap-4">
       {LANGS.map((l) => (
-        <label key={l.id} className="flex items-center gap-2 text-[13px] text-[#9CA3AF] cursor-pointer">
+        <label key={l.id} className="flex items-center gap-2 text-[13px] text-zinc-600 cursor-pointer">
           <input
             type="checkbox"
             checked={value.includes(l.id)}
@@ -385,7 +385,7 @@ export default function AdminChallengesPage() {
   const settingsBar = (
     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
       <div className="space-y-1.5">
-        <label className="block text-[12px] text-[#9CA3AF]">Difficulty</label>
+        <label className="block text-[12px] text-zinc-600">Difficulty</label>
         <select
           value={difficulty}
           onChange={(e) => {
@@ -401,11 +401,11 @@ export default function AdminChallengesPage() {
         </select>
       </div>
       <div className="space-y-1.5">
-        <label className="block text-[12px] text-[#9CA3AF]">Token limit per question</label>
+        <label className="block text-[12px] text-zinc-600">Token limit per question</label>
         <input type="number" min={500} value={tokenLimit} onChange={(e) => setTokenLimit(e.target.value)} className="st-input st-num" />
       </div>
       <div className="space-y-1.5 sm:col-span-2">
-        <label className="block text-[12px] text-[#9CA3AF]">Tech stack</label>
+        <label className="block text-[12px] text-zinc-600">Tech stack</label>
         <div className="min-h-[40px] flex items-center">
           <LanguagePicker value={stack} onChange={setStack} />
         </div>
@@ -417,17 +417,17 @@ export default function AdminChallengesPage() {
     <AdminShell>
       <div className="space-y-6">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F3F4F6]">Questions</h1>
-          <p className="text-[13px] text-[#9CA3AF]">Create coding questions manually, from a PDF or CSV, or with the AI assistant.</p>
+          <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">Questions</h1>
+          <p className="text-[13px] text-zinc-600">Create coding questions manually, from a PDF or CSV, or with the AI assistant.</p>
         </div>
 
         {notice && (
-          <div className="flex items-center gap-2 text-[13px] text-[#3FB950]">
+          <div className="flex items-center gap-2 text-[13px] text-emerald-600">
             <CheckCircle size={16} /> <span>{notice}</span>
           </div>
         )}
         {error && (
-          <div className="flex items-center gap-2 text-[13px] text-[#F85149]">
+          <div className="flex items-center gap-2 text-[13px] text-red-600">
             <WarningCircle size={16} /> <span>{error}</span>
           </div>
         )}
@@ -447,7 +447,7 @@ export default function AdminChallengesPage() {
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
                 className={`px-4 min-h-[40px] text-[13px] rounded-[6px] border ${
-                  mode === m ? 'bg-[#171A21] text-[#F3F4F6] border-white/[0.08]' : 'text-[#9CA3AF] border-transparent hover:text-[#F3F4F6]'
+                  mode === m ? 'bg-zinc-100 text-zinc-900 border-zinc-200' : 'text-zinc-600 border-transparent hover:text-zinc-900'
                 }`}
               >
                 {label}
@@ -461,8 +461,8 @@ export default function AdminChallengesPage() {
             <div className="space-y-3">
               <div className="st-tile p-3 max-h-[260px] overflow-y-auto space-y-2" aria-live="polite">
                 {chat.map((m, i) => (
-                  <div key={i} className={`text-[12px] leading-relaxed ${m.role === 'user' ? 'text-[#F3F4F6]' : 'text-[#9CA3AF]'}`}>
-                    <span className="st-mono text-[10px] uppercase text-[#7C8494] mr-2">{m.role === 'user' ? 'You' : 'Assistant'}</span>
+                  <div key={i} className={`text-[12px] leading-relaxed ${m.role === 'user' ? 'text-zinc-900' : 'text-zinc-600'}`}>
+                    <span className="st-mono text-[10px] uppercase text-zinc-500 mr-2">{m.role === 'user' ? 'You' : 'Assistant'}</span>
                     {m.text}
                   </div>
                 ))}
@@ -470,11 +470,11 @@ export default function AdminChallengesPage() {
               </div>
               <form onSubmit={runGeneration} className="grid grid-cols-1 sm:grid-cols-[90px_1fr_auto] gap-3 items-end">
                 <div className="space-y-1.5">
-                  <label className="block text-[12px] text-[#9CA3AF]">Questions</label>
+                  <label className="block text-[12px] text-zinc-600">Questions</label>
                   <input type="number" min={1} max={5} value={count} onChange={(e) => setCount(e.target.value)} className="st-input st-num" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-[12px] text-[#9CA3AF]">What should they cover?</label>
+                  <label className="block text-[12px] text-zinc-600">What should they cover?</label>
                   <input
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
@@ -487,7 +487,7 @@ export default function AdminChallengesPage() {
                   <PaperPlaneTilt size={14} /> <span>{generating ? 'Generating...' : 'Generate'}</span>
                 </button>
               </form>
-              <p className="text-[11px] text-[#7C8494]">Each question is checked by running its reference solution against every test. Questions that fail are discarded. Up to 5 per request.</p>
+              <p className="text-[11px] text-zinc-500">Each question is checked by running its reference solution against every test. Questions that fail are discarded. Up to 5 per request.</p>
             </div>
           )}
 
@@ -497,7 +497,7 @@ export default function AdminChallengesPage() {
               <button type="button" className="st-btn px-4" disabled={uploading} onClick={() => fileInput.current?.click()}>
                 <UploadSimple size={14} /> <span>{uploading ? 'Reading file...' : 'Choose a file'}</span>
               </button>
-              <p className="text-[12px] text-[#7C8494] leading-relaxed">
+              <p className="text-[12px] text-zinc-500 leading-relaxed">
                 CSV or XLSX with the columns title, statement, public_tests, hidden_tests (tests as JSON), and optionally difficulty, constraints, python_starter, js_starter,
                 python_solution, js_solution. A JSON file in the same shape also works. For a PDF or free text file, the AI assistant turns the document into a question.
               </p>
@@ -509,50 +509,50 @@ export default function AdminChallengesPage() {
               {settingsBar}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="block text-[12px] text-[#9CA3AF]">Title</label>
+                  <label className="block text-[12px] text-zinc-600">Title</label>
                   <input required value={mTitle} onChange={(e) => setMTitle(e.target.value)} className="st-input" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-[12px] text-[#9CA3AF]">Time limit (minutes)</label>
+                  <label className="block text-[12px] text-zinc-600">Time limit (minutes)</label>
                   <input type="number" min={5} max={240} value={mTime} onChange={(e) => setMTime(e.target.value)} className="st-input st-num" />
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[12px] text-[#9CA3AF]">Problem statement</label>
+                <label className="block text-[12px] text-zinc-600">Problem statement</label>
                 <textarea required rows={5} value={mStatement} onChange={(e) => setMStatement(e.target.value)} className="st-input" />
               </div>
-              <p className="text-[11px] text-[#7C8494]">
+              <p className="text-[11px] text-zinc-500">
                 The candidate writes a function named solve. Each test input is a JSON object whose keys are the parameter names, and expected is the returned value.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="block text-[12px] text-[#9CA3AF]">Public tests (JSON array)</label>
+                  <label className="block text-[12px] text-zinc-600">Public tests (JSON array)</label>
                   <textarea required rows={6} value={mPublic} onChange={(e) => setMPublic(e.target.value)} placeholder={TESTS_PLACEHOLDER} className="st-input st-mono text-[12px]" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-[12px] text-[#9CA3AF]">Hidden tests (JSON array)</label>
+                  <label className="block text-[12px] text-zinc-600">Hidden tests (JSON array)</label>
                   <textarea required rows={6} value={mHidden} onChange={(e) => setMHidden(e.target.value)} placeholder={TESTS_PLACEHOLDER} className="st-input st-mono text-[12px]" />
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="block text-[12px] text-[#9CA3AF]">Python starter code (optional)</label>
+                  <label className="block text-[12px] text-zinc-600">Python starter code (optional)</label>
                   <textarea rows={4} value={mPyStarter} onChange={(e) => setMPyStarter(e.target.value)} className="st-input st-mono text-[12px]" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-[12px] text-[#9CA3AF]">JavaScript starter code (optional)</label>
+                  <label className="block text-[12px] text-zinc-600">JavaScript starter code (optional)</label>
                   <textarea rows={4} value={mJsStarter} onChange={(e) => setMJsStarter(e.target.value)} className="st-input st-mono text-[12px]" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-[12px] text-[#9CA3AF]">Python reference solution (optional)</label>
+                  <label className="block text-[12px] text-zinc-600">Python reference solution (optional)</label>
                   <textarea rows={4} value={mPySolution} onChange={(e) => setMPySolution(e.target.value)} className="st-input st-mono text-[12px]" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-[12px] text-[#9CA3AF]">JavaScript reference solution (optional)</label>
+                  <label className="block text-[12px] text-zinc-600">JavaScript reference solution (optional)</label>
                   <textarea rows={4} value={mJsSolution} onChange={(e) => setMJsSolution(e.target.value)} className="st-input st-mono text-[12px]" />
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-[13px] text-[#9CA3AF] cursor-pointer">
+              <label className="flex items-center gap-2 text-[13px] text-zinc-600 cursor-pointer">
                 <input type="checkbox" checked={mUnordered} onChange={(e) => setMUnordered(e.target.checked)} className="accent-[#2EA043]" />
                 Accept list answers in any order
               </label>
@@ -567,7 +567,7 @@ export default function AdminChallengesPage() {
         {drafts.length > 0 && (
           <section className="st-card p-5 space-y-3">
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Drafts to review ({drafts.length})</h2>
+              <h2 className="text-[15px] font-semibold text-zinc-900">Drafts to review ({drafts.length})</h2>
               <div className="flex gap-2">
                 <button type="button" className="st-btn px-3" onClick={() => setDrafts([])} disabled={saving}>Discard all</button>
                 <button type="button" className="st-btn st-btn-primary px-4" onClick={saveDrafts} disabled={saving}>
@@ -579,13 +579,13 @@ export default function AdminChallengesPage() {
               {drafts.map((d, i) => (
                 <details key={`${d.slug}-${i}`} className="st-tile p-3">
                   <summary className="cursor-pointer flex items-center justify-between gap-3 text-[13px]">
-                    <span className="text-[#F3F4F6] font-medium">{d.title}</span>
-                    <span className="flex items-center gap-3 text-[11px] text-[#9CA3AF]">
+                    <span className="text-zinc-900 font-medium">{d.title}</span>
+                    <span className="flex items-center gap-3 text-[11px] text-zinc-600">
                       <span className="uppercase">{d.difficulty}</span>
                       <span className="st-num">{d.public_tests.length} public / {d.hidden_tests.length} hidden</span>
                       <span
                         className={
-                          d.verification?.status === 'verified' ? 'text-[#3FB950]' : d.verification?.status === 'failed' ? 'text-[#F85149]' : 'text-[#D29922]'
+                          d.verification?.status === 'verified' ? 'text-emerald-600' : d.verification?.status === 'failed' ? 'text-red-600' : 'text-amber-600'
                         }
                       >
                         {d.verification?.status === 'verified' ? 'Verified' : d.verification?.status === 'failed' ? 'Check failed' : 'Not verified'}
@@ -593,15 +593,15 @@ export default function AdminChallengesPage() {
                     </span>
                   </summary>
                   <div className="pt-3 space-y-3">
-                    {d.verification && <p className="text-[12px] text-[#9CA3AF]">{d.verification.detail}</p>}
-                    <p className="text-[12px] text-[#9CA3AF] whitespace-pre-wrap leading-relaxed">{d.statement}</p>
+                    {d.verification && <p className="text-[12px] text-zinc-600">{d.verification.detail}</p>}
+                    <p className="text-[12px] text-zinc-600 whitespace-pre-wrap leading-relaxed">{d.statement}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="space-y-1.5">
-                        <label className="block text-[11px] text-[#7C8494]">Title</label>
+                        <label className="block text-[11px] text-zinc-500">Title</label>
                         <input value={d.title} onChange={(e) => updateDraft(i, { title: e.target.value })} className="st-input" />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-[11px] text-[#7C8494]">Token limit</label>
+                        <label className="block text-[11px] text-zinc-500">Token limit</label>
                         <input
                           type="number"
                           min={500}
@@ -611,7 +611,7 @@ export default function AdminChallengesPage() {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-[11px] text-[#7C8494]">Time limit (minutes)</label>
+                        <label className="block text-[11px] text-zinc-500">Time limit (minutes)</label>
                         <input
                           type="number"
                           min={5}
@@ -622,8 +622,8 @@ export default function AdminChallengesPage() {
                       </div>
                     </div>
                     <details>
-                      <summary className="cursor-pointer text-[12px] text-[#3FB950]">Show tests</summary>
-                      <pre className="st-mono text-[11px] text-[#9CA3AF] bg-[#0B0C0F] border border-white/[0.08] rounded-[6px] p-3 mt-2 overflow-auto max-h-[240px]">
+                      <summary className="cursor-pointer text-[12px] text-emerald-600">Show tests</summary>
+                      <pre className="st-mono text-[11px] text-zinc-600 bg-[#f7f7f7] border border-zinc-200 rounded-[6px] p-3 mt-2 overflow-auto max-h-[240px]">
                         {JSON.stringify({ public_tests: d.public_tests, hidden_tests: d.hidden_tests }, null, 2)}
                       </pre>
                     </details>
@@ -639,10 +639,10 @@ export default function AdminChallengesPage() {
 
         {/* Existing */}
         <section className="st-card p-5 overflow-x-auto">
-          <h2 className="text-[15px] font-semibold text-[#F3F4F6] mb-3">Saved questions ({challenges.length})</h2>
+          <h2 className="text-[15px] font-semibold text-zinc-900 mb-3">Saved questions ({challenges.length})</h2>
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-white/[0.08] text-[11px] uppercase text-[#7C8494]">
+              <tr className="border-b border-zinc-200 text-[11px] uppercase text-zinc-500">
                 <th className="py-2 pr-3">Title</th>
                 <th className="py-2 pr-3">Difficulty</th>
                 <th className="py-2 pr-3">Languages</th>
@@ -656,18 +656,18 @@ export default function AdminChallengesPage() {
             <tbody>
               {challenges.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-[#9CA3AF]">{loading ? 'Loading...' : 'No questions yet.'}</td>
+                  <td colSpan={8} className="py-8 text-center text-zinc-600">{loading ? 'Loading...' : 'No questions yet.'}</td>
                 </tr>
               )}
               {challenges.map((c) => (
                 <tr key={c.id} className="st-table-row">
-                  <td className="pr-3 text-[#F3F4F6] font-medium">{c.title}</td>
-                  <td className="pr-3 st-mono text-[#9CA3AF] uppercase text-[11px]">{c.difficulty}</td>
-                  <td className="pr-3 text-[12px] text-[#9CA3AF]">{Array.isArray(c.languages) ? c.languages.join(', ') : ''}</td>
-                  <td className="pr-3 st-num text-[#9CA3AF]">{c.time_limit_minutes}m</td>
-                  <td className="pr-3 st-num text-[#F3F4F6]">{c.token_budget.toLocaleString()}</td>
-                  <td className="pr-3 st-num text-[#9CA3AF]">{c.public_tests_count} pub / {c.hidden_tests_count} hid</td>
-                  <td className="pr-3 st-num text-[#9CA3AF]">{c.assignment_count}</td>
+                  <td className="pr-3 text-zinc-900 font-medium">{c.title}</td>
+                  <td className="pr-3 st-mono text-zinc-600 uppercase text-[11px]">{c.difficulty}</td>
+                  <td className="pr-3 text-[12px] text-zinc-600">{Array.isArray(c.languages) ? c.languages.join(', ') : ''}</td>
+                  <td className="pr-3 st-num text-zinc-600">{c.time_limit_minutes}m</td>
+                  <td className="pr-3 st-num text-zinc-900">{c.token_budget.toLocaleString()}</td>
+                  <td className="pr-3 st-num text-zinc-600">{c.public_tests_count} pub / {c.hidden_tests_count} hid</td>
+                  <td className="pr-3 st-num text-zinc-600">{c.assignment_count}</td>
                   <td className="text-right whitespace-nowrap space-x-2">
                     <button type="button" className="st-btn px-3" onClick={() => openEdit(c)}>
                       <PencilSimple size={13} /> <span>Edit</span>
@@ -687,21 +687,21 @@ export default function AdminChallengesPage() {
         <Modal title={`Edit ${editing.title}`} onClose={() => setEditing(null)}>
           <form onSubmit={saveEdit} className="space-y-3">
             {eError && (
-              <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+              <div className="flex items-center gap-2 text-[12px] text-red-600">
                 <WarningCircle size={14} /> {eError}
               </div>
             )}
             <div className="space-y-1.5">
-              <label className="block text-[12px] text-[#9CA3AF]">Title</label>
+              <label className="block text-[12px] text-zinc-600">Title</label>
               <input required value={eTitle} onChange={(e) => setETitle(e.target.value)} className="st-input" />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[12px] text-[#9CA3AF]">Problem statement</label>
+              <label className="block text-[12px] text-zinc-600">Problem statement</label>
               <textarea required rows={6} value={eStatement} onChange={(e) => setEStatement(e.target.value)} className="st-input" />
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-[12px] text-[#9CA3AF]">Difficulty</label>
+                <label className="block text-[12px] text-zinc-600">Difficulty</label>
                 <select value={eDifficulty} onChange={(e) => setEDifficulty(e.target.value)} className="st-input">
                   <option value="easy">Easy</option>
                   <option value="medium">Medium</option>
@@ -709,11 +709,11 @@ export default function AdminChallengesPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[12px] text-[#9CA3AF]">Minutes</label>
+                <label className="block text-[12px] text-zinc-600">Minutes</label>
                 <input type="number" min={5} max={240} value={eTime} onChange={(e) => setETime(e.target.value)} className="st-input st-num" />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[12px] text-[#9CA3AF]">Token limit</label>
+                <label className="block text-[12px] text-zinc-600">Token limit</label>
                 <input type="number" min={500} value={eBudget} onChange={(e) => setEBudget(e.target.value)} className="st-input st-num" />
               </div>
             </div>

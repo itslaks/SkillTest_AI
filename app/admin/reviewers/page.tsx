@@ -182,17 +182,17 @@ export default function AdminReviewersPage() {
     <AdminShell>
       <div className="space-y-6">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F3F4F6]">Reviewers</h1>
-          <p className="text-[13px] text-[#9CA3AF]">Register reviewers, assign candidates before an assessment, and route submitted sessions for review.</p>
+          <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">Reviewers</h1>
+          <p className="text-[13px] text-zinc-600">Register reviewers, assign candidates before an assessment, and route submitted sessions for review.</p>
         </div>
 
         {notice && (
-          <div className="flex items-center gap-2 text-[13px] text-[#3FB950]">
+          <div className="flex items-center gap-2 text-[13px] text-emerald-600">
             <CheckCircle size={16} /> <span>{notice}</span>
           </div>
         )}
         {error && (
-          <div className="flex items-center gap-2 text-[13px] text-[#F85149]">
+          <div className="flex items-center gap-2 text-[13px] text-red-600">
             <WarningCircle size={16} /> <span>{error}</span>
           </div>
         )}
@@ -201,7 +201,7 @@ export default function AdminReviewersPage() {
           <section className="st-card p-5 xl:col-span-2 overflow-x-auto">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] uppercase text-[#7C8494]">
+                <tr className="border-b border-zinc-200 text-[11px] uppercase text-zinc-500">
                   <th className="py-2 pr-3">Name</th>
                   <th className="py-2 pr-3">Email</th>
                   <th className="py-2 pr-3">Assigned</th>
@@ -212,17 +212,17 @@ export default function AdminReviewersPage() {
               <tbody>
                 {reviewers.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-[#9CA3AF]">No reviewers yet. Register one using the form.</td>
+                    <td colSpan={5} className="py-8 text-center text-zinc-600">No reviewers yet. Register one using the form.</td>
                   </tr>
                 )}
                 {reviewers.map((r) => (
                   <tr key={r.id} className="st-table-row">
-                    <td className="pr-3 text-[#F3F4F6]">{r.first_name} {r.last_name}</td>
-                    <td className="pr-3 st-mono text-[#9CA3AF]">{r.email}</td>
-                    <td className="pr-3 st-num text-[#9CA3AF]">{r.assigned_count}</td>
+                    <td className="pr-3 text-zinc-900">{r.first_name} {r.last_name}</td>
+                    <td className="pr-3 st-mono text-zinc-600">{r.email}</td>
+                    <td className="pr-3 st-num text-zinc-600">{r.assigned_count}</td>
                     <td className="pr-3">
-                      <span className={r.active ? 'text-[#3FB950]' : 'text-[#F85149]'}>{r.active ? 'Active' : 'Inactive'}</span>
-                      {!r.email_verified && <div className="text-[11px] text-[#D29922]">Email not verified</div>}
+                      <span className={r.active ? 'text-emerald-600' : 'text-red-600'}>{r.active ? 'Active' : 'Inactive'}</span>
+                      {!r.email_verified && <div className="text-[11px] text-amber-600">Email not verified</div>}
                     </td>
                     <td className="text-right">
                       <button type="button" onClick={() => toggleActive(r.id, r.active)} className="st-btn px-3">
@@ -236,7 +236,7 @@ export default function AdminReviewersPage() {
           </section>
 
           <section className="st-card p-5 space-y-4">
-            <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Register reviewer</h2>
+            <h2 className="text-[15px] font-semibold text-zinc-900">Register reviewer</h2>
             <form onSubmit={handleCreate} className="space-y-3">
               <input required value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="First name" className="st-input" />
               <input required value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Last name" className="st-input" />
@@ -247,8 +247,8 @@ export default function AdminReviewersPage() {
               </button>
             </form>
             {devVerifyUrl && (
-              <div className="p-3 rounded bg-[#171A21] border border-white/[0.08] text-[12px] text-[#9CA3AF] break-all">
-                Dev verify link: <a href={devVerifyUrl} className="text-[#3FB950] underline">{devVerifyUrl}</a>
+              <div className="p-3 rounded bg-zinc-100 border border-zinc-200 text-[12px] text-zinc-600 break-all">
+                Dev verify link: <a href={devVerifyUrl} className="text-emerald-600 underline">{devVerifyUrl}</a>
               </div>
             )}
           </section>
@@ -256,16 +256,16 @@ export default function AdminReviewersPage() {
 
         <section className="st-card p-5 space-y-4">
           <div>
-            <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Assign candidates to a reviewer</h2>
-            <p className="text-[12px] text-[#9CA3AF] mt-1">The reviewer can then assign a coding assessment to those candidates.</p>
+            <h2 className="text-[15px] font-semibold text-zinc-900">Assign candidates to a reviewer</h2>
+            <p className="text-[12px] text-zinc-600 mt-1">The reviewer can then assign a coding assessment to those candidates.</p>
           </div>
           {candidates.length === 0 ? (
-            <p className="text-[13px] text-[#9CA3AF]">No active, email-verified candidates are available.</p>
+            <p className="text-[13px] text-zinc-600">No active, email-verified candidates are available.</p>
           ) : (
             <form onSubmit={handleAssignCandidates} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="block text-[12px] text-[#9CA3AF]">Reviewer</label>
+                  <label className="block text-[12px] text-zinc-600">Reviewer</label>
                   <select value={assignReviewer} onChange={(e) => setAssignReviewer(e.target.value)} className="st-input">
                     {activeReviewers.length === 0 && <option value="">No active reviewers</option>}
                     {activeReviewers.map((r) => (
@@ -290,8 +290,8 @@ export default function AdminReviewersPage() {
                         className="accent-[#2EA043]"
                       />
                       <div className="min-w-0">
-                        <div className="text-[#F3F4F6] truncate">{c.candidate_name || c.candidate_email}</div>
-                        <div className="text-[11px] text-[#7C8494] truncate">
+                        <div className="text-zinc-900 truncate">{c.candidate_name || c.candidate_email}</div>
+                        <div className="text-[11px] text-zinc-500 truncate">
                           {assignedReviewer ? `Currently assigned to ${assignedReviewer.first_name} ${assignedReviewer.last_name} · selecting moves them` : c.candidate_email}
                         </div>
                       </div>
@@ -304,14 +304,14 @@ export default function AdminReviewersPage() {
         </section>
 
         <section className="st-card p-5 space-y-4">
-          <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Assign submitted assessments</h2>
+          <h2 className="text-[15px] font-semibold text-zinc-900">Assign submitted assessments</h2>
           {sessions.length === 0 ? (
-            <p className="text-[13px] text-[#9CA3AF]">No candidate has submitted a test yet. Reviewers can only be assigned after submission.</p>
+            <p className="text-[13px] text-zinc-600">No candidate has submitted a test yet. Reviewers can only be assigned after submission.</p>
           ) : (
             <form onSubmit={handleAssign} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="block text-[12px] text-[#9CA3AF]">Reviewer</label>
+                  <label className="block text-[12px] text-zinc-600">Reviewer</label>
                   <select value={assignReviewer} onChange={(e) => setAssignReviewer(e.target.value)} className="st-input">
                     {activeReviewers.length === 0 && <option value="">No active reviewers</option>}
                     {activeReviewers.map((r) => (
@@ -335,8 +335,8 @@ export default function AdminReviewersPage() {
                         className="accent-[#2EA043]"
                       />
                       <div className="min-w-0">
-                        <div className="text-[#F3F4F6] truncate">{s.candidate_name || s.candidate_email} · {s.challenge_title}</div>
-                        <div className="text-[11px] text-[#7C8494]">{s.already_assigned ? 'Already assigned (will be replaced)' : 'Not assigned yet'}</div>
+                        <div className="text-zinc-900 truncate">{s.candidate_name || s.candidate_email} · {s.challenge_title}</div>
+                        <div className="text-[11px] text-zinc-500">{s.already_assigned ? 'Already assigned (will be replaced)' : 'Not assigned yet'}</div>
                       </div>
                     </label>
                   )
@@ -347,10 +347,10 @@ export default function AdminReviewersPage() {
         </section>
 
         <section className="st-card p-5 overflow-x-auto">
-          <h2 className="text-[15px] font-semibold text-[#F3F4F6] mb-3">Who reviews whom</h2>
+          <h2 className="text-[15px] font-semibold text-zinc-900 mb-3">Who reviews whom</h2>
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-white/[0.08] text-[11px] uppercase text-[#7C8494]">
+              <tr className="border-b border-zinc-200 text-[11px] uppercase text-zinc-500">
                 <th className="py-2 pr-3">Reviewer</th>
                 <th className="py-2 pr-3">Candidate</th>
                 <th className="py-2 text-right">Actions</th>
@@ -359,21 +359,21 @@ export default function AdminReviewersPage() {
             <tbody>
               {links.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="py-8 text-center text-[#9CA3AF]">No reviewer assignments yet.</td>
+                  <td colSpan={3} className="py-8 text-center text-zinc-600">No reviewer assignments yet.</td>
                 </tr>
               )}
               {links.map((l) => (
                 <tr key={l.id} className="st-table-row">
                   <td className="pr-3">
-                    <div className="text-[#F3F4F6]">{l.reviewer_name}</div>
-                    <div className="st-mono text-[11px] text-[#7C8494]">{l.reviewer_email}</div>
+                    <div className="text-zinc-900">{l.reviewer_name}</div>
+                    <div className="st-mono text-[11px] text-zinc-500">{l.reviewer_email}</div>
                   </td>
                   <td className="pr-3">
-                    <div className="text-[#F3F4F6]">{l.candidate_name}</div>
-                    <div className="st-mono text-[11px] text-[#7C8494]">{l.candidate_email}</div>
+                    <div className="text-zinc-900">{l.candidate_name}</div>
+                    <div className="st-mono text-[11px] text-zinc-500">{l.candidate_email}</div>
                   </td>
                   <td className="text-right whitespace-nowrap space-x-2">
-                    {l.session_id ? <Link href={`/reviewer/sessions/${l.session_id}`} className="st-btn px-3 inline-flex">Scorecard</Link> : <span className="text-[11px] text-[#7C8494]">Candidate access</span>}
+                    {l.session_id ? <Link href={`/reviewer/sessions/${l.session_id}`} className="st-btn px-3 inline-flex">Scorecard</Link> : <span className="text-[11px] text-zinc-500">Candidate access</span>}
                     <button type="button" className="st-btn px-3" onClick={() => removeLink(l.id)}>Remove</button>
                   </td>
                 </tr>

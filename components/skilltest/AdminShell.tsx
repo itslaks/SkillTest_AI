@@ -45,7 +45,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       navLinks={[{ href: '/reviewer', label: 'Reviewer View' }]}
       sidebar={ADMIN_SIDEBAR}
     >
-      {profile ? children : <div className="text-[13px] text-[#9CA3AF]">Loading...</div>}
+      {profile ? children : <div className="text-[13px] text-zinc-500">Loading...</div>}
     </SkilltestShell>
   )
 }

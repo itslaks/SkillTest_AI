@@ -182,26 +182,26 @@ export function PreTestChecks({
   return (
     <div className="skilltest-theme flex items-center justify-center min-h-screen px-4 py-8">
       <div className="st-card w-full max-w-[600px] p-6 space-y-6">
-        <div className="space-y-1.5 border-b border-white/[0.08] pb-4">
-          <p className="text-[11px] uppercase tracking-wider text-[#9CA3AF]">Pre-Test Verification</p>
-          <h1 className="text-[20px] font-semibold text-[#F3F4F6]">{challengeTitle}</h1>
-          <p className="st-num text-[12px] text-[#9CA3AF]">
+        <div className="space-y-1.5 border-b border-zinc-200 pb-4">
+          <p className="text-[11px] uppercase tracking-wider text-zinc-600">Pre-Test Verification</p>
+          <h1 className="text-[20px] font-semibold text-zinc-900">{challengeTitle}</h1>
+          <p className="st-num text-[12px] text-zinc-600">
             {durationMinutes} min · {tokenBudget.toLocaleString()} token budget
           </p>
         </div>
 
         {error && (
-          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-[#F85149]/10 border border-[#F85149]/30 text-[13px] text-[#F3F4F6]">
-            <WarningCircle size={16} weight="regular" className="text-[#F85149] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-red-50 border border-red-200 text-[13px] text-zinc-900">
+            <WarningCircle size={16} weight="regular" className="text-red-600 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {step === 'consent' && (
           <div className="space-y-4">
-            <div className="p-4 rounded-[6px] bg-[#171A21] border border-white/[0.08] space-y-2 text-[13px] text-[#9CA3AF]">
-              <div className="flex items-center gap-2 text-[#F3F4F6] font-medium">
-                <ShieldCheck size={16} weight="regular" className="text-[#3FB950]" />
+            <div className="p-4 rounded-[6px] bg-zinc-100 border border-zinc-200 space-y-2 text-[13px] text-zinc-600">
+              <div className="flex items-center gap-2 text-zinc-900 font-medium">
+                <ShieldCheck size={16} weight="regular" className="text-emerald-600" />
                 <span>Proctoring &amp; Recording Notice</span>
               </div>
               {proctoringEnabled ? (
@@ -219,12 +219,12 @@ export function PreTestChecks({
                 </p>
               )}
             </div>
-            <label className="flex items-center gap-2.5 text-[13px] text-[#F3F4F6] cursor-pointer min-h-[44px]">
+            <label className="flex items-center gap-2.5 text-[13px] text-zinc-900 cursor-pointer min-h-[44px]">
               <input
                 type="checkbox"
                 checked={consentAccepted}
                 onChange={(e) => setConsentAccepted(e.target.checked)}
-                className="w-4 h-4 accent-[#2EA043]"
+                className="w-4 h-4 accent-zinc-900"
               />
               <span>
                 {proctoringEnabled
@@ -256,7 +256,7 @@ export function PreTestChecks({
 
         {step === 'permissions' && (
           <div className="space-y-4">
-            <p className="text-[13px] text-[#9CA3AF]">
+            <p className="text-[13px] text-zinc-600">
               Step 1 of 3: Grant camera and microphone access.
             </p>
             <button type="button" onClick={requestPermissions} className="st-btn st-btn-primary w-full">
@@ -269,13 +269,13 @@ export function PreTestChecks({
         {step === 'mic' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-[13px] text-[#F3F4F6] flex items-center gap-2">
-                <Microphone size={16} weight="regular" className="text-[#3FB950]" />
+              <span className="text-[13px] text-zinc-900 flex items-center gap-2">
+                <Microphone size={16} weight="regular" className="text-emerald-600" />
                 Step 2 of 3: 3-second microphone check
               </span>
-              <span className="st-num text-[12px] text-[#9CA3AF]">Peak: {micPeak}%</span>
+              <span className="st-num text-[12px] text-zinc-600">Peak: {micPeak}%</span>
             </div>
-            <div className="h-3 w-full rounded bg-[#0B0C0F] border border-white/[0.08] overflow-hidden">
+            <div className="h-3 w-full rounded bg-[#f7f7f7] border border-zinc-200 overflow-hidden">
               <div
                 className="h-full bg-[#3FB950] transition-all duration-75"
                 style={{ width: `${micLevel}%` }}
@@ -294,14 +294,14 @@ export function PreTestChecks({
 
         {(step === 'background' || step === 'ready') && (
           <div className="space-y-4">
-            <p className="text-[13px] text-[#F3F4F6]">
+            <p className="text-[13px] text-zinc-900">
               Step 3 of 3: Face visibility &amp; background check
             </p>
-            <div className="rounded-[6px] overflow-hidden border border-white/[0.08] bg-[#0B0C0F] aspect-video">
+            <div className="rounded-[6px] overflow-hidden border border-zinc-200 bg-[#f7f7f7] aspect-video">
               <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
             </div>
             {bgFeedback && (
-              <p className={`text-[12px] ${bgPassed ? 'text-[#3FB950]' : 'text-[#D29922]'}`}>
+              <p className={`text-[12px] ${bgPassed ? 'text-emerald-600' : 'text-amber-600'}`}>
                 {bgFeedback}
               </p>
             )}

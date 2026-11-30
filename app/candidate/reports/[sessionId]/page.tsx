@@ -51,31 +51,31 @@ export default function CandidateReportPage() {
       <div className="max-w-[920px] mx-auto space-y-6">
         <Link
           href="/candidate"
-          className="inline-flex items-center gap-1.5 text-[13px] text-[#9CA3AF] hover:text-[#F3F4F6]"
+          className="inline-flex items-center gap-1.5 text-[13px] text-zinc-600 hover:text-zinc-900"
         >
           <ArrowLeft size={14} /> Back to dashboard
         </Link>
 
-        {error && <div className="st-card p-6 text-[13px] text-[#F85149]">{error}</div>}
+        {error && <div className="st-card p-6 text-[13px] text-red-600">{error}</div>}
 
         {report && (
           <div className="space-y-4">
             <div className="st-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-[11px] uppercase tracking-wider text-[#7C8494]">Assessment Report</p>
-                <h1 className="text-[22px] font-semibold text-[#F3F4F6]">{report.challenge_title}</h1>
-                <p className="text-[13px] text-[#9CA3AF] st-num">
+                <p className="text-[11px] uppercase tracking-wider text-zinc-500">Assessment Report</p>
+                <h1 className="text-[22px] font-semibold text-zinc-900">{report.challenge_title}</h1>
+                <p className="text-[13px] text-zinc-600 st-num">
                   Token Efficiency (informational): {report.token_efficiency_rating} ·{' '}
                   {report.tokens_used.toLocaleString()} / {report.token_budget.toLocaleString()} tokens
                 </p>
               </div>
               <div className="text-left sm:text-right">
-                <div className="st-num text-[32px] font-semibold text-[#F3F4F6]">
+                <div className="st-num text-[32px] font-semibold text-zinc-900">
                   {report.total_score}/100
                 </div>
                 <span
                   className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${
-                    report.passed ? 'text-[#3FB950]' : 'text-[#F85149]'
+                    report.passed ? 'text-emerald-600' : 'text-red-600'
                   }`}
                 >
                   {report.passed ? <CheckCircle size={16} /> : <XCircle size={16} />}
@@ -88,18 +88,18 @@ export default function CandidateReportPage() {
               {report.components.map((comp) => (
                 <div key={comp.label} className="st-card p-5 space-y-2.5">
                   <div className="flex items-baseline justify-between">
-                    <h2 className="text-[14px] font-semibold text-[#F3F4F6]">{comp.label}</h2>
-                    <span className="st-num text-[14px] font-semibold text-[#3FB950]">
+                    <h2 className="text-[14px] font-semibold text-zinc-900">{comp.label}</h2>
+                    <span className="st-num text-[14px] font-semibold text-emerald-600">
                       {comp.score}/{comp.max}
                     </span>
                   </div>
-                  <p className="text-[12px] text-[#9CA3AF] leading-relaxed">{comp.reason}</p>
+                  <p className="text-[12px] text-zinc-600 leading-relaxed">{comp.reason}</p>
                   {comp.breakdown && comp.breakdown.length > 0 && (
-                    <div className="pt-2 border-t border-white/[0.08] space-y-1">
+                    <div className="pt-2 border-t border-zinc-200 space-y-1">
                       {comp.breakdown.map((b) => (
-                        <div key={b.criterion} className="flex justify-between text-[11px] text-[#9CA3AF]">
+                        <div key={b.criterion} className="flex justify-between text-[11px] text-zinc-600">
                           <span className="capitalize">{b.criterion}</span>
-                          <span className="st-num text-[#F3F4F6]">
+                          <span className="st-num text-zinc-900">
                             {b.score}/{b.max}
                           </span>
                         </div>
@@ -112,24 +112,24 @@ export default function CandidateReportPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="st-card p-5 space-y-2">
-                <h2 className="text-[14px] font-semibold text-[#F3F4F6]">What You Did Well</h2>
-                <ul className="space-y-1.5 text-[12px] text-[#9CA3AF]">
+                <h2 className="text-[14px] font-semibold text-zinc-900">What You Did Well</h2>
+                <ul className="space-y-1.5 text-[12px] text-zinc-600">
                   {report.what_went_well.map((w, i) => (
                     <li key={i}>• {w}</li>
                   ))}
                 </ul>
               </div>
               <div className="st-card p-5 space-y-2">
-                <h2 className="text-[14px] font-semibold text-[#F3F4F6]">Areas of Improvement</h2>
-                <ul className="space-y-1.5 text-[12px] text-[#9CA3AF]">
+                <h2 className="text-[14px] font-semibold text-zinc-900">Areas of Improvement</h2>
+                <ul className="space-y-1.5 text-[12px] text-zinc-600">
                   {report.areas_of_improvement.map((a, i) => (
                     <li key={i}>• {a}</li>
                   ))}
                 </ul>
               </div>
               <div className="st-card p-5 space-y-2">
-                <h2 className="text-[14px] font-semibold text-[#F3F4F6]">Personalized AI Tips</h2>
-                <ul className="space-y-1.5 text-[12px] text-[#3FB950]">
+                <h2 className="text-[14px] font-semibold text-zinc-900">Personalized AI Tips</h2>
+                <ul className="space-y-1.5 text-[12px] text-emerald-600">
                   {report.ai_tips.map((t, i) => (
                     <li key={i}>• {t}</li>
                   ))}

@@ -313,13 +313,13 @@ export function ProctorMonitor({
           autoPlay
           muted
           playsInline
-          className="w-[132px] h-[74px] rounded-[6px] border border-white/[0.14] bg-black object-cover -scale-x-100"
+          className="w-[132px] h-[74px] rounded-[6px] border border-zinc-300 bg-black object-cover -scale-x-100"
         />
-        <div className="flex items-center gap-2 px-2.5 py-1 rounded bg-[#111318] border border-white/[0.08] text-[11px] text-[#9CA3AF]">
-          <RecordIcon size={12} weight="fill" className="text-[#F85149]" />
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded bg-white border border-zinc-200 text-[11px] text-zinc-600">
+          <RecordIcon size={12} weight="fill" className="text-red-600" />
           <span>Recording and proctored</span>
           {flagCount > 0 && (
-            <span className="text-[#D29922] st-num">
+            <span className="text-amber-600 st-num">
               {flagCount}
               {violationLimit ? `/${violationLimit}` : ''} flag{flagCount === 1 ? '' : 's'}
             </span>
@@ -340,18 +340,18 @@ export function ProctorMonitor({
           <div
             key={t.id}
             role="alert"
-            className="flex items-start gap-2.5 px-3.5 py-3 rounded-[8px] bg-[#1C1410] border border-[#D29922]/50 text-[#F3F4F6] shadow-xl"
+            className="flex items-start gap-2.5 px-3.5 py-3 rounded-[8px] bg-[#1C1410] border border-[#D29922]/50 text-zinc-900 shadow-xl"
           >
-            <Warning size={16} weight="fill" className="text-[#D29922] shrink-0 mt-0.5" />
+            <Warning size={16} weight="fill" className="text-amber-600 shrink-0 mt-0.5" />
             <div className="min-w-0 flex-1">
               <p className="text-[13px] font-medium leading-5">{t.label}</p>
-              <p className="text-[11px] text-[#9CA3AF] mt-0.5">Captured and shared with the reviewer.</p>
+              <p className="text-[11px] text-zinc-600 mt-0.5">Captured and shared with the reviewer.</p>
             </div>
             <button
               type="button"
               aria-label="Dismiss warning"
               onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-              className="text-[#9CA3AF] hover:text-[#F3F4F6]"
+              className="text-zinc-600 hover:text-zinc-900"
             >
               <X size={14} weight="regular" />
             </button>
@@ -361,11 +361,11 @@ export function ProctorMonitor({
 
       {/* Fullscreen required overlay */}
       {needsFullscreen && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0B0C0F]/95 px-4">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#f7f7f7]/95 px-4">
           <div className="st-card p-6 max-w-md w-full space-y-4 text-center">
-            <ArrowsOut size={28} weight="regular" className="mx-auto text-[#3FB950]" />
-            <h2 className="text-[16px] font-semibold text-[#F3F4F6]">Return to fullscreen</h2>
-            <p className="text-[13px] text-[#9CA3AF]">
+            <ArrowsOut size={28} weight="regular" className="mx-auto text-emerald-600" />
+            <h2 className="text-[16px] font-semibold text-zinc-900">Return to fullscreen</h2>
+            <p className="text-[13px] text-zinc-600">
               This assessment must stay in fullscreen. Your timer keeps running while you are away.
             </p>
             <button type="button" onClick={returnToFullscreen} className="st-btn st-btn-primary w-full">

@@ -20,8 +20,7 @@ export function SwipeBottomSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end md:hidden"
-      style={{ backgroundColor: 'rgba(11, 12, 15, 0.72)' }}
+      className="fixed inset-0 z-50 flex items-end md:hidden bg-black/40 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
@@ -45,8 +44,8 @@ export function SwipeBottomSheet({
           startY.current = null
         }}
       >
-        <div className="w-10 h-1 rounded-full bg-white/20 mx-auto" />
-        <div className="text-[14px] font-semibold text-[#F3F4F6]">{title}</div>
+        <div className="w-10 h-1 rounded-full bg-zinc-300 mx-auto" />
+        <div className="text-[14px] font-semibold text-zinc-900">{title}</div>
         <div>{children}</div>
       </div>
     </div>

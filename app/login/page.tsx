@@ -73,31 +73,31 @@ function LoginForm() {
     <div className="skilltest-theme flex items-center justify-center min-h-screen px-4">
       <div className="st-card w-full max-w-[400px] p-6 space-y-6">
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-[#F3F4F6] font-semibold text-[15px]">
-            <TerminalWindow size={18} weight="regular" className="text-[#3FB950]" />
+          <div className="flex items-center gap-2 text-zinc-900 font-semibold text-[15px]">
+            <TerminalWindow size={18} weight="regular" className="text-emerald-600" />
             <span>skilltest</span>
           </div>
-          <h1 className="text-[20px] font-semibold tracking-tight text-[#F3F4F6]">
+          <h1 className="text-[20px] font-semibold tracking-tight text-zinc-900">
             Sign in
           </h1>
-          <p className="text-[13px] text-[#9CA3AF]">
+          <p className="text-[13px] text-zinc-600">
             Sign in with your email and password.
           </p>
         </div>
 
         {notice && (
-          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-[#2EA043]/10 border border-[#3FB950]/30 text-[13px] text-[#F3F4F6]">
-            <CheckCircle size={16} weight="regular" className="text-[#3FB950] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-emerald-50 border border-emerald-200 text-[13px] text-zinc-900">
+            <CheckCircle size={16} weight="regular" className="text-emerald-600 shrink-0 mt-0.5" />
             <span>{notice}</span>
           </div>
         )}
 
         {error && (
-          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-[#F85149]/10 border border-[#F85149]/30 text-[13px] text-[#F3F4F6]">
-            <WarningCircle size={16} weight="regular" className="text-[#F85149] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-red-50 border border-red-200 text-[13px] text-zinc-900">
+            <WarningCircle size={16} weight="regular" className="text-red-600 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p>{error}</p>
-              <Link href="/register" className="text-[#3FB950] underline underline-offset-2 text-[12px] inline-block">
+              <Link href="/register" className="text-emerald-600 underline underline-offset-2 text-[12px] inline-block">
                 Create a candidate account
               </Link>
             </div>
@@ -106,7 +106,7 @@ function LoginForm() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="login-email" className="block text-[12px] font-medium text-[#9CA3AF]">
+            <label htmlFor="login-email" className="block text-[12px] font-medium text-zinc-600">
               Email
             </label>
             <input
@@ -122,7 +122,7 @@ function LoginForm() {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="login-password" className="block text-[12px] font-medium text-[#9CA3AF]">
+            <label htmlFor="login-password" className="block text-[12px] font-medium text-zinc-600">
               Password
             </label>
             <div className="relative">
@@ -139,7 +139,7 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#F3F4F6] transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-600 hover:text-zinc-900 transition-colors"
                 tabIndex={-1}
               >
                 {showPassword ? (
@@ -161,10 +161,10 @@ function LoginForm() {
           </button>
         </form>
 
-        <div className="pt-4 border-t border-white/[0.08] text-center">
+        <div className="pt-4 border-t border-zinc-200 text-center">
           <Link
             href="/register"
-            className="inline-flex items-center justify-center min-h-[44px] text-[13px] text-[#9CA3AF] hover:text-[#F3F4F6] transition-colors"
+            className="inline-flex items-center justify-center min-h-[44px] text-[13px] text-zinc-600 hover:text-zinc-900 transition-colors"
           >
             No account? Create account
           </Link>

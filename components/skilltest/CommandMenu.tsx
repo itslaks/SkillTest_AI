@@ -67,8 +67,7 @@ export function CommandMenu({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[16vh] px-4"
-      style={{ backgroundColor: 'rgba(11, 12, 15, 0.72)' }}
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[16vh] px-4 bg-black/40 backdrop-blur-[2px]"
       onClick={() => setOpen(false)}
     >
       <div
@@ -76,25 +75,25 @@ export function CommandMenu({
         onClick={(e) => e.stopPropagation()}
       >
         <Command label="Command Menu" className="w-full">
-          <div className="flex items-center gap-3 px-4 border-b border-white/[0.08]">
-            <MagnifyingGlass size={16} weight="regular" className="text-[#9CA3AF] shrink-0" />
+          <div className="flex items-center gap-3 px-4 border-b border-zinc-200">
+            <MagnifyingGlass size={16} weight="regular" className="text-zinc-500 shrink-0" />
             <Command.Input
               autoFocus
               placeholder="Jump to view or run action..."
-              className="w-full h-12 bg-transparent text-[14px] text-[#F3F4F6] placeholder:text-[#7C8494] focus:outline-none"
+              className="w-full h-12 bg-transparent text-[14px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
             />
-            <kbd className="st-mono text-[11px] px-1.5 py-0.5 rounded bg-[#1E222B] text-[#9CA3AF] border border-white/[0.08]">
+            <kbd className="st-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200">
               ESC
             </kbd>
           </div>
           <Command.List className="max-h-[320px] overflow-y-auto p-2">
-            <Command.Empty className="py-8 text-center text-[13px] text-[#9CA3AF]">
+            <Command.Empty className="py-8 text-center text-[13px] text-zinc-500">
               No matching commands.
             </Command.Empty>
 
             <Command.Group
               heading="Navigation"
-              className="text-[11px] font-medium uppercase tracking-wider text-[#7C8494] px-2 py-1.5"
+              className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 px-2 py-1.5"
             >
               {navItems
                 .filter((item) => item.group === 'Navigation')
@@ -107,24 +106,24 @@ export function CommandMenu({
                       if (item.onSelect) item.onSelect()
                       else if (item.href) router.push(item.href)
                     }}
-                    className="flex items-center justify-between gap-2 px-3 min-h-[44px] rounded-[6px] text-[13px] text-[#F3F4F6] cursor-pointer aria-selected:bg-[#1E222B]"
+                    className="flex items-center justify-between gap-2 px-3 min-h-[44px] rounded-[6px] text-[13px] text-zinc-900 cursor-pointer aria-selected:bg-zinc-100"
                   >
                     <span className="flex items-center gap-2.5">
                       {item.id.includes('admin') ? (
-                        <Sliders size={15} weight="regular" className="text-[#9CA3AF]" />
+                        <Sliders size={15} weight="regular" className="text-zinc-500" />
                       ) : item.id.includes('reviewer') ? (
-                        <ChartBar size={15} weight="regular" className="text-[#9CA3AF]" />
+                        <ChartBar size={15} weight="regular" className="text-zinc-500" />
                       ) : item.id.includes('challenges') ? (
-                        <Code size={15} weight="regular" className="text-[#9CA3AF]" />
+                        <Code size={15} weight="regular" className="text-zinc-500" />
                       ) : item.id.includes('reviewers') ? (
-                        <Users size={15} weight="regular" className="text-[#9CA3AF]" />
+                        <Users size={15} weight="regular" className="text-zinc-500" />
                       ) : (
-                        <TerminalWindow size={15} weight="regular" className="text-[#9CA3AF]" />
+                        <TerminalWindow size={15} weight="regular" className="text-zinc-500" />
                       )}
                       {item.label}
                     </span>
                     {item.shortcut && (
-                      <span className="st-mono text-[11px] text-[#9CA3AF]">{item.shortcut}</span>
+                      <span className="st-mono text-[11px] text-zinc-500">{item.shortcut}</span>
                     )}
                   </Command.Item>
                 ))}
@@ -132,7 +131,7 @@ export function CommandMenu({
 
             <Command.Group
               heading="Session"
-              className="text-[11px] font-medium uppercase tracking-wider text-[#7C8494] px-2 py-1.5 mt-1"
+              className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 px-2 py-1.5 mt-1"
             >
               <Command.Item
                 value="Sign out"
@@ -140,9 +139,9 @@ export function CommandMenu({
                   setOpen(false)
                   router.push('/login?signout=1')
                 }}
-                className="flex items-center gap-2.5 px-3 min-h-[44px] rounded-[6px] text-[13px] text-[#F3F4F6] cursor-pointer aria-selected:bg-[#1E222B]"
+                className="flex items-center gap-2.5 px-3 min-h-[44px] rounded-[6px] text-[13px] text-zinc-900 cursor-pointer aria-selected:bg-zinc-100"
               >
-                <SignOut size={15} weight="regular" className="text-[#9CA3AF]" />
+                <SignOut size={15} weight="regular" className="text-zinc-500" />
                 Sign out
               </Command.Item>
             </Command.Group>

@@ -136,15 +136,15 @@ export default function CandidateDashboardPage() {
       <div className="space-y-6">
         <div className="flex items-baseline justify-between gap-4">
           <div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#F3F4F6]">
+            <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">
               Candidate Workspace
             </h1>
-            <p className="text-[13px] text-[#9CA3AF]">
+            <p className="text-[13px] text-zinc-600">
               Assigned coding assessments, past reports, and skill profile.
             </p>
           </div>
           {data?.profile.cid && (
-            <span className="st-mono text-[12px] px-2.5 py-1 rounded-[6px] bg-[#111318] border border-white/[0.08] text-[#9CA3AF]">
+            <span className="st-mono text-[12px] px-2.5 py-1 rounded-[6px] bg-white border border-zinc-200 text-zinc-600">
               {data.profile.cid}
             </span>
           )}
@@ -155,8 +155,8 @@ export default function CandidateDashboardPage() {
             role="status"
             className={`flex items-start justify-between gap-3 px-3 py-2.5 rounded-[6px] border text-[13px] ${
               notice.kind === 'error'
-                ? 'bg-[#F85149]/10 border-[#F85149]/30 text-[#F85149]'
-                : 'bg-[#2EA043]/10 border-[#3FB950]/25 text-[#3FB950]'
+                ? 'bg-red-50 border-red-200 text-red-600'
+                : 'bg-emerald-50 border-[#3FB950]/25 text-emerald-600'
             }`}
           >
             <span className="flex items-start gap-2">
@@ -173,9 +173,9 @@ export default function CandidateDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           {/* Assigned Tests (2 cols) */}
           <section className="st-card p-5 lg:col-span-2 space-y-4">
-            <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Assigned Tests</h2>
+            <h2 className="text-[15px] font-semibold text-zinc-900">Assigned Tests</h2>
             {!data || data.assigned_tests.length === 0 ? (
-              <p className="text-[13px] text-[#9CA3AF]">No tests assigned yet.</p>
+              <p className="text-[13px] text-zinc-600">No tests assigned yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {data.assigned_tests.map((test) => (
@@ -185,12 +185,12 @@ export default function CandidateDashboardPage() {
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-[14px] font-medium text-[#F3F4F6]">{test.title}</span>
-                        <span className="st-mono text-[11px] px-2 py-0.5 rounded bg-[#0B0C0F] border border-white/[0.08] text-[#9CA3AF] uppercase">
+                        <span className="text-[14px] font-medium text-zinc-900">{test.title}</span>
+                        <span className="st-mono text-[11px] px-2 py-0.5 rounded bg-[#f7f7f7] border border-zinc-200 text-zinc-600 uppercase">
                           {test.difficulty}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#9CA3AF] st-num">
+                      <div className="flex flex-wrap items-center gap-3 text-[12px] text-zinc-600 st-num">
                         <span className="inline-flex items-center gap-1">
                           <Clock size={13} /> {test.duration_minutes}m
                         </span>
@@ -200,20 +200,20 @@ export default function CandidateDashboardPage() {
                         <span>{test.proctoring_enabled === false ? 'Not proctored' : 'Proctored'}</span>
                       </div>
                       {test.disabled && (
-                        <p className="text-[12px] text-[#F85149]">
+                        <p className="text-[12px] text-red-600">
                           {test.disabled_reason || 'This test is disabled by an administrator.'}
                         </p>
                       )}
                     </div>
 
                     {test.status === 'completed' ? (
-                      <span className="inline-flex items-center gap-1.5 text-[12px] text-[#3FB950]">
+                      <span className="inline-flex items-center gap-1.5 text-[12px] text-emerald-600">
                         <CheckCircle size={15} /> Completed
                       </span>
                     ) : test.disabled ? (
-                      <span className="text-[12px] text-[#F85149]">Disabled</span>
+                      <span className="text-[12px] text-red-600">Disabled</span>
                     ) : test.scheduled_at && new Date(test.scheduled_at).getTime() > Date.now() ? (
-                      <span className="text-[12px] text-[#D29922]">Not open yet</span>
+                      <span className="text-[12px] text-amber-600">Not open yet</span>
                     ) : (
                       <button
                         type="button"
@@ -240,12 +240,12 @@ export default function CandidateDashboardPage() {
           {/* Skillset + Improvement Areas */}
           <section className="st-card p-5 space-y-5">
             <div className="space-y-3">
-              <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Your Skillset</h2>
+              <h2 className="text-[15px] font-semibold text-zinc-900">Your Skillset</h2>
               <div className="flex flex-wrap gap-1.5">
                 {(data?.profile.skills || []).map((skill) => (
                   <span
                     key={skill}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#171A21] border border-white/[0.08] text-[12px] text-[#F3F4F6]"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-zinc-100 border border-zinc-200 text-[12px] text-zinc-900"
                   >
                     {skill}
                     <button
@@ -254,7 +254,7 @@ export default function CandidateDashboardPage() {
                       onClick={() =>
                         updateSkills((data?.profile.skills || []).filter((s) => s !== skill))
                       }
-                      className="text-[#9CA3AF] hover:text-[#F85149]"
+                      className="text-zinc-600 hover:text-red-600"
                     >
                       <X size={12} />
                     </button>
@@ -284,9 +284,9 @@ export default function CandidateDashboardPage() {
               </form>
             </div>
 
-            <div className="pt-4 border-t border-white/[0.08] space-y-2">
-              <h3 className="text-[13px] font-semibold text-[#F3F4F6]">Resume</h3>
-              <p className="text-[12px] text-[#9CA3AF]">
+            <div className="pt-4 border-t border-zinc-200 space-y-2">
+              <h3 className="text-[13px] font-semibold text-zinc-900">Resume</h3>
+              <p className="text-[12px] text-zinc-600">
                 {data?.profile.resume_filename
                   ? `Uploaded: ${data.profile.resume_filename}`
                   : 'Upload a PDF or text resume to add detected skills automatically.'}
@@ -308,14 +308,14 @@ export default function CandidateDashboardPage() {
               </label>
             </div>
 
-            <div className="pt-4 border-t border-white/[0.08] space-y-2">
-              <h3 className="text-[13px] font-semibold text-[#F3F4F6]">Areas of Improvement</h3>
+            <div className="pt-4 border-t border-zinc-200 space-y-2">
+              <h3 className="text-[13px] font-semibold text-zinc-900">Areas of Improvement</h3>
               {!data || data.areas_of_improvement.length === 0 ? (
-                <p className="text-[12px] text-[#9CA3AF]">
+                <p className="text-[12px] text-zinc-600">
                   Complete an assessment to receive targeted improvement notes.
                 </p>
               ) : (
-                <ul className="space-y-1.5 text-[12px] text-[#9CA3AF]">
+                <ul className="space-y-1.5 text-[12px] text-zinc-600">
                   {data.areas_of_improvement.map((item, i) => (
                     <li key={i}>• {item}</li>
                   ))}
@@ -326,14 +326,14 @@ export default function CandidateDashboardPage() {
 
           {/* Previous Tests */}
           <section className="st-card p-5 lg:col-span-3 space-y-3">
-            <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Previous Test Results</h2>
+            <h2 className="text-[15px] font-semibold text-zinc-900">Previous Test Results</h2>
             {!data || data.previous_tests.length === 0 ? (
-              <p className="text-[13px] text-[#9CA3AF]">No completed assessments yet.</p>
+              <p className="text-[13px] text-zinc-600">No completed assessments yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[13px]">
                   <thead>
-                    <tr className="border-b border-white/[0.08] text-[11px] uppercase text-[#7C8494]">
+                    <tr className="border-b border-zinc-200 text-[11px] uppercase text-zinc-500">
                       <th className="py-2 pr-4">Challenge</th>
                       <th className="py-2 pr-4">Score</th>
                       <th className="py-2 pr-4">Outcome</th>
@@ -344,20 +344,20 @@ export default function CandidateDashboardPage() {
                   <tbody>
                     {data.previous_tests.map((item) => (
                       <tr key={item.session_id} className="st-table-row">
-                        <td className="pr-4 text-[#F3F4F6] font-medium">{item.challenge_title}</td>
-                        <td className="pr-4 st-num text-[#F3F4F6]">{item.total_score}/100</td>
+                        <td className="pr-4 text-zinc-900 font-medium">{item.challenge_title}</td>
+                        <td className="pr-4 st-num text-zinc-900">{item.total_score}/100</td>
                         <td className="pr-4">
-                          <span className={item.passed ? 'text-[#3FB950]' : 'text-[#F85149]'}>
+                          <span className={item.passed ? 'text-emerald-600' : 'text-red-600'}>
                             {item.passed ? 'Pass' : 'Fail'}
                           </span>
                         </td>
-                        <td className="pr-4 st-num text-[#9CA3AF]">
+                        <td className="pr-4 st-num text-zinc-600">
                           {item.tokens_used.toLocaleString()} / {item.token_budget.toLocaleString()}
                         </td>
                         <td className="text-right">
                           <Link
                             href={`/candidate/reports/${item.session_id}`}
-                            className="inline-flex items-center gap-1 text-[#3FB950] hover:underline text-[12px]"
+                            className="inline-flex items-center gap-1 text-emerald-600 hover:underline text-[12px]"
                           >
                             View report <ArrowRight size={12} />
                           </Link>

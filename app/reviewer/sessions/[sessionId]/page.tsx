@@ -332,36 +332,36 @@ export default function ReviewerSessionDetailPage() {
       <div className="space-y-6">
         <Link
           href="/reviewer"
-          className="inline-flex items-center gap-1.5 text-[13px] text-[#9CA3AF] hover:text-[#F3F4F6] print:hidden"
+          className="inline-flex items-center gap-1.5 text-[13px] text-zinc-600 hover:text-zinc-900 print:hidden"
         >
           <ArrowLeft size={14} /> Back to reviewer dashboard
         </Link>
 
         {loadError && !detail && (
-          <div className="st-card p-5 flex items-center gap-2 text-[13px] text-[#F85149]">
+          <div className="st-card p-5 flex items-center gap-2 text-[13px] text-red-600">
             <WarningCircle size={16} /> {loadError}
           </div>
         )}
-        {!detail && !loadError && <div className="st-card p-5 text-[13px] text-[#9CA3AF]">Loading assessment history...</div>}
+        {!detail && !loadError && <div className="st-card p-5 text-[13px] text-zinc-600">Loading assessment history...</div>}
 
         {detail && (
           <>
             {/* Header */}
             <div className="st-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
-                <h1 className="text-[20px] font-semibold text-[#F3F4F6]">
+                <h1 className="text-[20px] font-semibold text-zinc-900">
                   {detail.summary.candidate_name} · {detail.summary.challenge_title}
                 </h1>
-                <p className="st-mono text-[12px] text-[#9CA3AF]">
+                <p className="st-mono text-[12px] text-zinc-600">
                   {detail.summary.candidate_email} · CID {detail.summary.cid || 'n/a'} · {detail.summary.tokens_used.toLocaleString()} /{' '}
                   {detail.summary.token_budget.toLocaleString()} tokens
                 </p>
-                <p className="text-[12px] text-[#7C8494]">
+                <p className="text-[12px] text-zinc-500">
                   Started {fmtDate(detail.summary.started_at)} · Submitted {fmtDate(detail.summary.submitted_at)} · Language {detail.summary.language}
                 </p>
               </div>
               <div className="flex items-center gap-3 flex-wrap print:hidden">
-                <div className="st-num text-[24px] font-semibold text-[#F3F4F6] pr-2">{detail.summary.total_score}/100</div>
+                <div className="st-num text-[24px] font-semibold text-zinc-900 pr-2">{detail.summary.total_score}/100</div>
                 <button
                   type="button"
                   className="st-btn st-btn-primary px-3"
@@ -382,7 +382,7 @@ export default function ReviewerSessionDetailPage() {
               </div>
             </div>
             {exportError && (
-              <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+              <div className="flex items-center gap-2 text-[12px] text-red-600">
                 <WarningCircle size={14} /> {exportError}
               </div>
             )}
@@ -391,21 +391,21 @@ export default function ReviewerSessionDetailPage() {
             {(assessment || assessError || assessing) && (
               <section className="st-card p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-[15px] font-semibold text-[#F3F4F6]">AI Assessment</h2>
-                  {assessment?.model && <span className="st-mono text-[11px] text-[#7C8494]">{assessment.model}</span>}
+                  <h2 className="text-[15px] font-semibold text-zinc-900">AI Assessment</h2>
+                  {assessment?.model && <span className="st-mono text-[11px] text-zinc-500">{assessment.model}</span>}
                 </div>
-                {assessing && <p className="text-[13px] text-[#9CA3AF]">Reading the full assessment history. This can take up to a minute.</p>}
+                {assessing && <p className="text-[13px] text-zinc-600">Reading the full assessment history. This can take up to a minute.</p>}
                 {assessError && (
-                  <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+                  <div className="flex items-center gap-2 text-[12px] text-red-600">
                     <WarningCircle size={14} /> {assessError}
                   </div>
                 )}
                 {assessment && (
                   <div className="space-y-4">
                     <div className="st-tile p-4 space-y-1">
-                      <div className="text-[11px] uppercase text-[#7C8494]">Final summary</div>
-                      <p className="text-[13px] text-[#F3F4F6] leading-relaxed">{assessment.summary}</p>
-                      <p className="text-[12px] text-[#3FB950]">
+                      <div className="text-[11px] uppercase text-zinc-500">Final summary</div>
+                      <p className="text-[13px] text-zinc-900 leading-relaxed">{assessment.summary}</p>
+                      <p className="text-[12px] text-emerald-600">
                         {assessment.recommendation}
                         {assessment.recommendation_reason ? `: ${assessment.recommendation_reason}` : ''}
                       </p>
@@ -421,22 +421,22 @@ export default function ReviewerSessionDetailPage() {
                         .filter(([, text]) => Boolean(text))
                         .map(([title, text]) => (
                           <div key={title} className="st-tile p-3 space-y-1">
-                            <div className="text-[11px] uppercase text-[#7C8494]">{title}</div>
-                            <p className="text-[12px] text-[#9CA3AF] leading-relaxed">{text}</p>
+                            <div className="text-[11px] uppercase text-zinc-500">{title}</div>
+                            <p className="text-[12px] text-zinc-600 leading-relaxed">{text}</p>
                           </div>
                         ))}
                       {assessment.strengths.length > 0 && (
                         <div className="st-tile p-3 space-y-1">
-                          <div className="text-[11px] uppercase text-[#7C8494]">Strengths</div>
-                          <ul className="list-disc pl-4 text-[12px] text-[#9CA3AF] space-y-0.5">
+                          <div className="text-[11px] uppercase text-zinc-500">Strengths</div>
+                          <ul className="list-disc pl-4 text-[12px] text-zinc-600 space-y-0.5">
                             {assessment.strengths.map((s, i) => <li key={i}>{s}</li>)}
                           </ul>
                         </div>
                       )}
                       {assessment.concerns.length > 0 && (
                         <div className="st-tile p-3 space-y-1">
-                          <div className="text-[11px] uppercase text-[#7C8494]">Concerns</div>
-                          <ul className="list-disc pl-4 text-[12px] text-[#9CA3AF] space-y-0.5">
+                          <div className="text-[11px] uppercase text-zinc-500">Concerns</div>
+                          <ul className="list-disc pl-4 text-[12px] text-zinc-600 space-y-0.5">
                             {assessment.concerns.map((s, i) => <li key={i}>{s}</li>)}
                           </ul>
                         </div>
@@ -450,7 +450,7 @@ export default function ReviewerSessionDetailPage() {
             {/* Scorecard */}
             {detail.scorecard ? (
               <section className="space-y-3">
-                <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Explainable Scorecard</h2>
+                <h2 className="text-[15px] font-semibold text-zinc-900">Explainable Scorecard</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {COMPONENTS.map((c) => {
                     const sc = detail.scorecard as NonNullable<DetailPayload['scorecard']>
@@ -458,29 +458,29 @@ export default function ReviewerSessionDetailPage() {
                     const reason = String(sc[`${c.key}_reason` as const] ?? '')
                     return (
                       <details key={c.key} open className="st-card p-4 space-y-2">
-                        <summary className="text-[14px] font-semibold text-[#F3F4F6] cursor-pointer flex items-center justify-between">
+                        <summary className="text-[14px] font-semibold text-zinc-900 cursor-pointer flex items-center justify-between">
                           <span>{c.label}</span>
-                          <span className="st-num text-[#3FB950]">{score}/{c.max}</span>
+                          <span className="st-num text-emerald-600">{score}/{c.max}</span>
                         </summary>
-                        <p className="text-[12px] text-[#9CA3AF] leading-relaxed">{reasonLine(score, c.max, reason)}</p>
+                        <p className="text-[12px] text-zinc-600 leading-relaxed">{reasonLine(score, c.max, reason)}</p>
                       </details>
                     )
                   })}
                 </div>
-                <p className="text-[12px] text-[#7C8494]">
+                <p className="text-[12px] text-zinc-500">
                   Token efficiency (informational, not scored): {detail.scorecard.token_efficiency_rating || 'n/a'}
                   {detail.scorecard.token_efficiency_notes ? `. ${detail.scorecard.token_efficiency_notes}` : ''}
                 </p>
               </section>
             ) : (
-              <div className="st-card p-5 text-[13px] text-[#9CA3AF]">A scorecard has not been generated for this session yet.</div>
+              <div className="st-card p-5 text-[13px] text-zinc-600">A scorecard has not been generated for this session yet.</div>
             )}
 
             {/* Override */}
             <section className="st-card p-5 space-y-4 print:hidden">
-              <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Override Component Score</h2>
+              <h2 className="text-[15px] font-semibold text-zinc-900">Override Component Score</h2>
               {overrideError && (
-                <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+                <div className="flex items-center gap-2 text-[12px] text-red-600">
                   <WarningCircle size={14} /> {overrideError}
                 </div>
               )}
@@ -509,7 +509,7 @@ export default function ReviewerSessionDetailPage() {
                 <button type="submit" className="st-btn st-btn-primary">Save Override</button>
               </form>
               {detail.scorecard?.overrides && detail.scorecard.overrides.length > 0 && (
-                <div className="space-y-1 text-[12px] text-[#9CA3AF]">
+                <div className="space-y-1 text-[12px] text-zinc-600">
                   {detail.scorecard.overrides.map((ov, i) => (
                     <div key={i} className="st-mono">
                       [{ov.component}] {ov.original_score} to {ov.new_score} ({ov.reason}) by {ov.reviewer_email}
@@ -522,31 +522,31 @@ export default function ReviewerSessionDetailPage() {
             {/* Prompt evolution & token analytics */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <section className="st-card p-5 space-y-3">
-                <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Prompt Evolution</h2>
-                {detail.turns.length === 0 && <p className="text-[12px] text-[#9CA3AF]">No prompts were sent.</p>}
+                <h2 className="text-[15px] font-semibold text-zinc-900">Prompt Evolution</h2>
+                {detail.turns.length === 0 && <p className="text-[12px] text-zinc-600">No prompts were sent.</p>}
                 <div className="space-y-2.5 max-h-[420px] overflow-y-auto">
                   {detail.turns.map((t) => (
                     <details key={t.turn_index} className="st-tile p-3 space-y-1">
                       <summary className="cursor-pointer">
-                        <span className="inline-flex w-[calc(100%-1rem)] justify-between text-[11px] text-[#7C8494]">
+                        <span className="inline-flex w-[calc(100%-1rem)] justify-between text-[11px] text-zinc-500">
                           <span>Turn #{t.turn_index}</span>
                           <span className="st-num">
                             {t.total_tokens} tokens
                             {typeof t.test_pass_rate_after === 'number' ? ` · ${Math.round(t.test_pass_rate_after * 100)}% tests` : ''}
                           </span>
                         </span>
-                        <p className="text-[12px] text-[#F3F4F6] mt-1 line-clamp-2">{t.user_prompt}</p>
+                        <p className="text-[12px] text-zinc-900 mt-1 line-clamp-2">{t.user_prompt}</p>
                       </summary>
                       <div className="pt-2 space-y-2">
                         <div>
-                          <div className="text-[10px] uppercase text-[#7C8494]">Candidate prompt</div>
-                          <p className="text-[12px] text-[#F3F4F6] whitespace-pre-wrap">{t.user_prompt}</p>
+                          <div className="text-[10px] uppercase text-zinc-500">Candidate prompt</div>
+                          <p className="text-[12px] text-zinc-900 whitespace-pre-wrap">{t.user_prompt}</p>
                         </div>
                         <div>
-                          <div className="text-[10px] uppercase text-[#7C8494]">AI response</div>
-                          <p className="text-[12px] text-[#9CA3AF] whitespace-pre-wrap max-h-[220px] overflow-y-auto">{t.ai_response}</p>
+                          <div className="text-[10px] uppercase text-zinc-500">AI response</div>
+                          <p className="text-[12px] text-zinc-600 whitespace-pre-wrap max-h-[220px] overflow-y-auto">{t.ai_response}</p>
                         </div>
-                        {t.warning_flag && t.warning_reason && <p className="text-[11px] text-[#D29922]">{t.warning_reason}</p>}
+                        {t.warning_flag && t.warning_reason && <p className="text-[11px] text-amber-600">{t.warning_reason}</p>}
                       </div>
                     </details>
                   ))}
@@ -554,23 +554,23 @@ export default function ReviewerSessionDetailPage() {
               </section>
 
               <section className="st-card p-5 space-y-3">
-                <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Token Analytics</h2>
+                <h2 className="text-[15px] font-semibold text-zinc-900">Token Analytics</h2>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="st-tile p-3">
-                    <div className="st-num text-[16px] text-[#F3F4F6]">{detail.summary.tokens_used.toLocaleString()}</div>
-                    <div className="text-[11px] text-[#7C8494]">Used</div>
+                    <div className="st-num text-[16px] text-zinc-900">{detail.summary.tokens_used.toLocaleString()}</div>
+                    <div className="text-[11px] text-zinc-500">Used</div>
                   </div>
                   <div className="st-tile p-3">
-                    <div className="st-num text-[16px] text-[#F3F4F6]">{detail.summary.token_budget.toLocaleString()}</div>
-                    <div className="text-[11px] text-[#7C8494]">Budget</div>
+                    <div className="st-num text-[16px] text-zinc-900">{detail.summary.token_budget.toLocaleString()}</div>
+                    <div className="text-[11px] text-zinc-500">Budget</div>
                   </div>
                   <div className="st-tile p-3">
-                    <div className="st-num text-[16px] text-[#F3F4F6]">
+                    <div className="st-num text-[16px] text-zinc-900">
                       {detail.summary.token_budget > 0
                         ? `${Math.max(0, Math.round((1 - detail.summary.tokens_used / detail.summary.token_budget) * 100))}%`
                         : 'n/a'}
                     </div>
-                    <div className="text-[11px] text-[#7C8494]">Efficiency</div>
+                    <div className="text-[11px] text-zinc-500">Efficiency</div>
                   </div>
                 </div>
                 {turnChart.length > 0 && (
@@ -589,12 +589,12 @@ export default function ReviewerSessionDetailPage() {
                   </div>
                 )}
                 <div className="space-y-1">
-                  <div className="text-[11px] uppercase text-[#7C8494]">Repetition detection</div>
+                  <div className="text-[11px] uppercase text-zinc-500">Repetition detection</div>
                   {detail.repetition.count === 0 ? (
-                    <p className="text-[12px] text-[#9CA3AF]">No repeated prompts detected.</p>
+                    <p className="text-[12px] text-zinc-600">No repeated prompts detected.</p>
                   ) : (
                     detail.repetition.repeated_pairs.map((p, i) => (
-                      <p key={i} className="text-[12px] text-[#D29922]">
+                      <p key={i} className="text-[12px] text-amber-600">
                         Turn #{p.turn_b} repeats turn #{p.turn_a} ({Math.round(p.similarity * 100)}% similar)
                       </p>
                     ))
@@ -606,7 +606,7 @@ export default function ReviewerSessionDetailPage() {
             {/* Code history */}
             <section className="st-card p-5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Code History</h2>
+                <h2 className="text-[15px] font-semibold text-zinc-900">Code History</h2>
                 {detail.revisions.length > 0 && (
                   <div className="flex items-center gap-2 print:hidden">
                     <select
@@ -628,24 +628,24 @@ export default function ReviewerSessionDetailPage() {
                 )}
               </div>
               {revision ? (
-                <pre className="st-mono text-[12px] text-[#F3F4F6] bg-[#0B0C0F] border border-white/[0.08] rounded-[6px] p-3 overflow-auto max-h-[420px] whitespace-pre-wrap">
+                <pre className="st-mono text-[12px] text-zinc-900 bg-[#f7f7f7] border border-zinc-200 rounded-[6px] p-3 overflow-auto max-h-[420px] whitespace-pre-wrap">
                   {showDiff ? revision.diff_from_prev || 'No diff recorded for this version.' : revision.code}
                 </pre>
               ) : (
-                <p className="text-[12px] text-[#9CA3AF]">No code versions were saved.</p>
+                <p className="text-[12px] text-zinc-600">No code versions were saved.</p>
               )}
             </section>
 
             {/* Test results & bug history */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <section className="st-card p-5 space-y-3">
-                <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Test Results</h2>
+                <h2 className="text-[15px] font-semibold text-zinc-900">Test Results</h2>
                 {detail.test_runs.length === 0 ? (
-                  <p className="text-[12px] text-[#9CA3AF]">No test runs were recorded.</p>
+                  <p className="text-[12px] text-zinc-600">No test runs were recorded.</p>
                 ) : (
                   <table className="w-full text-left text-[12px]">
                     <thead>
-                      <tr className="text-[11px] uppercase text-[#7C8494] border-b border-white/[0.08]">
+                      <tr className="text-[11px] uppercase text-zinc-500 border-b border-zinc-200">
                         <th className="py-1.5">Run</th>
                         <th>Suite</th>
                         <th>Passed</th>
@@ -656,26 +656,26 @@ export default function ReviewerSessionDetailPage() {
                       {detail.test_runs.map((r, i) => (
                         <React.Fragment key={r.id}>
                           <tr className="border-b border-white/[0.04]">
-                            <td className="py-1.5 st-num text-[#9CA3AF]">{i + 1}</td>
-                            <td className="text-[#F3F4F6]">{r.scope}</td>
-                            <td className={`st-num ${r.passed_count === r.total_count ? 'text-[#3FB950]' : 'text-[#D29922]'}`}>
+                            <td className="py-1.5 st-num text-zinc-600">{i + 1}</td>
+                            <td className="text-zinc-900">{r.scope}</td>
+                            <td className={`st-num ${r.passed_count === r.total_count ? 'text-emerald-600' : 'text-amber-600'}`}>
                               {r.passed_count}/{r.total_count}
                             </td>
-                            <td className="text-[#7C8494]">{fmtDate(r.created_at)}</td>
+                            <td className="text-zinc-500">{fmtDate(r.created_at)}</td>
                           </tr>
                           {r.results?.length ? (
                             <tr className="border-b border-white/[0.04]">
                               <td colSpan={4} className="py-2">
                                 <details>
-                                  <summary className="cursor-pointer text-[11px] text-[#9CA3AF]">
+                                  <summary className="cursor-pointer text-[11px] text-zinc-600">
                                     Inspect {r.results.length} test case result(s)
                                   </summary>
                                   <div className="mt-2 space-y-2">
                                     {r.results.map((result, caseIndex) => (
                                       <div key={`${result.id ?? 'case'}-${caseIndex}`} className="st-tile p-3 space-y-2">
                                         <div className="flex flex-wrap justify-between gap-2 text-[11px]">
-                                          <span className="st-mono text-[#F3F4F6]">{result.id || `Case ${caseIndex + 1}`}</span>
-                                          <span className={result.passed ? 'text-[#3FB950]' : 'text-[#F85149]'}>
+                                          <span className="st-mono text-zinc-900">{result.id || `Case ${caseIndex + 1}`}</span>
+                                          <span className={result.passed ? 'text-emerald-600' : 'text-red-600'}>
                                             {result.passed ? 'Passed' : 'Failed'}
                                             {typeof result.runtime_ms === 'number' ? ` · ${result.runtime_ms} ms` : ''}
                                           </span>
@@ -689,14 +689,14 @@ export default function ReviewerSessionDetailPage() {
                                             ] as Array<[string, unknown]>
                                           ).map(([label, value]) => (
                                             <div key={String(label)} className="min-w-0">
-                                              <p className="text-[10px] uppercase tracking-wide text-[#7C8494]">{label}</p>
+                                              <p className="text-[10px] uppercase tracking-wide text-zinc-500">{label}</p>
                                               <pre className="st-mono mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words text-[10px] text-[#D1D5DB]">
                                                 {JSON.stringify(value, null, 2) ?? 'null'}
                                               </pre>
                                             </div>
                                           ))}
                                         </div>
-                                        {result.error && <p className="text-[11px] text-[#F85149]">{result.error}</p>}
+                                        {result.error && <p className="text-[11px] text-red-600">{result.error}</p>}
                                       </div>
                                     ))}
                                   </div>
@@ -712,9 +712,9 @@ export default function ReviewerSessionDetailPage() {
               </section>
 
               <section className="st-card p-5 space-y-3">
-                <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Bug and Debug History</h2>
+                <h2 className="text-[15px] font-semibold text-zinc-900">Bug and Debug History</h2>
                 {detail.bug_history.injected ? (
-                  <div className="space-y-2 text-[12px] text-[#9CA3AF]">
+                  <div className="space-y-2 text-[12px] text-zinc-600">
                     <p>A bug was introduced at {fmtDate(detail.bug_history.injected_at)}.</p>
                     {detail.scorecard && (
                       <p>{reasonLine(detail.scorecard.debug_score, 20, detail.scorecard.debug_reason)}</p>
@@ -723,13 +723,13 @@ export default function ReviewerSessionDetailPage() {
                       .filter((r) => ['bug_injected', 'debug', 'fix', 'run_tests', 'submit', 'manual_edit'].includes(r.trigger))
                       .slice(-4)
                       .map((r) => (
-                        <p key={r.revision_index} className="st-mono text-[#7C8494]">
+                        <p key={r.revision_index} className="st-mono text-zinc-500">
                           Version {r.revision_index}: {r.trigger}
                         </p>
                       ))}
                   </div>
                 ) : (
-                  <p className="text-[12px] text-[#9CA3AF]">No bug was introduced. The candidate did not reach a full public pass.</p>
+                  <p className="text-[12px] text-zinc-600">No bug was introduced. The candidate did not reach a full public pass.</p>
                 )}
               </section>
             </div>
@@ -737,14 +737,14 @@ export default function ReviewerSessionDetailPage() {
             {/* Integrity */}
             <section className="st-card p-5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Proctor and Integrity Log</h2>
+                <h2 className="text-[15px] font-semibold text-zinc-900">Proctor and Integrity Log</h2>
                 <button type="button" className="st-btn px-3 print:hidden" disabled={mediaLoading} onClick={loadMedia}>
                   {mediaLoading ? 'Loading media...' : 'Load recording and screenshots'}
                 </button>
               </div>
               {detail.integrity_logs.length === 0 && (
-                <p className="flex items-center gap-2 text-[12px] text-[#9CA3AF]">
-                  <CheckCircle size={14} className="text-[#3FB950]" /> No integrity events were recorded.
+                <p className="flex items-center gap-2 text-[12px] text-zinc-600">
+                  <CheckCircle size={14} className="text-emerald-600" /> No integrity events were recorded.
                 </p>
               )}
               <div className="space-y-2 max-h-[260px] overflow-y-auto">
@@ -752,15 +752,15 @@ export default function ReviewerSessionDetailPage() {
                   .filter((l) => l.event_type !== 'ai_assessment_report')
                   .map((log) => (
                     <div key={log.id} className="st-tile p-2.5 flex items-center justify-between text-[12px] gap-3">
-                      <span className="st-mono text-[#F3F4F6]">{log.event_type}</span>
-                      <span className="text-[#7C8494] hidden sm:inline">{fmtDate(log.created_at)}</span>
+                      <span className="st-mono text-zinc-900">{log.event_type}</span>
+                      <span className="text-zinc-500 hidden sm:inline">{fmtDate(log.created_at)}</span>
                       <span
-                        className={`uppercase text-[10px] px-2 py-0.5 rounded border border-white/[0.08] ${
+                        className={`uppercase text-[10px] px-2 py-0.5 rounded border border-zinc-200 ${
                           log.severity === 'high' || log.severity === 'critical'
-                            ? 'text-[#F85149]'
+                            ? 'text-red-600'
                             : log.severity === 'medium' || log.severity === 'low'
-                              ? 'text-[#D29922]'
-                              : 'text-[#9CA3AF]'
+                              ? 'text-amber-600'
+                              : 'text-zinc-600'
                         }`}
                       >
                         {log.severity}
@@ -769,13 +769,13 @@ export default function ReviewerSessionDetailPage() {
                   ))}
               </div>
               {mediaError && (
-                <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+                <div className="flex items-center gap-2 text-[12px] text-red-600">
                   <WarningCircle size={14} /> {mediaError}
                 </div>
               )}
-              {media && media.recordings.length === 0 && <p className="text-[12px] text-[#9CA3AF]">No recording was stored for this session.</p>}
+              {media && media.recordings.length === 0 && <p className="text-[12px] text-zinc-600">No recording was stored for this session.</p>}
               {videoUrl && (
-                <video controls src={videoUrl} className="w-full max-h-[420px] rounded bg-[#0B0C0F] border border-white/[0.08]" />
+                <video controls src={videoUrl} className="w-full max-h-[420px] rounded bg-[#f7f7f7] border border-zinc-200" />
               )}
               {media && media.evidence.length > 0 && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -783,7 +783,7 @@ export default function ReviewerSessionDetailPage() {
                     <a key={ev.id} href={ev.url} target="_blank" rel="noreferrer" className="st-tile p-2 space-y-1 block">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ev.url} alt={`Evidence for ${ev.event_type}`} className="w-full h-24 object-cover rounded" />
-                      <div className="st-mono text-[10px] text-[#9CA3AF] truncate">{ev.event_type}</div>
+                      <div className="st-mono text-[10px] text-zinc-600 truncate">{ev.event_type}</div>
                     </a>
                   ))}
                 </div>
@@ -797,11 +797,11 @@ export default function ReviewerSessionDetailPage() {
       {showConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 print:hidden" role="dialog" aria-modal="true">
           <div className="st-floating w-full max-w-[440px] p-6 space-y-4">
-            <div className="flex items-center gap-2 text-[#3FB950]">
+            <div className="flex items-center gap-2 text-emerald-600">
               <CheckCircle size={18} />
-              <h2 className="text-[15px] font-semibold text-[#F3F4F6]">History loaded</h2>
+              <h2 className="text-[15px] font-semibold text-zinc-900">History loaded</h2>
             </div>
-            <p className="text-[13px] text-[#9CA3AF] leading-relaxed">
+            <p className="text-[13px] text-zinc-600 leading-relaxed">
               Candidate assessment history successfully loaded. Do you want to begin AI assessment?
             </p>
             <div className="flex justify-end gap-2">

@@ -31,11 +31,11 @@ export function BlurhashAvatar({
 
   return (
     <div
-      className="relative inline-flex items-center justify-center rounded-full overflow-hidden border border-white/[0.08] shrink-0"
+      className="relative inline-flex items-center justify-center rounded-full overflow-hidden border border-zinc-200 bg-zinc-100 shrink-0"
       style={{ width: size, height: size }}
     >
-      <canvas ref={canvasRef} width={size} height={size} className="absolute inset-0 opacity-35" />
-      <span className="relative st-mono text-[11px] font-semibold text-[#F3F4F6]">{initials}</span>
+      <canvas ref={canvasRef} width={size} height={size} className="absolute inset-0 opacity-25" />
+      <span className="relative st-mono text-[11px] font-semibold text-zinc-900">{initials}</span>
     </div>
   )
 }

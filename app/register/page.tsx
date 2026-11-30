@@ -66,21 +66,21 @@ export default function RegisterPage() {
     <div className="skilltest-theme flex items-center justify-center min-h-screen px-4">
       <div className="st-card w-full max-w-[420px] p-6 space-y-6">
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-[#F3F4F6] font-semibold text-[15px]">
-            <TerminalWindow size={18} weight="regular" className="text-[#3FB950]" />
+          <div className="flex items-center gap-2 text-zinc-900 font-semibold text-[15px]">
+            <TerminalWindow size={18} weight="regular" className="text-emerald-600" />
             <span>skilltest</span>
           </div>
-          <h1 className="text-[20px] font-semibold tracking-tight text-[#F3F4F6]">
+          <h1 className="text-[20px] font-semibold tracking-tight text-zinc-900">
             Create candidate account
           </h1>
-          <p className="text-[13px] text-[#9CA3AF]">
+          <p className="text-[13px] text-zinc-600">
             Register to take assigned AI-assisted coding assessments.
           </p>
         </div>
 
         {error && (
-          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-[#F85149]/10 border border-[#F85149]/30 text-[13px] text-[#F3F4F6]">
-            <WarningCircle size={16} weight="regular" className="text-[#F85149] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-red-50 border border-red-200 text-[13px] text-zinc-900">
+            <WarningCircle size={16} weight="regular" className="text-red-600 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
@@ -88,7 +88,7 @@ export default function RegisterPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor="reg-first" className="block text-[12px] font-medium text-[#9CA3AF]">
+              <label htmlFor="reg-first" className="block text-[12px] font-medium text-zinc-600">
                 First name
               </label>
               <input
@@ -101,7 +101,7 @@ export default function RegisterPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="reg-last" className="block text-[12px] font-medium text-[#9CA3AF]">
+              <label htmlFor="reg-last" className="block text-[12px] font-medium text-zinc-600">
                 Last name
               </label>
               <input
@@ -116,7 +116,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="reg-email" className="block text-[12px] font-medium text-[#9CA3AF]">
+            <label htmlFor="reg-email" className="block text-[12px] font-medium text-zinc-600">
               Email
             </label>
             <input
@@ -131,7 +131,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="reg-phone" className="block text-[12px] font-medium text-[#9CA3AF]">
+            <label htmlFor="reg-phone" className="block text-[12px] font-medium text-zinc-600">
               Phone number
             </label>
             <input
@@ -146,7 +146,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="reg-password" className="block text-[12px] font-medium text-[#9CA3AF]">
+            <label htmlFor="reg-password" className="block text-[12px] font-medium text-zinc-600">
               Password
             </label>
             <div className="relative">
@@ -164,7 +164,7 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#F3F4F6] transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-600 hover:text-zinc-900 transition-colors"
                 tabIndex={-1}
               >
                 {showPassword ? (
@@ -176,7 +176,7 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          <div className="space-y-2.5 text-[12px] text-[#9CA3AF]">
+          <div className="space-y-2.5 text-[12px] text-zinc-600">
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -186,9 +186,9 @@ export default function RegisterPage() {
               />
               <span>
                 I agree to the{' '}
-                <Link href="/terms" className="text-[#F3F4F6] underline underline-offset-2">Terms of Service</Link>,{' '}
-                <Link href="/privacy" className="text-[#F3F4F6] underline underline-offset-2">Privacy Policy</Link>, and{' '}
-                <Link href="/cookies" className="text-[#F3F4F6] underline underline-offset-2">Cookie Policy</Link>.
+                <Link href="/terms" className="text-zinc-900 underline underline-offset-2">Terms of Service</Link>,{' '}
+                <Link href="/privacy" className="text-zinc-900 underline underline-offset-2">Privacy Policy</Link>, and{' '}
+                <Link href="/cookies" className="text-zinc-900 underline underline-offset-2">Cookie Policy</Link>.
               </span>
             </label>
             <label className="flex items-start gap-2.5 cursor-pointer">
@@ -214,10 +214,10 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        <div className="pt-4 border-t border-white/[0.08] text-center">
+        <div className="pt-4 border-t border-zinc-200 text-center">
           <Link
             href="/login"
-            className="inline-flex items-center justify-center min-h-[44px] text-[13px] text-[#9CA3AF] hover:text-[#F3F4F6]"
+            className="inline-flex items-center justify-center min-h-[44px] text-[13px] text-zinc-600 hover:text-zinc-900"
           >
             Already registered? Sign in
           </Link>

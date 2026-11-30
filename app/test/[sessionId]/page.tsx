@@ -152,9 +152,9 @@ export default function TestSessionPage() {
   if (submitState === 'done') {
     return (
       <div className="skilltest-theme flex flex-col items-center justify-center min-h-screen gap-3 px-4 text-center">
-        <p className="text-[16px] font-semibold text-[#F3F4F6]">Assessment submitted</p>
-        {autoReason && <p className="text-[13px] text-[#D29922] max-w-md">{autoReason}</p>}
-        <p className="text-[13px] text-[#9CA3AF]">Opening your scorecard...</p>
+        <p className="text-[16px] font-semibold text-zinc-900">Assessment submitted</p>
+        {autoReason && <p className="text-[13px] text-amber-600 max-w-md">{autoReason}</p>}
+        <p className="text-[13px] text-zinc-600">Opening your scorecard...</p>
       </div>
     )
   }
@@ -163,8 +163,8 @@ export default function TestSessionPage() {
     return (
       <div className="skilltest-theme flex items-center justify-center min-h-screen px-4">
         <div className="st-card p-6 max-w-md w-full space-y-4">
-          <h1 className="text-[16px] font-semibold text-[#F3F4F6]">This assessment is closed</h1>
-          <p className="text-[13px] text-[#9CA3AF]">
+          <h1 className="text-[16px] font-semibold text-zinc-900">This assessment is closed</h1>
+          <p className="text-[13px] text-zinc-600">
             An administrator closed this session, so it can no longer be edited. Your saved work was kept. Contact your
             administrator if you think this is a mistake.
           </p>
@@ -180,8 +180,8 @@ export default function TestSessionPage() {
     return (
       <div className="skilltest-theme flex items-center justify-center min-h-screen px-4">
         <div className="st-card p-6 max-w-md w-full space-y-4">
-          <h1 className="text-[16px] font-semibold text-[#F85149]">Session error</h1>
-          <p className="text-[13px] text-[#9CA3AF]">{error}</p>
+          <h1 className="text-[16px] font-semibold text-red-600">Session error</h1>
+          <p className="text-[13px] text-zinc-600">{error}</p>
           <button type="button" onClick={() => router.push('/candidate')} className="st-btn st-btn-primary w-full">
             Back to dashboard
           </button>
@@ -192,7 +192,7 @@ export default function TestSessionPage() {
 
   if (!sessionData) {
     return (
-      <div className="skilltest-theme flex items-center justify-center min-h-screen gap-3 text-[13px] text-[#9CA3AF]">
+      <div className="skilltest-theme flex items-center justify-center min-h-screen gap-3 text-[13px] text-zinc-600">
         <div className="animate-spin rounded-full h-7 w-7 border-2 border-[#3FB950] border-t-transparent" />
         Loading assessment session...
       </div>
@@ -238,22 +238,22 @@ export default function TestSessionPage() {
       />
 
       {submitState === 'submitting' && (
-        <div className="skilltest-theme fixed inset-0 z-[90] flex flex-col items-center justify-center gap-5 bg-[#0B0C0F]">
+        <div className="skilltest-theme fixed inset-0 z-[90] flex flex-col items-center justify-center gap-5 bg-[#f7f7f7]">
           <div className="animate-spin rounded-full h-12 w-12 border-2 border-[#3FB950] border-t-transparent" />
           <div className="text-center space-y-1">
-            <p className="text-[15px] font-semibold text-[#F3F4F6]">Submitting and scoring</p>
-            <p className="text-[13px] text-[#9CA3AF]">Running the hidden tests and generating your scorecard.</p>
-            <p className="text-[12px] text-[#7C8494]">This can take up to a minute. Please keep this page open.</p>
+            <p className="text-[15px] font-semibold text-zinc-900">Submitting and scoring</p>
+            <p className="text-[13px] text-zinc-600">Running the hidden tests and generating your scorecard.</p>
+            <p className="text-[12px] text-zinc-500">This can take up to a minute. Please keep this page open.</p>
           </div>
         </div>
       )}
 
       {submitState === 'failed' && (
-        <div className="skilltest-theme fixed inset-0 z-[90] flex items-center justify-center bg-[#0B0C0F]/95 px-4">
+        <div className="skilltest-theme fixed inset-0 z-[90] flex items-center justify-center bg-[#f7f7f7]/95 px-4">
           <div className="st-card p-6 max-w-md w-full space-y-4">
-            <h1 className="text-[16px] font-semibold text-[#F85149]">Submission failed</h1>
-            <p className="text-[13px] text-[#9CA3AF]">{submitError}</p>
-            <p className="text-[12px] text-[#7C8494]">Your code is still safe in the editor. Try again.</p>
+            <h1 className="text-[16px] font-semibold text-red-600">Submission failed</h1>
+            <p className="text-[13px] text-zinc-600">{submitError}</p>
+            <p className="text-[12px] text-zinc-500">Your code is still safe in the editor. Try again.</p>
             <div className="flex gap-2">
               <button
                 type="button"

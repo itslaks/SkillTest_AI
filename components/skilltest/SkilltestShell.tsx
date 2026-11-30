@@ -44,11 +44,11 @@ export function SkilltestShell({
       <div className="skilltest-theme flex flex-col min-h-screen">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-[6px] focus:bg-[#2EA043] focus:text-white focus:text-[13px] focus:font-medium"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-[6px] focus:bg-zinc-900 focus:text-white focus:text-[13px] focus:font-medium"
         >
           Skip to main content
         </a>
-        <header className="st-safe-top sticky top-0 z-30 h-14 border-b border-white/[0.08] bg-[#0B0C0F] px-4 md:px-6 flex items-center justify-between gap-4">
+        <header className="st-safe-top sticky top-0 z-30 h-14 border-b border-zinc-200 bg-white/95 backdrop-blur-md px-4 md:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link
               href={
@@ -60,10 +60,10 @@ export function SkilltestShell({
                       ? '/candidate'
                       : '/login'
               }
-              className="flex items-center gap-2.5 min-h-[44px] text-[#F3F4F6] font-semibold tracking-tight text-[15px]"
+              className="flex items-center gap-2.5 min-h-[44px] text-zinc-900 font-semibold tracking-tight text-[15px]"
             >
-              <TerminalWindow size={18} weight="regular" className="text-[#3FB950]" />
-              <span>skilltest</span>
+              <TerminalWindow size={18} weight="regular" className="text-zinc-900" />
+              <span>SkillTest_AI</span>
             </Link>
 
             {navLinks.length > 0 && (
@@ -76,8 +76,8 @@ export function SkilltestShell({
                       href={link.href}
                       className={`px-3 min-h-[44px] flex items-center text-[13px] rounded-[6px] transition-colors ${
                         active
-                          ? 'bg-[#171A21] text-[#F3F4F6] border border-white/[0.08]'
-                          : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#111318]'
+                          ? 'bg-zinc-900 text-white font-medium'
+                          : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
                       }`}
                     >
                       {link.label}
@@ -96,18 +96,18 @@ export function SkilltestShell({
                   new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }),
                 )
               }}
-              className="st-btn px-3 text-[#9CA3AF]"
+              className="st-btn px-3 text-zinc-600"
               aria-label="Open command menu"
             >
               <Command size={14} weight="regular" />
               <span className="hidden sm:inline text-[12px]">Command</span>
-              <kbd className="st-mono text-[11px] px-1.5 py-0.5 rounded bg-[#0B0C0F] border border-white/[0.08]">
+              <kbd className="st-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-600">
                 Ctrl+K
               </kbd>
             </button>
 
             {userEmail && (
-              <div className="hidden sm:flex items-center gap-2 text-[12px] text-[#9CA3AF] pl-2 border-l border-white/[0.08]">
+              <div className="hidden sm:flex items-center gap-2 text-[12px] text-zinc-600 pl-2 border-l border-zinc-200">
                 <span className="st-mono truncate max-w-[220px]">
                   {userEmail}
                   {(role === 'admin' || role === 'reviewer') && (
@@ -121,7 +121,7 @@ export function SkilltestShell({
               <button
                 type="button"
                 onClick={() => router.push('/login?signout=1')}
-                className="st-btn px-3 text-[#9CA3AF]"
+                className="st-btn px-3 text-zinc-600"
                 aria-label="Sign out"
               >
                 <SignOut size={15} weight="regular" />
@@ -132,7 +132,7 @@ export function SkilltestShell({
 
         {sidebar.length > 0 && (
           <nav
-            className="md:hidden flex items-center gap-1 overflow-x-auto border-b border-white/[0.08] bg-[#0B0C0F] px-3 py-2"
+            className="md:hidden flex items-center gap-1 overflow-x-auto border-b border-zinc-800 bg-[#0f1014] px-3 py-2"
             aria-label="Section"
           >
             {sidebar.map((item) => {
@@ -143,8 +143,8 @@ export function SkilltestShell({
                   href={item.href}
                   className={`shrink-0 px-3 min-h-[40px] flex items-center gap-2 text-[13px] rounded-[6px] ${
                     active
-                      ? 'bg-[#171A21] text-[#F3F4F6] border border-white/[0.08]'
-                      : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                      ? 'bg-white/10 text-white border border-white/10'
+                      : 'text-zinc-400 hover:text-white'
                   }`}
                 >
                   {item.icon}
@@ -157,7 +157,7 @@ export function SkilltestShell({
 
         <div className="flex flex-1 w-full max-w-[1600px] mx-auto">
           {sidebar.length > 0 && (
-            <aside className="hidden md:block w-[220px] shrink-0 border-r border-white/[0.08] bg-[#0B0C0F]">
+            <aside className="hidden md:block w-[220px] shrink-0 border-r border-zinc-800 bg-[#0f1014]">
               <nav className="sticky top-14 flex flex-col gap-1 p-3" aria-label="Section">
                 {sidebar.map((item) => {
                   const active = isActive(item.href)
@@ -168,8 +168,8 @@ export function SkilltestShell({
                       aria-current={active ? 'page' : undefined}
                       className={`px-3 min-h-[40px] flex items-center gap-2.5 text-[13px] rounded-[6px] transition-colors ${
                         active
-                          ? 'bg-[#171A21] text-[#F3F4F6] border border-white/[0.08]'
-                          : 'text-[#9CA3AF] hover:text-[#F3F4F6] hover:bg-[#111318] border border-transparent'
+                          ? 'bg-white/10 text-white border border-white/10'
+                          : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent'
                       }`}
                     >
                       {item.icon}
@@ -185,15 +185,15 @@ export function SkilltestShell({
           </main>
         </div>
 
-        <footer className="border-t border-white/[0.08] bg-[#0B0C0F] px-4 md:px-6 py-4 text-[12px] text-[#9CA3AF]">
+        <footer className="border-t border-zinc-200 bg-white/80 px-4 md:px-6 py-4 text-[12px] text-zinc-500">
           <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-            <span>© 2026 skilltest</span>
+            <span>© 2026 SkillTest_AI</span>
             <nav className="flex flex-wrap items-center gap-4" aria-label="Legal">
-              <Link href="/privacy" className="hover:text-[#F3F4F6] transition-colors">Privacy</Link>
-              <Link href="/terms" className="hover:text-[#F3F4F6] transition-colors">Terms</Link>
-              <Link href="/refund" className="hover:text-[#F3F4F6] transition-colors">Refunds</Link>
-              <Link href="/cookies" className="hover:text-[#F3F4F6] transition-colors">Cookies</Link>
-              <Link href="/data-deletion" className="hover:text-[#F3F4F6] transition-colors">Data Deletion</Link>
+              <Link href="/privacy" className="hover:text-zinc-900 transition-colors">Privacy</Link>
+              <Link href="/terms" className="hover:text-zinc-900 transition-colors">Terms</Link>
+              <Link href="/refund" className="hover:text-zinc-900 transition-colors">Refunds</Link>
+              <Link href="/cookies" className="hover:text-zinc-900 transition-colors">Cookies</Link>
+              <Link href="/data-deletion" className="hover:text-zinc-900 transition-colors">Data Deletion</Link>
             </nav>
           </div>
         </footer>

@@ -66,12 +66,12 @@ export default function AdminPortalPage() {
     <AdminShell>
       <div className="space-y-6">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F3F4F6]">Admin overview</h1>
-          <p className="text-[13px] text-[#9CA3AF]">Candidates, tests, reviewers and proctoring at a glance.</p>
+          <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">Admin overview</h1>
+          <p className="text-[13px] text-zinc-600">Candidates, tests, reviewers and proctoring at a glance.</p>
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 text-[13px] text-[#F85149]">
+          <div className="flex items-center gap-2 text-[13px] text-red-600">
             <WarningCircle size={16} /> <span>{error}</span>
           </div>
         )}
@@ -85,60 +85,60 @@ export default function AdminPortalPage() {
             { label: 'Flagged', value: stats.flagged },
           ].map((s) => (
             <div key={s.label} className="st-card p-4 space-y-1">
-              <div className="st-num text-[24px] font-semibold text-[#F3F4F6]">{loading ? '...' : s.value}</div>
-              <div className="text-[12px] text-[#9CA3AF]">{s.label}</div>
+              <div className="st-num text-[24px] font-semibold text-zinc-900">{loading ? '...' : s.value}</div>
+              <div className="text-[12px] text-zinc-600">{s.label}</div>
             </div>
           ))}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <Link href="/admin/candidates" className="st-card p-5 hover:border-white/[0.16] space-y-2">
-            <UsersThree size={20} className="text-[#3FB950]" />
-            <div className="text-[14px] font-semibold text-[#F3F4F6]">Assign a test</div>
-            <p className="text-[12px] text-[#9CA3AF]">Pick candidates or a skillset, set a schedule, and email them.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] text-[#3FB950]">Open candidates <ArrowRight size={12} /></span>
+            <UsersThree size={20} className="text-emerald-600" />
+            <div className="text-[14px] font-semibold text-zinc-900">Assign a test</div>
+            <p className="text-[12px] text-zinc-600">Pick candidates or a skillset, set a schedule, and email them.</p>
+            <span className="inline-flex items-center gap-1 text-[12px] text-emerald-600">Open candidates <ArrowRight size={12} /></span>
           </Link>
           <Link href="/admin/challenges" className="st-card p-5 hover:border-white/[0.16] space-y-2">
-            <Code size={20} className="text-[#3FB950]" />
-            <div className="text-[14px] font-semibold text-[#F3F4F6]">Add questions</div>
-            <p className="text-[12px] text-[#9CA3AF]">Create manually, upload a PDF or CSV, or ask the AI assistant.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] text-[#3FB950]">Open questions <ArrowRight size={12} /></span>
+            <Code size={20} className="text-emerald-600" />
+            <div className="text-[14px] font-semibold text-zinc-900">Add questions</div>
+            <p className="text-[12px] text-zinc-600">Create manually, upload a PDF or CSV, or ask the AI assistant.</p>
+            <span className="inline-flex items-center gap-1 text-[12px] text-emerald-600">Open questions <ArrowRight size={12} /></span>
           </Link>
           <Link href="/reviewer" className="st-card p-5 hover:border-white/[0.16] space-y-2">
-            <Flag size={20} className="text-[#3FB950]" />
-            <div className="text-[14px] font-semibold text-[#F3F4F6]">Results and export</div>
-            <p className="text-[12px] text-[#9CA3AF]">Scorecards, prompt history and Excel export.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] text-[#3FB950]">Open results <ArrowRight size={12} /></span>
+            <Flag size={20} className="text-emerald-600" />
+            <div className="text-[14px] font-semibold text-zinc-900">Results and export</div>
+            <p className="text-[12px] text-zinc-600">Scorecards, prompt history and Excel export.</p>
+            <span className="inline-flex items-center gap-1 text-[12px] text-emerald-600">Open results <ArrowRight size={12} /></span>
           </Link>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <section className="st-card p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Waiting for a reviewer</h2>
-              <Link href="/admin/candidates" className="text-[12px] text-[#3FB950] hover:underline">Assign</Link>
+              <h2 className="text-[15px] font-semibold text-zinc-900">Waiting for a reviewer</h2>
+              <Link href="/admin/candidates" className="text-[12px] text-emerald-600 hover:underline">Assign</Link>
             </div>
             {awaitingReviewer.length === 0 ? (
-              <p className="text-[13px] text-[#9CA3AF]">Every submitted test has a reviewer.</p>
+              <p className="text-[13px] text-zinc-600">Every submitted test has a reviewer.</p>
             ) : (
               awaitingReviewer.map((a) => (
                 <div key={a.id} className="st-tile p-3 flex items-center justify-between text-[12px]">
-                  <span className="text-[#F3F4F6]">{a.candidate_name} · {a.challenge_title}</span>
-                  <span className="st-num text-[#9CA3AF]">{a.total_score ?? 'n/a'}/100</span>
+                  <span className="text-zinc-900">{a.candidate_name} · {a.challenge_title}</span>
+                  <span className="st-num text-zinc-600">{a.total_score ?? 'n/a'}/100</span>
                 </div>
               ))
             )}
           </section>
 
           <section className="st-card p-5 space-y-3">
-            <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Proctoring flags</h2>
+            <h2 className="text-[15px] font-semibold text-zinc-900">Proctoring flags</h2>
             {flaggedRows.length === 0 ? (
-              <p className="text-[13px] text-[#9CA3AF]">No proctoring flags have been recorded.</p>
+              <p className="text-[13px] text-zinc-600">No proctoring flags have been recorded.</p>
             ) : (
               flaggedRows.map((a) => (
                 <div key={a.id} className="st-tile p-3 flex items-center justify-between text-[12px]">
-                  <span className="text-[#F3F4F6]">{a.candidate_name} · {a.challenge_title}</span>
-                  <span className="st-num text-[#D29922]">{a.proctor_flags} flag(s)</span>
+                  <span className="text-zinc-900">{a.candidate_name} · {a.challenge_title}</span>
+                  <span className="st-num text-amber-600">{a.proctor_flags} flag(s)</span>
                 </div>
               ))
             )}

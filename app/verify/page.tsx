@@ -112,21 +112,21 @@ function VerifyForm() {
     <div className="skilltest-theme flex items-center justify-center min-h-screen px-4">
       <div className="st-card w-full max-w-[420px] p-6 space-y-6">
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-[#F3F4F6] font-semibold text-[15px]">
-            <TerminalWindow size={18} weight="regular" className="text-[#3FB950]" />
+          <div className="flex items-center gap-2 text-zinc-900 font-semibold text-[15px]">
+            <TerminalWindow size={18} weight="regular" className="text-emerald-600" />
             <span>skilltest</span>
           </div>
-          <h1 className="text-[20px] font-semibold tracking-tight text-[#F3F4F6]">
+          <h1 className="text-[20px] font-semibold tracking-tight text-zinc-900">
             Enter 6-digit code
           </h1>
-          <p className="text-[13px] text-[#9CA3AF]">
-            Sent to <span className="st-mono text-[#F3F4F6]">{email || 'your email'}</span>.
+          <p className="text-[13px] text-zinc-600">
+            Sent to <span className="st-mono text-zinc-900">{email || 'your email'}</span>.
           </p>
         </div>
 
         {error && (
-          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-[#F85149]/10 border border-[#F85149]/30 text-[13px] text-[#F3F4F6]">
-            <WarningCircle size={16} weight="regular" className="text-[#F85149] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-red-50 border border-red-200 text-[13px] text-zinc-900">
+            <WarningCircle size={16} weight="regular" className="text-red-600 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
@@ -160,10 +160,10 @@ function VerifyForm() {
           </button>
         </form>
 
-        <div className="flex items-center justify-between pt-4 border-t border-white/[0.08]">
+        <div className="flex items-center justify-between pt-4 border-t border-zinc-200">
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 min-h-[44px] text-[13px] text-[#9CA3AF] hover:text-[#F3F4F6]"
+            className="inline-flex items-center gap-1.5 min-h-[44px] text-[13px] text-zinc-600 hover:text-zinc-900"
           >
             <ArrowLeft size={14} weight="regular" />
             <span>Change email</span>
@@ -173,7 +173,7 @@ function VerifyForm() {
             type="button"
             onClick={handleResend}
             disabled={cooldown > 0}
-            className="min-h-[44px] text-[13px] text-[#3FB950] disabled:text-[#7C8494] st-num"
+            className="min-h-[44px] text-[13px] text-emerald-600 disabled:text-zinc-500 st-num"
           >
             {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
           </button>

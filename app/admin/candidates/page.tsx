@@ -70,12 +70,12 @@ function fmt(value: string | null): string {
 }
 
 function statusLabel(a: Assignment): { text: string; cls: string } {
-  if (a.disabled) return { text: 'Disabled', cls: 'text-[#F85149]' }
-  if (a.session_status === 'completed' || a.status === 'completed') return { text: 'Submitted', cls: 'text-[#3FB950]' }
-  if (a.session_status === 'terminated') return { text: 'Terminated', cls: 'text-[#F85149]' }
-  if (a.status === 'in_progress' || a.session_status === 'active') return { text: 'In progress', cls: 'text-[#D29922]' }
-  if (a.scheduled_at && new Date(a.scheduled_at).getTime() > Date.now()) return { text: 'Scheduled', cls: 'text-[#9CA3AF]' }
-  return { text: 'Assigned', cls: 'text-[#9CA3AF]' }
+  if (a.disabled) return { text: 'Disabled', cls: 'text-red-600' }
+  if (a.session_status === 'completed' || a.status === 'completed') return { text: 'Submitted', cls: 'text-emerald-600' }
+  if (a.session_status === 'terminated') return { text: 'Terminated', cls: 'text-red-600' }
+  if (a.status === 'in_progress' || a.session_status === 'active') return { text: 'In progress', cls: 'text-amber-600' }
+  if (a.scheduled_at && new Date(a.scheduled_at).getTime() > Date.now()) return { text: 'Scheduled', cls: 'text-zinc-600' }
+  return { text: 'Assigned', cls: 'text-zinc-600' }
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -83,7 +83,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true">
       <div className="st-floating w-full max-w-[560px] max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#F3F4F6]">{title}</h2>
+          <h2 className="text-[15px] font-semibold text-zinc-900">{title}</h2>
           <button type="button" onClick={onClose} className="st-btn px-2" aria-label="Close">
             <X size={14} />
           </button>
@@ -334,8 +334,8 @@ export default function AdminCandidatesPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#F3F4F6]">Candidates</h1>
-            <p className="text-[13px] text-[#9CA3AF]">Edit details, assign tests, track activity, and send submitted tests to reviewers.</p>
+            <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">Candidates</h1>
+            <p className="text-[13px] text-zinc-600">Edit details, assign tests, track activity, and send submitted tests to reviewers.</p>
           </div>
           <button type="button" className="st-btn st-btn-primary px-4" onClick={() => openAssign(selected)} disabled={challenges.length === 0}>
             <Plus size={14} />
@@ -344,12 +344,12 @@ export default function AdminCandidatesPage() {
         </div>
 
         {notice && (
-          <div className="flex items-center gap-2 text-[13px] text-[#3FB950]">
+          <div className="flex items-center gap-2 text-[13px] text-emerald-600">
             <CheckCircle size={16} /> <span>{notice}</span>
           </div>
         )}
         {error && (
-          <div className="flex items-center gap-2 text-[13px] text-[#F85149]">
+          <div className="flex items-center gap-2 text-[13px] text-red-600">
             <WarningCircle size={16} /> <span>{error}</span>
           </div>
         )}
@@ -364,7 +364,7 @@ export default function AdminCandidatesPage() {
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
                 className={`px-4 min-h-[40px] text-[13px] rounded-[6px] border ${
-                  tab === t ? 'bg-[#171A21] text-[#F3F4F6] border-white/[0.08]' : 'text-[#9CA3AF] border-transparent hover:text-[#F3F4F6]'
+                  tab === t ? 'bg-zinc-100 text-zinc-900 border-zinc-200' : 'text-zinc-600 border-transparent hover:text-zinc-900'
                 }`}
               >
                 {t === 'candidates' ? `Candidates (${candidates.length})` : `Tests and activity (${assignments.length})`}
@@ -388,7 +388,7 @@ export default function AdminCandidatesPage() {
           <section className="st-card p-5 overflow-x-auto">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] uppercase text-[#7C8494]">
+                <tr className="border-b border-zinc-200 text-[11px] uppercase text-zinc-500">
                   <th className="py-2 pr-3 w-8">
                     <input
                       type="checkbox"
@@ -409,7 +409,7 @@ export default function AdminCandidatesPage() {
               <tbody>
                 {filteredCandidates.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-[#9CA3AF]">
+                    <td colSpan={7} className="py-10 text-center text-zinc-600">
                       {loading ? 'Loading candidates...' : 'No candidates match. Candidates appear here after they register and verify their email.'}
                     </td>
                   </tr>
@@ -426,22 +426,22 @@ export default function AdminCandidatesPage() {
                       />
                     </td>
                     <td className="pr-3">
-                      <div className="text-[#F3F4F6] font-medium">{c.name || c.email}</div>
-                      <div className="st-mono text-[11px] text-[#7C8494]">{c.email}</div>
+                      <div className="text-zinc-900 font-medium">{c.name || c.email}</div>
+                      <div className="st-mono text-[11px] text-zinc-500">{c.email}</div>
                     </td>
-                    <td className="pr-3 st-mono text-[12px] text-[#9CA3AF]">{c.cid}</td>
+                    <td className="pr-3 st-mono text-[12px] text-zinc-600">{c.cid}</td>
                     <td className="pr-3">
                       <div className="flex flex-wrap gap-1 max-w-[260px]">
-                        {c.skills.length === 0 && <span className="text-[#7C8494] text-[12px]">None</span>}
+                        {c.skills.length === 0 && <span className="text-zinc-500 text-[12px]">None</span>}
                         {c.skills.slice(0, 5).map((s) => (
-                          <span key={s} className="text-[11px] px-2 py-0.5 rounded border border-white/[0.08] text-[#9CA3AF]">{s}</span>
+                          <span key={s} className="text-[11px] px-2 py-0.5 rounded border border-zinc-200 text-zinc-600">{s}</span>
                         ))}
                       </div>
                     </td>
-                    <td className="pr-3 st-num text-[#9CA3AF]">{c.completed_count}/{c.assigned_count} done</td>
+                    <td className="pr-3 st-num text-zinc-600">{c.completed_count}/{c.assigned_count} done</td>
                     <td className="pr-3 text-[12px]">
-                      <span className={c.active ? 'text-[#3FB950]' : 'text-[#F85149]'}>{c.active ? 'Active' : 'Deactivated'}</span>
-                      {!c.email_verified && <div className="text-[#D29922]">Email not verified</div>}
+                      <span className={c.active ? 'text-emerald-600' : 'text-red-600'}>{c.active ? 'Active' : 'Deactivated'}</span>
+                      {!c.email_verified && <div className="text-amber-600">Email not verified</div>}
                     </td>
                     <td className="text-right whitespace-nowrap">
                       <button type="button" className="st-btn px-3 mr-2" onClick={() => openEdit(c)}>
@@ -462,7 +462,7 @@ export default function AdminCandidatesPage() {
           <section className="st-card p-5 overflow-x-auto">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] uppercase text-[#7C8494]">
+                <tr className="border-b border-zinc-200 text-[11px] uppercase text-zinc-500">
                   <th className="py-2 pr-3">Candidate</th>
                   <th className="py-2 pr-3">Question</th>
                   <th className="py-2 pr-3">Schedule</th>
@@ -476,7 +476,7 @@ export default function AdminCandidatesPage() {
               <tbody>
                 {filteredAssignments.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-[#9CA3AF]">
+                    <td colSpan={8} className="py-10 text-center text-zinc-600">
                       {loading ? 'Loading...' : 'No tests have been assigned yet.'}
                     </td>
                   </tr>
@@ -487,21 +487,21 @@ export default function AdminCandidatesPage() {
                   return (
                     <tr key={a.id} className="st-table-row align-top">
                       <td className="pr-3 py-2">
-                        <div className="text-[#F3F4F6] font-medium">{a.candidate_name}</div>
-                        <div className="st-mono text-[11px] text-[#7C8494]">{a.cid}</div>
+                        <div className="text-zinc-900 font-medium">{a.candidate_name}</div>
+                        <div className="st-mono text-[11px] text-zinc-500">{a.cid}</div>
                       </td>
-                      <td className="pr-3 py-2 text-[#9CA3AF]">{a.challenge_title}</td>
-                      <td className="pr-3 py-2 text-[12px] text-[#9CA3AF]">
+                      <td className="pr-3 py-2 text-zinc-600">{a.challenge_title}</td>
+                      <td className="pr-3 py-2 text-[12px] text-zinc-600">
                         <div>Start: {fmt(a.scheduled_at)}</div>
                         <div>Due: {fmt(a.due_at)}</div>
-                        {!a.assignment_email_sent_at && <div className="text-[#D29922]">Email not sent</div>}
+                        {!a.assignment_email_sent_at && <div className="text-amber-600">Email not sent</div>}
                       </td>
                       <td className="pr-3 py-2">
                         <span className={st.cls}>{st.text}</span>
-                        {a.disabled && a.disabled_reason && <div className="text-[11px] text-[#7C8494] max-w-[200px]">{a.disabled_reason}</div>}
+                        {a.disabled && a.disabled_reason && <div className="text-[11px] text-zinc-500 max-w-[200px]">{a.disabled_reason}</div>}
                       </td>
                       <td className="pr-3 py-2">
-                        <label className="inline-flex items-center gap-2 text-[12px] text-[#9CA3AF] cursor-pointer">
+                        <label className="inline-flex items-center gap-2 text-[12px] text-zinc-600 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={a.proctoring_enabled}
@@ -513,10 +513,10 @@ export default function AdminCandidatesPage() {
                           />
                           {a.proctoring_enabled ? 'On' : 'Off'}
                         </label>
-                        <div className={`st-num text-[12px] ${a.proctor_flags > 0 ? 'text-[#D29922]' : 'text-[#7C8494]'}`}>{a.proctor_flags} flag(s)</div>
+                        <div className={`st-num text-[12px] ${a.proctor_flags > 0 ? 'text-amber-600' : 'text-zinc-500'}`}>{a.proctor_flags} flag(s)</div>
                       </td>
-                      <td className="pr-3 py-2 st-num text-[#F3F4F6]">{a.total_score !== null ? `${a.total_score}/100` : 'n/a'}</td>
-                      <td className="pr-3 py-2 text-[12px] text-[#9CA3AF]">{a.reviewer_name || (submitted ? 'Not assigned' : 'n/a')}</td>
+                      <td className="pr-3 py-2 st-num text-zinc-900">{a.total_score !== null ? `${a.total_score}/100` : 'n/a'}</td>
+                      <td className="pr-3 py-2 text-[12px] text-zinc-600">{a.reviewer_name || (submitted ? 'Not assigned' : 'n/a')}</td>
                       <td className="py-2 text-right whitespace-nowrap space-x-2">
                         {submitted && a.session_id && (
                           <>
@@ -553,34 +553,34 @@ export default function AdminCandidatesPage() {
         <Modal title={`Edit ${editing.name || editing.email}`} onClose={() => setEditing(null)}>
           <form onSubmit={saveEdit} className="space-y-3">
             {editError && (
-              <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+              <div className="flex items-center gap-2 text-[12px] text-red-600">
                 <WarningCircle size={14} /> {editError}
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-[12px] text-[#9CA3AF]">First name</label>
+                <label className="block text-[12px] text-zinc-600">First name</label>
                 <input required value={editFirst} onChange={(e) => setEditFirst(e.target.value)} className="st-input" />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[12px] text-[#9CA3AF]">Last name</label>
+                <label className="block text-[12px] text-zinc-600">Last name</label>
                 <input required value={editLast} onChange={(e) => setEditLast(e.target.value)} className="st-input" />
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[12px] text-[#9CA3AF]">Email (cannot be changed)</label>
+              <label className="block text-[12px] text-zinc-600">Email (cannot be changed)</label>
               <input value={editing.email} disabled className="st-input st-mono" />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[12px] text-[#9CA3AF]">Phone</label>
+              <label className="block text-[12px] text-zinc-600">Phone</label>
               <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className="st-input" />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[12px] text-[#9CA3AF]">Skillset (comma separated)</label>
+              <label className="block text-[12px] text-zinc-600">Skillset (comma separated)</label>
               <input value={editSkills} onChange={(e) => setEditSkills(e.target.value)} placeholder="Python, JavaScript, SQL" className="st-input" />
             </div>
-            {editing.resume_filename && <p className="text-[12px] text-[#7C8494]">Resume on file: {editing.resume_filename}</p>}
-            <label className="flex items-center gap-2 text-[13px] text-[#9CA3AF] cursor-pointer">
+            {editing.resume_filename && <p className="text-[12px] text-zinc-500">Resume on file: {editing.resume_filename}</p>}
+            <label className="flex items-center gap-2 text-[13px] text-zinc-600 cursor-pointer">
               <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} className="accent-[#2EA043]" />
               Account active
             </label>
@@ -596,12 +596,12 @@ export default function AdminCandidatesPage() {
         <Modal title="Assign test" onClose={() => setAssignOpen(false)}>
           <form onSubmit={submitAssign} className="space-y-3">
             {assignError && (
-              <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+              <div className="flex items-center gap-2 text-[12px] text-red-600">
                 <WarningCircle size={14} /> {assignError}
               </div>
             )}
             <div className="space-y-1.5">
-              <label className="block text-[12px] text-[#9CA3AF]">Question</label>
+              <label className="block text-[12px] text-zinc-600">Question</label>
               <select
                 value={assignChallenge}
                 onChange={(e) => setAssignChallenge(e.target.value)}
@@ -616,15 +616,15 @@ export default function AdminCandidatesPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[12px] text-[#9CA3AF]">Candidates</label>
+              <label className="block text-[12px] text-zinc-600">Candidates</label>
               {selected.length > 0 ? (
-                <div className="st-tile p-2.5 text-[12px] text-[#F3F4F6]">
+                <div className="st-tile p-2.5 text-[12px] text-zinc-900">
                   {selected.length} selected:{' '}
-                  <span className="text-[#9CA3AF]">
+                  <span className="text-zinc-600">
                     {candidates.filter((c) => selected.includes(c.id)).slice(0, 4).map((c) => c.name || c.email).join(', ')}
                     {selected.length > 4 ? ` and ${selected.length - 4} more` : ''}
                   </span>
-                  <button type="button" className="ml-2 text-[#3FB950] hover:underline" onClick={() => setSelected([])}>Clear</button>
+                  <button type="button" className="ml-2 text-emerald-600 hover:underline" onClick={() => setSelected([])}>Clear</button>
                 </div>
               ) : (
                 <>
@@ -634,7 +634,7 @@ export default function AdminCandidatesPage() {
                     placeholder="Assign by skillset, for example Python"
                     className="st-input"
                   />
-                  <p className="text-[11px] text-[#7C8494]">
+                  <p className="text-[11px] text-zinc-500">
                     {assignSkill.trim()
                       ? `${skillMatches} active candidate(s) list this skill.`
                       : 'Tick candidates in the table, or type a skillset to assign to everyone who has it.'}
@@ -645,16 +645,16 @@ export default function AdminCandidatesPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="block text-[12px] text-[#9CA3AF]">Start date and time (optional)</label>
+                <label className="block text-[12px] text-zinc-600">Start date and time (optional)</label>
                 <input type="datetime-local" value={assignScheduled} onChange={(e) => setAssignScheduled(e.target.value)} className="st-input" />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-[12px] text-[#9CA3AF]">Deadline (optional)</label>
+                <label className="block text-[12px] text-zinc-600">Deadline (optional)</label>
                 <input type="datetime-local" value={assignDue} onChange={(e) => setAssignDue(e.target.value)} className="st-input" />
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-[12px] text-[#9CA3AF]">
+              <label className="block text-[12px] text-zinc-600">
                 Token budget (default {selectedChallenge ? selectedChallenge.token_budget.toLocaleString() : 'from the question'})
               </label>
               <input
@@ -666,11 +666,11 @@ export default function AdminCandidatesPage() {
                 className="st-input st-num"
               />
             </div>
-            <label className="flex items-center gap-2 text-[13px] text-[#9CA3AF] cursor-pointer">
+            <label className="flex items-center gap-2 text-[13px] text-zinc-600 cursor-pointer">
               <input type="checkbox" checked={assignProctoring} onChange={(e) => setAssignProctoring(e.target.checked)} className="accent-[#2EA043]" />
               Enable proctoring for this test
             </label>
-            <p className="text-[11px] text-[#7C8494]">
+            <p className="text-[11px] text-zinc-500">
               Candidates get an email now and a reminder 15 minutes before the start time.
             </p>
             <div className="flex justify-end gap-2 pt-2">
@@ -684,16 +684,16 @@ export default function AdminCandidatesPage() {
       {reviewFor && (
         <Modal title="Assign reviewer" onClose={() => setReviewFor(null)}>
           <form onSubmit={submitReviewer} className="space-y-3">
-            <p className="text-[13px] text-[#9CA3AF]">
+            <p className="text-[13px] text-zinc-600">
               {reviewFor.candidate_name} · {reviewFor.challenge_title}
             </p>
             {reviewError && (
-              <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+              <div className="flex items-center gap-2 text-[12px] text-red-600">
                 <WarningCircle size={14} /> {reviewError}
               </div>
             )}
             {reviewers.filter((r) => r.active).length === 0 ? (
-              <p className="text-[13px] text-[#D29922]">
+              <p className="text-[13px] text-amber-600">
                 There are no active reviewers. <Link href="/admin/reviewers" className="underline">Register a reviewer first.</Link>
               </p>
             ) : (

@@ -73,17 +73,17 @@ export default function OnboardingPage() {
       <div className="max-w-[560px] mx-auto py-8">
         <div className="st-card p-6 space-y-6">
           <div className="space-y-1.5">
-            <h1 className="text-[20px] font-semibold tracking-tight text-[#F3F4F6]">
+            <h1 className="text-[20px] font-semibold tracking-tight text-zinc-900">
               Select your skillset
             </h1>
-            <p className="text-[13px] text-[#9CA3AF]">
+            <p className="text-[13px] text-zinc-600">
               Choose your primary languages and domains before accessing your dashboard.
             </p>
           </div>
 
           {error && (
-            <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-[#F85149]/10 border border-[#F85149]/30 text-[13px] text-[#F3F4F6]">
-              <WarningCircle size={16} weight="regular" className="text-[#F85149] shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 p-3 rounded-[6px] bg-red-50 border border-red-200 text-[13px] text-zinc-900">
+              <WarningCircle size={16} weight="regular" className="text-red-600 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
@@ -98,18 +98,18 @@ export default function OnboardingPage() {
                     type="button"
                     onClick={() => toggleSkill(skill)}
                     className={`st-btn justify-between px-3 ${
-                      active ? 'border-[#3FB950] bg-[#2EA043]/15 text-[#F3F4F6]' : 'text-[#9CA3AF]'
+                      active ? 'border-[#3FB950] bg-emerald-50 text-zinc-900' : 'text-zinc-600'
                     }`}
                   >
                     <span>{skill}</span>
-                    {active && <Check size={14} weight="regular" className="text-[#3FB950]" />}
+                    {active && <Check size={14} weight="regular" className="text-emerald-600" />}
                   </button>
                 )
               })}
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="custom-skills" className="block text-[12px] font-medium text-[#9CA3AF]">
+              <label htmlFor="custom-skills" className="block text-[12px] font-medium text-zinc-600">
                 Additional skills (comma-separated, optional)
               </label>
               <input

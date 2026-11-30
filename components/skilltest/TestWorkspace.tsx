@@ -208,18 +208,18 @@ function AiMessage({
             {seg.text.trim()}
           </p>
         ) : (
-          <div key={idx} className="rounded border border-white/[0.08] overflow-hidden">
-            <div className="flex items-center justify-between px-2 py-1 bg-[#171A21] border-b border-white/[0.08]">
-              <span className="st-mono text-[10px] uppercase text-[#7C8494]">{seg.lang || 'code'}</span>
+          <div key={idx} className="rounded border border-zinc-200 overflow-hidden">
+            <div className="flex items-center justify-between px-2 py-1 bg-zinc-100 border-b border-zinc-200">
+              <span className="st-mono text-[10px] uppercase text-zinc-500">{seg.lang || 'code'}</span>
               <button
                 type="button"
                 onClick={() => onInsert(seg.text)}
-                className="text-[11px] text-[#3FB950] hover:text-[#F3F4F6]"
+                className="text-[11px] text-emerald-600 hover:text-zinc-900"
               >
                 Insert into editor
               </button>
             </div>
-            <pre className="st-mono text-[11px] p-2 overflow-x-auto text-[#F3F4F6] bg-[#0B0C0F]">{seg.text}</pre>
+            <pre className="st-mono text-[11px] p-2 overflow-x-auto text-zinc-900 bg-[#f7f7f7]">{seg.text}</pre>
           </div>
         ),
       )}
@@ -708,12 +708,12 @@ export function TestWorkspace({
   return (
     <div className="skilltest-theme flex flex-col h-screen overflow-hidden select-none">
       {/* Top Nav Bar */}
-      <header className="st-safe-top h-14 shrink-0 border-b border-white/[0.08] bg-[#0B0C0F] px-4 flex items-center justify-between gap-4">
+      <header className="st-safe-top h-14 shrink-0 border-b border-zinc-200 bg-[#f7f7f7] px-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="st-mono text-[12px] px-2 py-0.5 rounded bg-[#171A21] border border-white/[0.08] text-[#9CA3AF] uppercase">
+          <span className="st-mono text-[12px] px-2 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-600 uppercase">
             {data.challenge.difficulty}
           </span>
-          <h1 className="text-[15px] font-semibold text-[#F3F4F6] truncate">{data.challenge.title}</h1>
+          <h1 className="text-[15px] font-semibold text-zinc-900 truncate">{data.challenge.title}</h1>
         </div>
 
         <div className="flex items-center gap-3">
@@ -728,22 +728,22 @@ export function TestWorkspace({
           />
 
           <div
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[#111318] border border-white/[0.08] st-num text-[13px]"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-white border border-zinc-200 st-num text-[13px]"
             aria-label="Time remaining"
           >
-            <Clock size={14} weight="regular" className="text-[#9CA3AF]" />
-            <span className={secondsLeft < 180 ? 'text-[#F85149]' : 'text-[#F3F4F6]'}>{formatTime(secondsLeft)}</span>
+            <Clock size={14} weight="regular" className="text-zinc-600" />
+            <span className={secondsLeft < 180 ? 'text-red-600' : 'text-zinc-900'}>{formatTime(secondsLeft)}</span>
           </div>
 
           {proctoringOn && (
             <div
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-[#111318] border border-white/[0.08] text-[12px] text-[#9CA3AF]"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-white border border-zinc-200 text-[12px] text-zinc-600"
               title="Proctoring active"
             >
               <ShieldCheck
                 size={14}
                 weight="regular"
-                className={proctorStatus === 'warning' ? 'text-[#D29922]' : 'text-[#3FB950]'}
+                className={proctorStatus === 'warning' ? 'text-amber-600' : 'text-emerald-600'}
               />
               <span>Proctored</span>
             </div>
@@ -765,8 +765,8 @@ export function TestWorkspace({
           role="status"
           className={`shrink-0 px-4 py-2 flex items-center justify-between gap-3 text-[12px] border-b ${
             notice.kind === 'error'
-              ? 'bg-[#F85149]/10 border-[#F85149]/30 text-[#F85149]'
-              : 'bg-[#2EA043]/10 border-[#3FB950]/25 text-[#3FB950]'
+              ? 'bg-red-50 border-red-200 text-red-600'
+              : 'bg-emerald-50 border-[#3FB950]/25 text-emerald-600'
           }`}
         >
           <span>{notice.text}</span>
@@ -780,16 +780,16 @@ export function TestWorkspace({
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Left Sidebar: questions, language, prompt history */}
         <aside
-          className={`shrink-0 border-r border-white/[0.08] bg-[#111318] transition-all duration-150 flex flex-col overflow-hidden ${
+          className={`shrink-0 border-r border-zinc-200 bg-white transition-all duration-150 flex flex-col overflow-hidden ${
             sidebarExpanded ? 'w-60' : 'w-12'
           }`}
         >
-          <div className="p-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
+          <div className="p-2.5 border-b border-zinc-200 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setSidebarExpanded((v) => !v)}
               title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
-              className="flex items-center gap-2 text-[#9CA3AF] hover:text-[#F3F4F6] shrink-0"
+              className="flex items-center gap-2 text-zinc-600 hover:text-zinc-900 shrink-0"
             >
               <Code size={18} weight="regular" />
               {sidebarExpanded && <span className="text-[11px] font-semibold uppercase tracking-wider">Workspace</span>}
@@ -812,8 +812,8 @@ export function TestWorkspace({
 
           <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
             {sidebarExpanded && questions.length > 0 && (
-              <div className="pb-2 mb-1 border-b border-white/[0.08] space-y-1">
-                <p className="text-[10px] uppercase tracking-wider text-[#7C8494] px-1.5 py-1 flex items-center gap-1.5">
+              <div className="pb-2 mb-1 border-b border-zinc-200 space-y-1">
+                <p className="text-[10px] uppercase tracking-wider text-zinc-500 px-1.5 py-1 flex items-center gap-1.5">
                   <ListChecks size={12} weight="regular" /> Questions ({questions.length})
                 </p>
                 {questions.map((q) => (
@@ -824,25 +824,25 @@ export function TestWorkspace({
                     onClick={() => setPendingQuestion(q)}
                     className={`w-full text-left px-2 py-1.5 rounded-[6px] border text-[12px] flex items-center justify-between gap-2 ${
                       q.current
-                        ? 'bg-[#1E222B] border-white/[0.14] text-[#F3F4F6]'
-                        : 'border-transparent text-[#9CA3AF] hover:bg-[#171A21] hover:text-[#F3F4F6] disabled:opacity-50'
+                        ? 'bg-zinc-200 border-zinc-300 text-zinc-900'
+                        : 'border-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50'
                     }`}
                   >
                     <span className="truncate">{q.title}</span>
-                    {q.disabled && <span className="text-[10px] text-[#F85149]">Disabled</span>}
-                    {q.current && <span className="text-[10px] text-[#3FB950]">Current</span>}
+                    {q.disabled && <span className="text-[10px] text-red-600">Disabled</span>}
+                    {q.current && <span className="text-[10px] text-emerald-600">Current</span>}
                   </button>
                 ))}
               </div>
             )}
 
             {sidebarExpanded && (
-              <p className="text-[10px] uppercase tracking-wider text-[#7C8494] px-1.5 py-1">
+              <p className="text-[10px] uppercase tracking-wider text-zinc-500 px-1.5 py-1">
                 Prompt History ({turns.length})
               </p>
             )}
             {sidebarExpanded && turns.length === 0 && (
-              <p className="text-[11px] text-[#7C8494] px-2 py-2">No prompts sent yet.</p>
+              <p className="text-[11px] text-zinc-500 px-2 py-2">No prompts sent yet.</p>
             )}
             {turns.map((t) => {
               const widthPct = Math.max(10, Math.round((t.total_tokens / maxTurnTokens) * 100))
@@ -851,12 +851,12 @@ export function TestWorkspace({
                   key={t.id}
                   type="button"
                   onClick={() => turnRefs.current[t.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                  className="w-full text-left p-2 rounded-[6px] hover:bg-[#171A21] border border-transparent hover:border-white/[0.08] space-y-1"
+                  className="w-full text-left p-2 rounded-[6px] hover:bg-zinc-100 border border-transparent hover:border-zinc-200 space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="st-num text-[11px] font-semibold text-[#F3F4F6]">#{t.turn_index}</span>
+                    <span className="st-num text-[11px] font-semibold text-zinc-900">#{t.turn_index}</span>
                     {sidebarExpanded && (
-                      <span className="st-num text-[11px] text-[#9CA3AF]">
+                      <span className="st-num text-[11px] text-zinc-600">
                         {t.total_tokens} tok
                         {t.test_pass_rate_after !== null && t.test_pass_rate_after !== undefined
                           ? ` · ${Math.round(t.test_pass_rate_after * 100)}%`
@@ -864,7 +864,7 @@ export function TestWorkspace({
                       </span>
                     )}
                   </div>
-                  {sidebarExpanded && <p className="text-[11px] text-[#9CA3AF] truncate">{t.user_prompt}</p>}
+                  {sidebarExpanded && <p className="text-[11px] text-zinc-600 truncate">{t.user_prompt}</p>}
                   {sidebarExpanded && (
                     <div className="h-1 w-full rounded bg-white/[0.08] overflow-hidden">
                       <div className="h-full bg-[#3FB950]" style={{ width: `${widthPct}%` }} />
@@ -884,10 +884,10 @@ export function TestWorkspace({
             className="st-card flex flex-col min-w-[240px] min-h-0 overflow-hidden select-text"
           >
             {/* Problem Statement */}
-            <div className="p-4 border-b border-white/[0.08] overflow-y-auto max-h-[38%] space-y-3">
-              <p className="text-[13px] text-[#F3F4F6] leading-relaxed whitespace-pre-wrap">{data.challenge.statement}</p>
+            <div className="p-4 border-b border-zinc-200 overflow-y-auto max-h-[38%] space-y-3">
+              <p className="text-[13px] text-zinc-900 leading-relaxed whitespace-pre-wrap">{data.challenge.statement}</p>
               {data.challenge.constraints?.length > 0 && (
-                <ul className="space-y-1 text-[12px] text-[#9CA3AF]">
+                <ul className="space-y-1 text-[12px] text-zinc-600">
                   {data.challenge.constraints.map((c, idx) => (
                     <li key={idx} className="st-mono">
                       - {c}
@@ -897,11 +897,11 @@ export function TestWorkspace({
               )}
               {data.challenge.sample_io?.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-[11px] uppercase tracking-wider text-[#7C8494]">Sample I/O</p>
+                  <p className="text-[11px] uppercase tracking-wider text-zinc-500">Sample I/O</p>
                   {data.challenge.sample_io.slice(0, 2).map((s, idx) => (
                     <pre
                       key={idx}
-                      className="st-mono text-[11px] p-2 rounded bg-[#0B0C0F] border border-white/[0.08] text-[#9CA3AF] overflow-x-auto"
+                      className="st-mono text-[11px] p-2 rounded bg-[#f7f7f7] border border-zinc-200 text-zinc-600 overflow-x-auto"
                     >
                       {`in: ${formatValue(s.input)}\nout: ${formatValue(s.output)}`}
                     </pre>
@@ -913,9 +913,9 @@ export function TestWorkspace({
             {/* AI Chat Transcript */}
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
               {turns.length === 0 && (
-                <div className="p-3 rounded-[6px] bg-[#171A21] border border-white/[0.08] text-[12px] text-[#9CA3AF]">
+                <div className="p-3 rounded-[6px] bg-zinc-100 border border-zinc-200 text-[12px] text-zinc-600">
                   Ask the AI assistant to generate or refine your solution. Press{' '}
-                  <kbd className="st-mono text-[#F3F4F6]">{data.config.ai_hotkey}</kbd> to focus the chat.
+                  <kbd className="st-mono text-zinc-900">{data.config.ai_hotkey}</kbd> to focus the chat.
                 </div>
               )}
 
@@ -930,27 +930,27 @@ export function TestWorkspace({
                     className="space-y-2"
                   >
                     {t.is_summarized && savedTokens > 0 && (
-                      <div className="px-2.5 py-1.5 rounded bg-[#2EA043]/10 border border-[#3FB950]/25 text-[11px] text-[#3FB950] st-num">
+                      <div className="px-2.5 py-1.5 rounded bg-emerald-50 border border-[#3FB950]/25 text-[11px] text-emerald-600 st-num">
                         Context reduced from {t.context_before_tokens} to {t.context_after_tokens} tokens
                       </div>
                     )}
 
                     {t.warning_flag && t.warning_reason && (
-                      <div className="flex items-start gap-2 px-2.5 py-2 rounded bg-[#D29922]/10 border border-[#D29922]/30 text-[12px] text-[#D29922]">
+                      <div className="flex items-start gap-2 px-2.5 py-2 rounded bg-amber-50 border border-amber-200 text-[12px] text-amber-600">
                         <Warning size={14} weight="regular" className="shrink-0 mt-0.5" />
                         <span>{t.warning_reason}</span>
                       </div>
                     )}
 
-                    <div className="p-2.5 rounded-[6px] bg-[#171A21] border border-white/[0.08] text-[13px] text-[#F3F4F6]">
-                      <div className="flex items-center justify-between text-[11px] text-[#7C8494] mb-1">
+                    <div className="p-2.5 rounded-[6px] bg-zinc-100 border border-zinc-200 text-[13px] text-zinc-900">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-500 mb-1">
                         <span>Prompt #{t.turn_index}</span>
                         <span className="st-num">{t.total_tokens} tokens</span>
                       </div>
                       <p className="whitespace-pre-wrap">{t.user_prompt}</p>
                     </div>
 
-                    <div className="p-2.5 rounded-[6px] bg-[#0B0C0F] border border-white/[0.08] text-[12px] text-[#9CA3AF]">
+                    <div className="p-2.5 rounded-[6px] bg-[#f7f7f7] border border-zinc-200 text-[12px] text-zinc-600">
                       <AiMessage text={t.ai_response || ''} onInsert={insertCode} />
                     </div>
                   </div>
@@ -959,12 +959,12 @@ export function TestWorkspace({
             </div>
 
             {/* Hint Rail + Chat Input */}
-            <div className="p-3 border-t border-white/[0.08] bg-[#111318] space-y-2">
+            <div className="p-3 border-t border-zinc-200 bg-white space-y-2">
               <div className="flex flex-wrap gap-1.5">
                 {hints.slice(0, 2).map((h, i) => (
                   <span
                     key={i}
-                    className="text-[11px] px-2 py-0.5 rounded bg-[#171A21] border border-white/[0.08] text-[#9CA3AF]"
+                    className="text-[11px] px-2 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-600"
                   >
                     {h}
                   </span>
@@ -972,13 +972,13 @@ export function TestWorkspace({
               </div>
 
               {estimatedTokens > remainingBudget && !budgetExhausted && (
-                <p className="text-[11px] text-[#D29922]">
+                <p className="text-[11px] text-amber-600">
                   This prompt is estimated at about {estimatedTokens} tokens, more than your remaining {remainingBudget}.
                   Shorten it.
                 </p>
               )}
               {estimateWarning && !budgetExhausted && (
-                <p className="text-[11px] text-[#D29922]">High token use: {estimateWarning}.</p>
+                <p className="text-[11px] text-amber-600">High token use: {estimateWarning}.</p>
               )}
 
               <div className="relative">
@@ -1007,7 +1007,7 @@ export function TestWorkspace({
                   className="st-input min-h-[60px] pr-24 resize-none text-[13px]"
                 />
                 <div className="absolute right-2 bottom-2 flex items-center gap-2">
-                  {estimatedTokens > 0 && <span className="st-num text-[11px] text-[#7C8494]">~{estimatedTokens}</span>}
+                  {estimatedTokens > 0 && <span className="st-num text-[11px] text-zinc-500">~{estimatedTokens}</span>}
                   <button
                     type="button"
                     disabled={budgetExhausted || sendingPrompt || !draftPrompt.trim()}
@@ -1038,14 +1038,14 @@ export function TestWorkspace({
               if (e.key === 'ArrowLeft') setSplitRatio((r) => Math.max(20, r - 5))
               if (e.key === 'ArrowRight') setSplitRatio((r) => Math.min(80, r + 5))
             }}
-            className="w-1.5 shrink-0 rounded cursor-col-resize bg-white/[0.06] hover:bg-[#3FB950]/50 focus:bg-[#3FB950] focus:outline-none"
+            className="w-1.5 shrink-0 rounded cursor-col-resize bg-zinc-100 hover:bg-zinc-800/50 focus:bg-[#3FB950] focus:outline-none"
           />
 
           {/* Right Pane: Editor + Test Results */}
           <section className="flex-1 flex flex-col gap-3 min-w-0 min-h-0">
             {/* Editor Tile */}
             <div className="st-card flex flex-col min-h-0 flex-[65]">
-              <div className="h-10 px-3 border-b border-white/[0.08] flex items-center justify-between gap-2">
+              <div className="h-10 px-3 border-b border-zinc-200 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto">
                   {revisions.slice(-5).map((rev) => (
                     <button
@@ -1058,8 +1058,8 @@ export function TestWorkspace({
                       }}
                       className={`px-2.5 py-1 rounded text-[11px] st-mono border whitespace-nowrap ${
                         activeRevision?.id === rev.id
-                          ? 'bg-[#1E222B] border-white/[0.14] text-[#F3F4F6]'
-                          : 'border-transparent text-[#9CA3AF] hover:text-[#F3F4F6]'
+                          ? 'bg-zinc-200 border-zinc-300 text-zinc-900'
+                          : 'border-transparent text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
                       v{rev.revision_index} ({rev.trigger})
@@ -1069,7 +1069,7 @@ export function TestWorkspace({
 
                 <div className="flex items-center gap-2 shrink-0">
                   {savedAt && (
-                    <span className="hidden md:inline text-[11px] text-[#7C8494] st-num">
+                    <span className="hidden md:inline text-[11px] text-zinc-500 st-num">
                       Autosaved {new Date(savedAt).toLocaleTimeString()}
                     </span>
                   )}
@@ -1077,7 +1077,7 @@ export function TestWorkspace({
                     type="button"
                     onClick={() => setShowDiff((d) => !d)}
                     className={`st-btn min-h-[30px] px-2.5 py-1 text-[12px] ${
-                      showDiff ? 'border-[#3FB950] text-[#3FB950]' : ''
+                      showDiff ? 'border-[#3FB950] text-emerald-600' : ''
                     }`}
                   >
                     <GitDiff size={14} weight="regular" />
@@ -1091,7 +1091,7 @@ export function TestWorkspace({
                   <DiffEditor
                     height="100%"
                     language={language}
-                    theme="vs-dark"
+                    theme="vs"
                     original={diffOriginal}
                     modified={code}
                     options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, automaticLayout: true }}
@@ -1100,7 +1100,7 @@ export function TestWorkspace({
                   <Editor
                     height="100%"
                     language={language}
-                    theme="vs-dark"
+                    theme="vs"
                     path={`solution.${language === 'python' ? 'py' : 'js'}`}
                     value={code}
                     onChange={(val) => {
@@ -1122,8 +1122,8 @@ export function TestWorkspace({
             {/* Tests Tile */}
             <div className="st-card flex flex-col min-h-0 flex-[35] select-text">
               {phase === 'bug_injected' ? (
-                <div className="px-3 py-2 border-b border-[#F85149] bg-[#F85149]/10 flex items-center justify-between gap-3">
-                  <span className="text-[12px] font-medium text-[#F85149]">A bug has been introduced. Find and fix it.</span>
+                <div className="px-3 py-2 border-b border-[#F85149] bg-red-50 flex items-center justify-between gap-3">
+                  <span className="text-[12px] font-medium text-red-600">A bug has been introduced. Find and fix it.</span>
                   <button
                     type="button"
                     disabled={runningTests}
@@ -1135,11 +1135,11 @@ export function TestWorkspace({
                   </button>
                 </div>
               ) : (
-                <div className="px-3 py-2 border-b border-white/[0.08] flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-[12px] text-[#9CA3AF]">
+                <div className="px-3 py-2 border-b border-zinc-200 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-[12px] text-zinc-600">
                     <span>Public Tests</span>
                     {testRun && (
-                      <span className={`st-num ${allPublicPass ? 'text-[#3FB950]' : 'text-[#F3F4F6]'}`}>
+                      <span className={`st-num ${allPublicPass ? 'text-emerald-600' : 'text-zinc-900'}`}>
                         {testRun.passed_count}/{testRun.total_count} passed
                       </span>
                     )}
@@ -1158,13 +1158,13 @@ export function TestWorkspace({
 
               <div className="flex-1 overflow-y-auto p-3">
                 {!testRun ? (
-                  <p className="text-[12px] text-[#9CA3AF]">
+                  <p className="text-[12px] text-zinc-600">
                     Run tests to execute your solution against the public test cases in an isolated sandbox.
                   </p>
                 ) : (
                   <table className="w-full text-left border-collapse text-[12px]">
                     <thead>
-                      <tr className="border-b border-white/[0.08] text-[#7C8494] text-[11px] uppercase">
+                      <tr className="border-b border-zinc-200 text-zinc-500 text-[11px] uppercase">
                         <th className="py-1.5 pr-3">Test</th>
                         <th className="py-1.5 pr-3">Status</th>
                         <th className="py-1.5 pr-3">Input</th>
@@ -1175,32 +1175,32 @@ export function TestWorkspace({
                     <tbody>
                       {testRun.results.map((r) => (
                         <tr key={r.id} className="st-table-row align-top">
-                          <td className="st-mono pr-3 py-1 text-[#F3F4F6]">{r.id}</td>
+                          <td className="st-mono pr-3 py-1 text-zinc-900">{r.id}</td>
                           <td className="pr-3 py-1">
                             {r.passed ? (
-                              <span className="inline-flex items-center gap-1 text-[#3FB950]">
+                              <span className="inline-flex items-center gap-1 text-emerald-600">
                                 <CheckCircle size={14} weight="regular" /> Pass
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[#F85149]">
+                              <span className="inline-flex items-center gap-1 text-red-600">
                                 <XCircle size={14} weight="regular" /> Fail
                               </span>
                             )}
                           </td>
                           <td
-                            className="st-mono pr-3 py-1 text-[#9CA3AF] truncate max-w-[160px]"
+                            className="st-mono pr-3 py-1 text-zinc-600 truncate max-w-[160px]"
                             title={formatValue(r.input)}
                           >
                             {formatValue(r.input)}
                           </td>
                           <td
-                            className="st-mono pr-3 py-1 text-[#9CA3AF] truncate max-w-[160px]"
+                            className="st-mono pr-3 py-1 text-zinc-600 truncate max-w-[160px]"
                             title={formatValue(r.expected)}
                           >
                             {formatValue(r.expected)}
                           </td>
                           <td
-                            className={`st-mono py-1 truncate max-w-[220px] ${r.passed ? 'text-[#F3F4F6]' : 'text-[#F85149]'}`}
+                            className={`st-mono py-1 truncate max-w-[220px] ${r.passed ? 'text-zinc-900' : 'text-red-600'}`}
                             title={r.error ? r.error : formatValue(r.actual)}
                           >
                             {r.error ? r.error : formatValue(r.actual)}
@@ -1219,9 +1219,9 @@ export function TestWorkspace({
       {/* Non-blocking Idle Helper Popup */}
       {showIdleHelper && (
         <div className="st-floating fixed bottom-5 right-5 z-40 px-4 py-3 flex items-center gap-3 shadow-xl">
-          <Sparkle size={16} weight="regular" className="text-[#3FB950]" />
-          <span className="text-[13px] text-[#F3F4F6]">
-            Stuck? Press <kbd className="st-mono text-[#3FB950]">{data.config.ai_hotkey}</kbd> to ask the AI.
+          <Sparkle size={16} weight="regular" className="text-emerald-600" />
+          <span className="text-[13px] text-zinc-900">
+            Stuck? Press <kbd className="st-mono text-emerald-600">{data.config.ai_hotkey}</kbd> to ask the AI.
           </span>
           <button
             type="button"
@@ -1229,7 +1229,7 @@ export function TestWorkspace({
               lastActivityRef.current = Date.now()
               setShowIdleHelper(false)
             }}
-            className="text-[12px] text-[#9CA3AF] hover:text-[#F3F4F6] flex items-center gap-1"
+            className="text-[12px] text-zinc-600 hover:text-zinc-900 flex items-center gap-1"
           >
             Dismiss <CaretRight size={12} />
           </button>
@@ -1240,8 +1240,8 @@ export function TestWorkspace({
       {confirmSubmit && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
           <div className="st-card p-5 max-w-sm w-full space-y-4">
-            <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Submit your assessment?</h2>
-            <p className="text-[13px] text-[#9CA3AF]">
+            <h2 className="text-[15px] font-semibold text-zinc-900">Submit your assessment?</h2>
+            <p className="text-[13px] text-zinc-600">
               Your current code will be scored against the hidden tests and you will not be able to change it afterwards.
               {phase === 'bug_injected' && ' Make sure you have fixed the injected bug.'}
             </p>
@@ -1276,8 +1276,8 @@ export function TestWorkspace({
       {pendingQuestion && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
           <div className="st-card p-5 max-w-sm w-full space-y-4">
-            <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Switch question?</h2>
-            <p className="text-[13px] text-[#9CA3AF]">
+            <h2 className="text-[15px] font-semibold text-zinc-900">Switch question?</h2>
+            <p className="text-[13px] text-zinc-600">
               Your work on this question is saved. Opening {pendingQuestion.title} runs the device checks again and its own timer.
             </p>
             <div className="flex gap-2 justify-end">

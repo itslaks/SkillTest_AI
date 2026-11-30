@@ -73,14 +73,14 @@ export default function AdminDocumentsPage() {
     <AdminShell>
       <div className="space-y-6">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#F3F4F6]">Documents</h1>
-          <p className="text-[13px] text-[#9CA3AF]">How the platform works and how to operate it.</p>
+          <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">Documents</h1>
+          <p className="text-[13px] text-zinc-600">How the platform works and how to operate it.</p>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {SECTIONS.map((s) => (
             <section key={s.title} className="st-card p-5 space-y-3">
-              <h2 className="text-[15px] font-semibold text-[#F3F4F6]">{s.title}</h2>
-              <ul className="list-disc pl-4 space-y-1.5 text-[13px] text-[#9CA3AF] leading-relaxed">
+              <h2 className="text-[15px] font-semibold text-zinc-900">{s.title}</h2>
+              <ul className="list-disc pl-4 space-y-1.5 text-[13px] text-zinc-600 leading-relaxed">
                 {s.items.map((item) => (
                   <li key={item}>{item}</li>
                 ))}

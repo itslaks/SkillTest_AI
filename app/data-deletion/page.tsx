@@ -47,7 +47,7 @@ export default function DataDeletionPage() {
 
       {submitted ? (
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5 flex items-start gap-3 text-foreground">
-          <CheckCircle weight="fill" className="w-5 h-5 text-[#3FB950] shrink-0 mt-0.5" />
+          <CheckCircle weight="fill" className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-semibold">Deletion request received</p>
             <p className="text-muted-foreground text-xs">

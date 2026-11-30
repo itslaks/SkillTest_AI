@@ -57,7 +57,7 @@ export function TokenMeter({
 
   return (
     <div
-      className="flex items-center gap-3 px-3 py-1.5 rounded-[6px] bg-[#111318] border border-white/[0.08]"
+      className="flex items-center gap-3 px-3 py-1.5 rounded-[6px] bg-white border border-zinc-200"
       role="status"
       aria-live="polite"
       aria-label={`${label}. ${used} of ${budget} tokens used, ${remaining} left.`}
@@ -65,16 +65,16 @@ export function TokenMeter({
     >
       <div className="flex flex-col gap-1 min-w-[140px]">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="st-num text-[14px] font-semibold" style={{ color: pct >= amberPercent ? barColor : '#F3F4F6' }}>
+          <span className="st-num text-[14px] font-semibold" style={{ color: pct >= amberPercent ? barColor : '#18181b' }}>
             {remaining.toLocaleString()}
           </span>
-          <span className="st-num text-[11px] text-[#9CA3AF]">
+          <span className="st-num text-[11px] text-zinc-500">
             {used.toLocaleString()} / {budget.toLocaleString()}
           </span>
         </div>
         <div className="flex items-center gap-0.5" aria-hidden="true">
           {Array.from({ length: SEGMENTS }).map((_, i) => {
-            let background = 'rgba(255,255,255,0.08)'
+            let background = 'rgba(24,24,27,0.1)'
             if (i < filledSegments) background = barColor
             else if (i < projectedSegments) background = projectedColor + '59'
             return <span key={i} className="h-1.5 flex-1 rounded-[1px]" style={{ backgroundColor: background }} />
@@ -83,21 +83,21 @@ export function TokenMeter({
       </div>
 
       {pendingTokens > 0 ? (
-        <div className="hidden md:flex flex-col border-l border-white/[0.08] pl-2.5">
-          <span className="text-[10px] uppercase tracking-wider text-[#7C8494]">Next</span>
-          <span className="st-num text-[12px] text-[#F3F4F6]">~{pendingTokens.toLocaleString()}</span>
+        <div className="hidden md:flex flex-col border-l border-zinc-200 pl-2.5">
+          <span className="text-[10px] uppercase tracking-wider text-zinc-500">Next</span>
+          <span className="st-num text-[12px] text-zinc-900">~{pendingTokens.toLocaleString()}</span>
         </div>
       ) : (
         lastPromptTokens > 0 && (
-          <div className="hidden lg:flex flex-col border-l border-white/[0.08] pl-2.5">
-            <span className="text-[10px] uppercase tracking-wider text-[#7C8494]">Last</span>
-            <span className="st-num text-[12px] text-[#F3F4F6]">+{lastPromptTokens.toLocaleString()}</span>
+          <div className="hidden lg:flex flex-col border-l border-zinc-200 pl-2.5">
+            <span className="text-[10px] uppercase tracking-wider text-zinc-500">Last</span>
+            <span className="st-num text-[12px] text-zinc-900">+{lastPromptTokens.toLocaleString()}</span>
           </div>
         )
       )}
 
       {sparklineData.length > 1 && (
-        <div className="hidden xl:block w-16 h-7 border-l border-white/[0.08] pl-2.5">
+        <div className="hidden xl:block w-16 h-7 border-l border-zinc-200 pl-2.5">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={sparklineData}>
               <Line

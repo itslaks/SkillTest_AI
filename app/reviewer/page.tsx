@@ -188,10 +188,10 @@ export default function ReviewerDashboardPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-[#F3F4F6]">
+            <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">
               Reviewer Dashboard
             </h1>
-            <p className="text-[13px] text-[#9CA3AF]">
+            <p className="text-[13px] text-zinc-600">
               Review the candidates assigned to you: scorecards, prompt histories, token efficiency and proctoring logs.
             </p>
           </div>
@@ -207,7 +207,7 @@ export default function ReviewerDashboardPage() {
         </div>
 
         {toastMsg && (
-          <div className="st-floating fixed bottom-5 right-5 z-40 px-4 py-3 flex items-center gap-2 text-[13px] text-[#F3F4F6]">
+          <div className="st-floating fixed bottom-5 right-5 z-40 px-4 py-3 flex items-center gap-2 text-[13px] text-zinc-900">
             <CheckCircle size={16} />
             <span>{toastMsg}</span>
           </div>
@@ -216,21 +216,21 @@ export default function ReviewerDashboardPage() {
         {profile?.role === 'reviewer' && (
           <section className="st-card p-5 space-y-4">
             <div>
-              <h2 className="text-[15px] font-semibold text-[#F3F4F6]">Assign an assessment</h2>
-              <p className="text-[12px] text-[#9CA3AF] mt-1">Choose a candidate assigned to you by an admin, then assign a coding challenge. The candidate will receive an email.</p>
+              <h2 className="text-[15px] font-semibold text-zinc-900">Assign an assessment</h2>
+              <p className="text-[12px] text-zinc-600 mt-1">Choose a candidate assigned to you by an admin, then assign a coding challenge. The candidate will receive an email.</p>
             </div>
             {assignedCandidates.length === 0 ? (
-              <p className="text-[13px] text-[#9CA3AF]">No candidates are assigned to you yet. Ask an admin to assign candidates from the Reviewers page.</p>
+              <p className="text-[13px] text-zinc-600">No candidates are assigned to you yet. Ask an admin to assign candidates from the Reviewers page.</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-end">
                 <label className="space-y-1.5">
-                  <span className="block text-[12px] text-[#9CA3AF]">Candidate</span>
+                  <span className="block text-[12px] text-zinc-600">Candidate</span>
                   <select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)} className="st-input">
                     {assignedCandidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email}</option>)}
                   </select>
                 </label>
                 <label className="space-y-1.5">
-                  <span className="block text-[12px] text-[#9CA3AF]">Coding assessment</span>
+                  <span className="block text-[12px] text-zinc-600">Coding assessment</span>
                   <select value={selectedChallenge} onChange={(e) => setSelectedChallenge(e.target.value)} className="st-input">
                     {challenges.map((challenge) => <option key={challenge.id} value={challenge.id}>{challenge.title} · {challenge.difficulty}</option>)}
                   </select>
@@ -246,10 +246,10 @@ export default function ReviewerDashboardPage() {
         {/* Analytics Tile */}
         <section className="st-card p-5 space-y-3">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-[15px] font-semibold text-[#F3F4F6]">
+            <h2 className="text-[15px] font-semibold text-zinc-900">
               Score vs Tokens Used
             </h2>
-            <span className="st-num text-[12px] text-[#9CA3AF]">{sessions.length} sessions</span>
+            <span className="st-num text-[12px] text-zinc-600">{sessions.length} sessions</span>
           </div>
           <div className="h-[220px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -289,23 +289,23 @@ export default function ReviewerDashboardPage() {
         <section className="st-card p-5 overflow-x-auto">
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-white/[0.08] text-[11px] uppercase text-[#7C8494]">
+              <tr className="border-b border-zinc-200 text-[11px] uppercase text-zinc-500">
                 <th className="py-2 pr-4">Candidate</th>
                 <th className="py-2 pr-4">Challenge</th>
                 <th className="py-2 pr-4">
-                  <button type="button" onClick={() => toggleSort('total_score')} className="inline-flex items-center gap-1 hover:text-[#F3F4F6]">
+                  <button type="button" onClick={() => toggleSort('total_score')} className="inline-flex items-center gap-1 hover:text-zinc-900">
                     Score <ArrowsDownUp size={12} />
                   </button>
                 </th>
                 <th className="py-2 pr-4">
-                  <button type="button" onClick={() => toggleSort('tokens_used')} className="inline-flex items-center gap-1 hover:text-[#F3F4F6]">
+                  <button type="button" onClick={() => toggleSort('tokens_used')} className="inline-flex items-center gap-1 hover:text-zinc-900">
                     Tokens <ArrowsDownUp size={12} />
                   </button>
                 </th>
                 <th className="py-2 pr-4">Trend</th>
                 <th className="py-2 pr-4">Efficiency</th>
                 <th className="py-2 pr-4">
-                  <button type="button" onClick={() => toggleSort('proctor_flag_count')} className="inline-flex items-center gap-1 hover:text-[#F3F4F6]">
+                  <button type="button" onClick={() => toggleSort('proctor_flag_count')} className="inline-flex items-center gap-1 hover:text-zinc-900">
                     Flags <ArrowsDownUp size={12} />
                   </button>
                 </th>
@@ -315,7 +315,7 @@ export default function ReviewerDashboardPage() {
             <tbody>
               {sorted.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-[13px] text-[#9CA3AF]">
+                  <td colSpan={8} className="py-10 text-center text-[13px] text-zinc-600">
                     {loading
                       ? 'Loading assessments...'
                       : loadError
@@ -329,16 +329,16 @@ export default function ReviewerDashboardPage() {
               {sorted.map((s) => (
                 <tr key={s.session_id} className="st-table-row">
                   <td className="pr-4">
-                    <div className="text-[#F3F4F6] font-medium">{s.candidate_name}</div>
-                    <div className="text-[11px] text-[#7C8494] st-mono">{s.candidate_email}</div>
+                    <div className="text-zinc-900 font-medium">{s.candidate_name}</div>
+                    <div className="text-[11px] text-zinc-500 st-mono">{s.candidate_email}</div>
                   </td>
-                  <td className="pr-4 text-[#9CA3AF]">{s.challenge_title}</td>
+                  <td className="pr-4 text-zinc-600">{s.challenge_title}</td>
                   <td className="pr-4 st-num">
-                    <span className={s.passed ? 'text-[#3FB950]' : 'text-[#F85149]'}>
+                    <span className={s.passed ? 'text-emerald-600' : 'text-red-600'}>
                       {s.total_score}/100
                     </span>
                   </td>
-                  <td className="pr-4 st-num text-[#9CA3AF]">
+                  <td className="pr-4 st-num text-zinc-600">
                     {s.tokens_used.toLocaleString()} / {s.token_budget.toLocaleString()}
                   </td>
                   <td className="pr-4 w-24">
@@ -352,16 +352,16 @@ export default function ReviewerDashboardPage() {
                       </div>
                     )}
                   </td>
-                  <td className="pr-4 st-num text-[#F3F4F6]">{s.efficiency_percent}%</td>
+                  <td className="pr-4 st-num text-zinc-900">{s.efficiency_percent}%</td>
                   <td className="pr-4 st-num">
-                    <span className={`inline-flex items-center gap-1 ${s.proctor_flag_count > 0 ? 'text-[#D29922]' : 'text-[#9CA3AF]'}`}>
+                    <span className={`inline-flex items-center gap-1 ${s.proctor_flag_count > 0 ? 'text-amber-600' : 'text-zinc-600'}`}>
                       <Flag size={12} /> {s.proctor_flag_count}
                     </span>
                   </td>
                   <td className="text-right">
                     <Link
                       href={`/reviewer/sessions/${s.session_id}`}
-                      className="inline-flex items-center gap-1 text-[#3FB950] hover:underline text-[12px]"
+                      className="inline-flex items-center gap-1 text-emerald-600 hover:underline text-[12px]"
                     >
                       Inspect <ArrowRight size={12} />
                     </Link>

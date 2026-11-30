@@ -1,34 +1,38 @@
-/* skilltest Design System - Scoped dark bento workspace (#0B0C0F) */
+/* skilltest Design System - Aligned with SkillTest_AI light monochrome editorial UI */
 .skilltest-theme {
-  --st-bg-base: #0B0C0F;
-  --st-bg-surface-1: #111318;
-  --st-bg-surface-2: #171A21;
-  --st-bg-surface-3: #1E222B;
-  --st-bg-hover: #242934;
+  --st-bg-base: #f7f7f7;
+  --st-bg-surface-1: #ffffff;
+  --st-bg-surface-2: #f4f4f5;
+  --st-bg-surface-3: #e4e4e7;
+  --st-bg-hover: #f4f4f5;
 
-  --st-border-hairline: rgba(255, 255, 255, 0.08);
-  --st-border-strong: rgba(255, 255, 255, 0.14);
-  --st-inset-highlight: rgba(255, 255, 255, 0.06);
+  --st-border-hairline: rgba(24, 24, 27, 0.1);
+  --st-border-strong: rgba(24, 24, 27, 0.18);
+  --st-inset-highlight: rgba(255, 255, 255, 0.85);
 
-  --st-text-primary: #F3F4F6;
-  --st-text-secondary: #B0B7C3;
-  --st-text-muted: #949BA8;
+  --st-text-primary: #18181b;
+  --st-text-secondary: #52525b;
+  --st-text-muted: #71717a;
 
-  /* Single primary accent: signal green */
-  --st-accent: #2EA043;
-  --st-accent-hover: #3FB950;
-  --st-accent-subtle: rgba(46, 160, 67, 0.14);
+  /* Monochrome primary accent matching SkillTest_AI-main */
+  --st-accent: #18181b;
+  --st-accent-hover: #27272a;
+  --st-accent-subtle: rgba(24, 24, 27, 0.07);
 
   /* Semantic state colors */
-  --st-pass: #3FB950;
-  --st-warn: #D29922;
-  --st-fail: #F85149;
+  --st-pass: #16a34a;
+  --st-warn: #d97706;
+  --st-fail: #dc2626;
 
-  --st-radius-card: 10px;
-  --st-radius-control: 6px;
+  --st-radius-card: 12px;
+  --st-radius-control: 8px;
 
-  font-family: var(--font-geist-sans), 'Geist', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-instrument), 'Instrument Sans', system-ui, -apple-system, sans-serif;
   background-color: var(--st-bg-base);
+  background-image:
+    radial-gradient(circle at top left, rgba(0, 0, 0, 0.04), transparent 24%),
+    radial-gradient(circle at bottom right, rgba(0, 0, 0, 0.06), transparent 28%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(244, 244, 245, 0.96));
   color: var(--st-text-primary);
   min-height: 100vh;
 }
@@ -36,12 +40,12 @@
 .skilltest-theme code,
 .skilltest-theme pre,
 .skilltest-theme .st-mono {
-  font-family: var(--font-jetbrains), var(--font-geist-mono), monospace;
+  font-family: var(--font-jetbrains), monospace;
   font-variant-numeric: tabular-nums;
 }
 
 .skilltest-theme .st-num {
-  font-family: var(--font-jetbrains), var(--font-geist-mono), monospace;
+  font-family: var(--font-jetbrains), monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -56,6 +60,7 @@
   background-color: var(--st-bg-surface-1);
   border: 1px solid var(--st-border-hairline);
   border-radius: var(--st-radius-card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 @supports (corner-shape: superellipse(1.5)) {
@@ -82,7 +87,7 @@
   padding: 0 16px;
   border-radius: var(--st-radius-control);
   border: 1px solid var(--st-border-hairline);
-  background-color: var(--st-bg-surface-2);
+  background-color: var(--st-bg-surface-1);
   color: var(--st-text-primary);
   font-size: 13px;
   font-weight: 500;
@@ -93,19 +98,19 @@
 .skilltest-theme .st-btn:hover:not(:disabled) {
   background-color: var(--st-bg-hover);
   border-color: var(--st-border-strong);
-  box-shadow: inset 0 1px 0 0 var(--st-inset-highlight);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
 .skilltest-theme .st-btn-primary {
   background-color: var(--st-accent);
   border-color: var(--st-accent);
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .skilltest-theme .st-btn-primary:hover:not(:disabled) {
   background-color: var(--st-accent-hover);
   border-color: var(--st-accent-hover);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.16);
 }
 
 .skilltest-theme .st-btn:disabled {
@@ -119,7 +124,7 @@
   padding: 8px 12px;
   border-radius: var(--st-radius-control);
   border: 1px solid var(--st-border-hairline);
-  background-color: var(--st-bg-base);
+  background-color: #ffffff;
   color: var(--st-text-primary);
   font-size: 14px;
   transition: border-color 140ms ease, background-color 140ms ease;
@@ -127,10 +132,10 @@
 
 .skilltest-theme .st-input:focus,
 .skilltest-theme .st-input:focus-visible {
-  outline: 2px solid var(--st-accent-hover);
+  outline: 2px solid oklch(0.45 0.18 255);
   outline-offset: 1px;
   border-color: var(--st-accent);
-  background-color: var(--st-bg-surface-1);
+  background-color: #ffffff;
 }
 
 .skilltest-theme .st-btn:focus-visible,
@@ -138,7 +143,7 @@
 .skilltest-theme button:focus-visible,
 .skilltest-theme select:focus-visible,
 .skilltest-theme textarea:focus-visible {
-  outline: 2px solid var(--st-accent-hover);
+  outline: 2px solid oklch(0.45 0.18 255);
   outline-offset: 2px;
 }
 
@@ -157,10 +162,11 @@
 
 /* Transient floating layer blur only (command menu, modals, sheets) */
 .skilltest-theme .st-floating {
-  background-color: rgba(17, 19, 24, 0.88);
+  background-color: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
   border: 1px solid var(--st-border-strong);
   border-radius: var(--st-radius-card);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
 }
 
 /* Safe area insets on fixed bars and sheets */

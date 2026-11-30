@@ -1,14 +1,17 @@
 import React from "react"
 import type { Metadata } from 'next'
-import { Instrument_Serif, JetBrains_Mono } from 'next/font/google'
-import { GeistSans } from 'geist/font/sans'
-import { GeistMono } from 'geist/font/mono'
+import { Instrument_Sans, Instrument_Serif, JetBrains_Mono } from 'next/font/google'
 import { Toaster } from '@/components/ui/toaster'
 import { CookieConsentBanner } from '@/components/legal/cookie-consent-banner'
 import { ConsentAnalytics } from '@/components/legal/consent-analytics'
 import { PRODUCT_NAME } from '@/lib/branding'
 import './globals.css'
 import '@/styles/skilltest.css'
+
+const instrumentSans = Instrument_Sans({
+  subsets: ["latin"],
+  variable: '--font-instrument'
+});
 
 const instrumentSerif = Instrument_Serif({ 
   subsets: ["latin"],
@@ -39,7 +42,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${instrumentSerif.variable} ${jetbrainsMono.variable} ${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" className={`${instrumentSans.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}>
       <body className="font-sans antialiased">
         <a
           href="#main-content"
