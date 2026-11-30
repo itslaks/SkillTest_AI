@@ -53,7 +53,9 @@ export function CommandMenu({
     ...(role === 'admin'
       ? [
           { id: 'nav-admin', label: 'Go to Admin Portal', href: '/admin', group: 'Navigation' as const },
-          { id: 'nav-challenges', label: 'Manage Challenges', href: '/admin/challenges', group: 'Navigation' as const },
+          { id: 'nav-candidates', label: 'Manage Candidates and Tests', href: '/admin/candidates', group: 'Navigation' as const },
+          { id: 'nav-challenges', label: 'Manage Questions', href: '/admin/challenges', group: 'Navigation' as const },
+          { id: 'nav-documents', label: 'Open Documents', href: '/admin/documents', group: 'Navigation' as const },
           { id: 'nav-reviewers', label: 'Manage Reviewers', href: '/admin/reviewers', group: 'Navigation' as const },
           { id: 'nav-settings', label: 'View Environment Settings', href: '/admin/settings', group: 'Navigation' as const },
         ]

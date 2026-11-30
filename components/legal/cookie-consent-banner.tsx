@@ -71,7 +71,7 @@ export function CookieConsentBanner() {
           <button
             type="button"
             onClick={() => saveChoice('all')}
-            className="flex-1 min-h-[40px] px-3 py-2 rounded-lg border border-foreground bg-foreground hover:bg-foreground/90 text-xs font-medium text-primary-foreground transition-colors"
+            className="flex-1 min-h-[40px] px-3 py-2 rounded-lg border border-primary bg-primary hover:bg-primary/90 text-xs font-medium text-primary-foreground transition-colors"
           >
             Accept all
           </button>

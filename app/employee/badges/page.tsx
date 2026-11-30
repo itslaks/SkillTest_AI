@@ -35,9 +35,10 @@ const iconMap: Record<string, any> = {
 export default async function BadgesPage() {
   const { data: badges, certificates } = await getAllBadges()
 
-  const earned = badges?.filter((badge: any) => badge.earned) || []
-  const locked = badges?.filter((badge: any) => !badge.earned) || []
-  const categories = [...new Set((badges || []).map((badge: any) => badge.category || 'General'))]
+  const badgeList = (badges || []) as Array<{ id: string; earned: boolean; category?: string | null }>
+  const earned = badgeList.filter((badge) => badge.earned)
+  const locked = badgeList.filter((badge) => !badge.earned)
+  const categories = [...new Set(badgeList.map((badge) => badge.category || 'General'))]
 
   return (
     <div className="space-y-6">

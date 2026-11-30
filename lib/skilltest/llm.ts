@@ -45,6 +45,9 @@ async function callGemini(
       maxOutputTokens: maxTokens,
       temperature,
       ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
+      // Gemini 2.5 Flash spends the output budget on hidden thinking by default, which truncates answers
+      // and makes the token meter jump by amounts the candidate cannot see. Turn thinking off.
+      ...(/2\.5-flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
   }
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
@@ -58,7 +61,11 @@ async function callGemini(
     throw new Error(`Gemini API error ${res.status}: ${err.slice(0, 300)}`)
   }
   const data = await res.json()
-  const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
+  const parts: Array<{ text?: string; thought?: boolean }> = data?.candidates?.[0]?.content?.parts ?? []
+  const text: string = parts
+    .filter((p) => !p.thought && typeof p.text === 'string')
+    .map((p) => p.text as string)
+    .join('')
   const usage = data?.usageMetadata ?? {}
   const pTok: number = usage.promptTokenCount ?? countTokens(systemPrompt + messages.map((m) => m.content).join('\n'))
   const cTok: number = usage.candidatesTokenCount ?? countTokens(text)
@@ -250,6 +257,7 @@ export interface StPromptTurnLite {
   test_pass_rate_after?: number | null
   warning_flag?: boolean
   warning_reason?: string | null
+  created_at?: string | null
 }
 
 export interface StCodeRevisionLite {

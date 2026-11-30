@@ -1,6 +1,6 @@
 /**
  * lib/skilltest/scoring.ts
- * Port of backend/app/services/scoring.py
+ * Explainable scorecard: 40 prompt quality, 10 prompt improvement, 30 test cases, 20 debug.
  */
 import { callLLM, jaccardSimilarity, countTokens } from './llm'
 import type { StPromptTurnLite } from './llm'
@@ -117,6 +117,8 @@ export interface ScoreSessionParams {
   preBugTotal: number
   postBugPassed: number
   postBugTotal: number
+  /** True when the bug could not be injected (infrastructure); the debug stage is then scored on the final code. */
+  bugInjectionSkipped?: boolean
 }
 
 export async function scoreSession(params: ScoreSessionParams) {
@@ -141,19 +143,20 @@ export async function scoreSession(params: ScoreSessionParams) {
 
   // 4.4 Debug (20)
   const dbgRatio = postBugTotal > 0 ? postBugPassed / postBugTotal : 0
-  let dbgScore = Math.round(dbgRatio * 20 * 10) / 10
+  const debugStageReached = Boolean(bugInjectedAt) || Boolean(params.bugInjectionSkipped)
+  let dbgScore = debugStageReached ? Math.round(dbgRatio * 20 * 10) / 10 : 0
   let debugTokens = 0
   if (bugInjectedAt) {
-    debugTokens = turns
-      .filter((t) => t.warning_flag !== undefined && new Date(t.warning_reason ?? '') >= new Date(bugInjectedAt))
-      .reduce((s, t) => s + (t.total_tokens ?? 0), 0)
-    // simpler: just take last turns after bug injection (approximate)
     const bugTs = new Date(bugInjectedAt).getTime()
-    debugTokens = 0 // reset, turns don't have created_at here — will be 0 penalty
+    debugTokens = turns
+      .filter((t) => t.created_at && new Date(t.created_at).getTime() >= bugTs)
+      .reduce((s, t) => s + (t.total_tokens ?? 0), 0)
   }
   const debugPct = tokenBudget > 0 ? (debugTokens / tokenBudget) * 100 : 0
-  const dbgNotes = [`Passed ${postBugPassed}/${postBugTotal} tests after bug injection`]
-  if (debugPct > DEBUG_TOKEN_PENALTY_PERCENT) {
+  const dbgNotes = debugStageReached
+    ? [`Passed ${postBugPassed}/${postBugTotal} tests after bug injection`]
+    : ['The debugging stage was never reached because the public tests were not all passing, so no bug was introduced (-20.0)']
+  if (debugStageReached && debugPct > DEBUG_TOKEN_PENALTY_PERCENT) {
     dbgScore = Math.max(0, Math.round((dbgScore - 2) * 10) / 10)
     dbgNotes.push(`Debug tokens (${debugTokens}) exceeded ${DEBUG_TOKEN_PENALTY_PERCENT}% of budget (-2.0)`)
   }
@@ -207,7 +210,9 @@ export async function scoreSession(params: ScoreSessionParams) {
       if (Array.isArray(parsed.what_went_well) && parsed.what_went_well.length) whatWentWell = parsed.what_went_well.slice(0, 3).map(String)
       if (Array.isArray(parsed.areas_of_improvement) && parsed.areas_of_improvement.length) areasOfImprovement = parsed.areas_of_improvement.slice(0, 3).map(String)
     }
-  } catch {}
+  } catch (judgeErr) {
+    console.warn('[scoring] LLM judge unavailable, using heuristic feedback:', judgeErr instanceof Error ? judgeErr.message : judgeErr)
+  }
 
   return {
     prompt_quality_score: pqScore,

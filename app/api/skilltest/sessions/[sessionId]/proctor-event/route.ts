@@ -2,95 +2,110 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError, crypto_uuid } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
-import {
-  getProctoringEventRisk,
-  getProctoringRiskLevel,
-  PROCTORING_CRITICAL_RISK_SCORE,
-  PROCTORING_VIOLATION_LIMIT,
-} from '@/lib/proctoring'
-import type { ProctoringEventType } from '@/lib/types/database'
-
-const NON_VIOLATION_EVENTS = new Set(['session_created', 'session_started', 'session_submitted'])
+import { getProctoringRiskLevel } from '@/lib/proctoring'
+import { isScoredProctorEvent, proctorLimits, proctorWeight } from '@/lib/skilltest/proctor-report'
 
 // POST /api/skilltest/sessions/[sessionId]/proctor-event
 export async function POST(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   try {
     const { sessionId } = await params
     const profile = await requireAuth(req)
-    const { event_type, payload = {}, snapshot_base64 } = await req.json()
+    const body = await req.json()
+    const eventType = typeof body?.event_type === 'string' ? body.event_type.slice(0, 64) : ''
+    const payload = body?.payload && typeof body.payload === 'object' ? body.payload : {}
+    const snapshotBase64: unknown = body?.snapshot_base64
+    if (!eventType) return err('event_type is required', 400)
 
     const { data: session, error: sErr } = await svc()
       .from('st_sessions')
-      .select('id,candidate_id')
+      .select('id,candidate_id,status,assignment_id')
       .eq('id', sessionId)
       .maybeSingle()
     if (sErr || !session) return err('Session not found', 404)
     if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
 
-    // Count prior occurrences of this event type + all violation logs for cumulative risk
+    // Respect the per-assignment proctoring toggle
+    if (session.assignment_id) {
+      const { data: asg } = await svc().from('st_assignments').select('proctoring_enabled').eq('id', session.assignment_id).maybeSingle()
+      if (asg && asg.proctoring_enabled === false) {
+        return ok({ logged: false, proctoring_disabled: true, should_auto_submit: false, risk_level: 'low', total_risk_score: 0 })
+      }
+    }
+
+    if (session.status === 'completed' || session.status === 'terminated') {
+      return ok({ logged: false, should_auto_submit: false, session_status: session.status, risk_level: 'low', total_risk_score: 0 })
+    }
+
+    const eventRisk = proctorWeight(eventType)
+    const scored = isScoredProctorEvent(eventType)
+
     const { data: priorLogs } = await svc()
       .from('st_integrity_logs')
       .select('event_type')
       .eq('session_id', sessionId)
 
-    const violationLogs = (priorLogs ?? []).filter((l) => !NON_VIOLATION_EVENTS.has(l.event_type))
-    const occurrence = violationLogs.filter((l) => l.event_type === event_type).length + 1
-    const eventRisk = getProctoringEventRisk(event_type as ProctoringEventType)
-    const totalRiskScore =
-      violationLogs.reduce((sum, l) => sum + getProctoringEventRisk(l.event_type as ProctoringEventType), 0) +
-      eventRisk
-    const totalViolations = violationLogs.length + 1
+    const priorScored = (priorLogs ?? []).filter((l) => isScoredProctorEvent((l as { event_type: string }).event_type))
+    const occurrence = priorScored.filter((l) => (l as { event_type: string }).event_type === eventType).length + 1
+    const priorRisk = priorScored.reduce((sum, l) => sum + proctorWeight((l as { event_type: string }).event_type), 0)
+    const totalRiskScore = priorRisk + (scored ? eventRisk : 0)
+    const totalViolations = priorScored.length + (scored ? 1 : 0)
     const riskLevel = getProctoringRiskLevel(totalRiskScore)
-    const severity =
-      riskLevel === 'critical'
-        ? 'critical'
-        : eventRisk >= 30 || occurrence >= 3
-          ? 'high'
-          : occurrence === 2
-            ? 'medium'
-            : 'low'
 
-    // Store snapshot in Supabase Storage if provided
+    let severity: string
+    if (!scored) severity = 'info'
+    else if (riskLevel === 'critical') severity = 'critical'
+    else if (eventRisk >= 30 || occurrence >= 3) severity = 'high'
+    else if (occurrence === 2) severity = 'medium'
+    else severity = 'low'
+
+    // Store the snapshot only for scored events
     let evidencePath: string | null = null
-    if (snapshot_base64 && snapshot_base64.includes(',')) {
+    if (scored && typeof snapshotBase64 === 'string' && snapshotBase64.includes(',') && snapshotBase64.length < 3_000_000) {
       try {
-        const base64Data = snapshot_base64.split(',')[1]
+        const base64Data = snapshotBase64.split(',')[1]
         const buffer = Buffer.from(base64Data, 'base64')
-        const fname = `${sessionId}/snapshots/${event_type}_${occurrence}_${Date.now()}.jpg`
+        const safeType = eventType.replace(/[^a-z0-9_-]/gi, '_')
+        const fname = `${sessionId}/snapshots/${safeType}_${occurrence}_${Date.now()}.jpg`
         const { error: uploadErr } = await svc().storage
           .from('skilltest-recordings')
           .upload(fname, buffer, { contentType: 'image/jpeg', upsert: true })
         if (!uploadErr) evidencePath = fname
-      } catch {}
+        else console.warn('[proctor-event] snapshot upload failed:', uploadErr.message)
+      } catch (e) {
+        console.warn('[proctor-event] snapshot error:', e instanceof Error ? e.message : e)
+      }
     }
 
-    await svc().from('st_integrity_logs').insert({
+    const { error: logErr } = await svc().from('st_integrity_logs').insert({
       id: crypto_uuid(),
       session_id: sessionId,
-      event_type,
+      event_type: eventType,
       severity,
       payload: {
         ...payload,
         occurrence,
-        event_risk: eventRisk,
+        event_risk: scored ? eventRisk : 0,
         total_risk_score: totalRiskScore,
         risk_level: riskLevel,
       },
       evidence_path: evidencePath,
     })
+    if (logErr) console.error('[proctor-event] could not store event:', logErr.message)
 
-    const shouldAutoSubmit =
-      totalViolations >= PROCTORING_VIOLATION_LIMIT || totalRiskScore > PROCTORING_CRITICAL_RISK_SCORE
+    const limits = proctorLimits()
+    const shouldAutoSubmit = scored && (totalViolations >= limits.violationLimit || totalRiskScore > limits.criticalRisk)
 
     return ok({
-      logged: true,
+      logged: !logErr,
       occurrence,
       severity,
-      risk_score: eventRisk,
+      risk_score: scored ? eventRisk : 0,
       total_risk_score: totalRiskScore,
+      total_violations: totalViolations,
+      violation_limit: limits.violationLimit,
       risk_level: riskLevel,
       should_auto_submit: shouldAutoSubmit,
-      first_warning: occurrence === 1,
+      first_warning: scored && occurrence === 1,
     })
   } catch (e) {
     return handleError(e)

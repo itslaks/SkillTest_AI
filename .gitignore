@@ -49,13 +49,15 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 
-# ─── Python / Skilltest Backend ───────────────────────────────
+# ─── Local artifacts ─────────────────────────────────────────────
+recordings/
+/coverage
+
+# ─── Python / Skilltest Backend ────────────────────────────────
 backend/.venv/
 .venv/
 __pycache__/
 *.pyc
-recordings/
-/coverage
 
 # ─── Misc ────────────────────────────────────────────────────────
 *.pem

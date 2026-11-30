@@ -10,8 +10,8 @@ export async function getReadinessSnapshot() {
     environment: {
       status: isSupabaseConfigured() && isSupabaseAdminConfigured() ? 'pass' : 'fail',
       detail: isSupabaseConfigured() && isSupabaseAdminConfigured()
-        ? 'Supabase URL, anon key, and service role key are configured.'
-        : 'Supabase environment configuration is incomplete.',
+        ? 'Supabase URL and service role key are configured.'
+        : 'Supabase environment configuration is incomplete (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).',
     },
     email: {
       status: emailConfig.valid ? 'pass' : 'fail',
@@ -24,10 +24,10 @@ export async function getReadinessSnapshot() {
   try {
     const dbStarted = Date.now()
     const admin = createAdminClient()
-    const { error } = await admin.from('profiles').select('id', { count: 'exact', head: true })
+    const { error } = await admin.from('st_profiles').select('id', { count: 'exact', head: true })
     checks.database = {
       status: error ? 'fail' : 'pass',
-      detail: error?.message || 'Database connection and profile table are reachable.',
+      detail: error?.message || 'Database connection and st_profiles table are reachable.',
       latencyMs: Date.now() - dbStarted,
     }
 

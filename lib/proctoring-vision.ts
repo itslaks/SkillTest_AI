@@ -28,6 +28,10 @@ export interface VisionProctoringConfig {
   requireFullscreen?: boolean
   /** Reference snapshot captured before the quiz started – used for face-match checks */
   referenceCapture?: ReferenceFaceCapture
+  /** Continuous time (ms) the eyes/face may be turned away before a gaze_away violation is reported (default 5000). */
+  gazeAwayMs?: number
+  /** Detection strictness for eye-contact checks (default medium). */
+  sensitivity?: 'low' | 'medium' | 'high' | string
 }
 
 export interface VisionViolation {
@@ -52,6 +56,8 @@ type VisionState = {
   running: boolean
   lastEmittedAt: Map<string, number>
   noFaceSince: number | null
+  /** When the current continuous "looking away" stretch began */
+  gazeAwaySince: number | null
   gazeRatios: number[]
   yawReadings: number[]
   /** Consecutive-frame counts for each AI violation type */
@@ -121,11 +127,12 @@ const COOLDOWN_MS: Record<string, number> = {
 
 // ── Detection thresholds ─────────────────────────────────────────────────────
 // Lowered to catch more; consensus (below) prevents false-positive spam.
-const FACE_SCORE_THRESHOLD   = 0.25   // was 0.35
-const PERSON_SCORE_THRESHOLD = 0.22
-const PHONE_SCORE_THRESHOLD  = 0.30
-const DEVICE_SCORE_THRESHOLD = 0.32   // was 0.40
-const BOOK_SCORE_THRESHOLD   = 0.32   // was 0.40
+// Tuned to be lenient: the platform should not punish candidates for ordinary behaviour.
+const FACE_SCORE_THRESHOLD   = 0.5
+const PERSON_SCORE_THRESHOLD = 0.6
+const PHONE_SCORE_THRESHOLD  = 0.4
+const DEVICE_SCORE_THRESHOLD = 0.65
+const BOOK_SCORE_THRESHOLD   = 0.5
 
 // ── Pre-check face validation thresholds ─────────────────────────────────────
 // These apply only during the pre-check (validateCameraFrameForProctoring),
@@ -140,21 +147,22 @@ const PRECHECK_CENTER_Y_MAX   = 0.85
 
 // ── Consensus: N consecutive frames required before emitting ─────────────────
 const CONSENSUS: Record<string, number> = {
-  multiple_faces:    1,
-  phone_detected:    1,
-  electronic_device: 1,
-  book_detected:     2,
+  multiple_faces:    2,
+  phone_detected:    2,
+  electronic_device: 3,
+  book_detected:     3,
 }
 
 // ── Gaze thresholds ──────────────────────────────────────────────────────────
 const GAZE_DOWN_RATIO_THRESHOLD = 0.65   // was 0.70
 const GAZE_YAW_MEDIAN_DEGREES   = 25     // median yaw (was: all 5 readings > 30)
 
-const NO_FACE_MS = 3_000
-const MAX_BUFFER = 5
+const NO_FACE_MS = 6_000
+const MAX_BUFFER = 3
 
 const PHONE_LABELS  = new Set(['cell phone', 'mobile phone', 'phone'])
-const DEVICE_LABELS = new Set(['laptop', 'tablet', 'monitor', 'tv', 'remote', 'keyboard', 'mouse'])
+// The candidate's own keyboard / mouse are normal, so only extra screens and phone-like objects count.
+const DEVICE_LABELS = new Set(['laptop', 'tablet', 'tv', 'remote'])
 const ACCESSORY_LABELS = new Set(['headphones', 'earbuds', 'smartwatch', 'calculator'])
 
 let modelPromise: Promise<ProctoringModelLoadResult> | null = null
@@ -174,6 +182,7 @@ export function startVisionProctoring(config: VisionProctoringConfig) {
     running: true,
     lastEmittedAt: new Map(),
     noFaceSince: null,
+    gazeAwaySince: null,
     gazeRatios: [],
     yawReadings: [],
     frameViolations: new Map(),
@@ -349,7 +358,7 @@ function setupDomProctoring(config: VisionProctoringConfig, state: VisionState) 
   // ── Tab switch ──────────────────────────────────────────────────────────────
   on(document, 'visibilitychange', () => {
     if (document.hidden) {
-      fireViolation(config, state, 'tab_switch', 'Tab switch detected — exam tab is no longer active.', 0.99)
+      fireViolation(config, state, 'tab_switch', 'Tab switch detected: the test tab is no longer active.', 0.99)
     }
   })
 
@@ -377,22 +386,8 @@ function setupDomProctoring(config: VisionProctoringConfig, state: VisionState) 
     on(document, 'webkitfullscreenchange', onFsChange)
   }
 
-  // ── Copy / Cut / Paste ──────────────────────────────────────────────────────
-  on(document, 'copy', () => {
-    fireViolation(config, state, 'copy_detected', 'Content copy attempt detected.', 0.99)
-  })
-  on(document, 'cut', () => {
-    fireViolation(config, state, 'copy_detected', 'Content cut attempt detected.', 0.99)
-  })
-  on(document, 'paste', () => {
-    fireViolation(config, state, 'paste_detected', 'Paste attempt detected.', 0.99)
-  })
-
-  // ── Right-click (suppress menu + flag) ─────────────────────────────────────
-  on<MouseEvent>(document, 'contextmenu', (e) => {
-    e.preventDefault()
-    fireViolation(config, state, 'right_click', 'Right-click attempt detected.', 0.99)
-  })
+  // Copy / cut / paste and right-click are deliberately NOT monitored: moving code between the
+  // AI assistant and the editor is the core workflow of an AI-assisted coding test.
 
   // ── Suspicious keyboard shortcuts ──────────────────────────────────────────
   on<KeyboardEvent>(document, 'keydown', (e) => {
@@ -485,9 +480,7 @@ async function inspectFrame(config: VisionProctoringConfig, state: VisionState, 
 
   // ── Cross-validate face count using COCO-SSD "person" class ──────────────
   // COCO-SSD can see bodies that the face detector misses (profiles, partial faces)
-  const cocoPersonCount = (predictions ?? []).filter(
-    (p: any) => String(p.class || '').toLowerCase() === 'person' && Number(p.score || 0) > PERSON_SCORE_THRESHOLD,
-  ).length
+  const cocoPersonCount = countDistinctPersons(predictions ?? [])
   const effectiveFaceCount = Math.max(faces.length, cocoPersonCount)
 
   // ── Multiple people ───────────────────────────────────────────────────────
@@ -583,6 +576,55 @@ async function inspectFrame(config: VisionProctoringConfig, state: VisionState, 
   inspectObjectViolations(config, state, predictions ?? [], now)
 }
 
+/** Distinct people seen by COCO-SSD (overlapping boxes of the same body are merged). */
+function countDistinctPersons(predictions: any[]): number {
+  const boxes: Array<[number, number, number, number]> = []
+  for (const p of predictions) {
+    if (String(p?.class || '').toLowerCase() !== 'person') continue
+    if (Number(p?.score || 0) <= PERSON_SCORE_THRESHOLD) continue
+    const b = p?.bbox
+    if (!Array.isArray(b) || b.length < 4) continue
+    boxes.push([Number(b[0]), Number(b[1]), Number(b[2]), Number(b[3])])
+  }
+  const distinct: Array<[number, number, number, number]> = []
+  for (const box of boxes) {
+    const overlaps = distinct.some((d) => boxIoU(d, box) > 0.35)
+    if (!overlaps) distinct.push(box)
+  }
+  return distinct.length
+}
+
+function boxIoU(a: [number, number, number, number], b: [number, number, number, number]): number {
+  const ax2 = a[0] + a[2]
+  const ay2 = a[1] + a[3]
+  const bx2 = b[0] + b[2]
+  const by2 = b[1] + b[3]
+  const ix = Math.max(0, Math.min(ax2, bx2) - Math.max(a[0], b[0]))
+  const iy = Math.max(0, Math.min(ay2, by2) - Math.max(a[1], b[1]))
+  const inter = ix * iy
+  const union = a[2] * a[3] + b[2] * b[3] - inter
+  return union <= 0 ? 0 : inter / union
+}
+
+// FaceMesh landmark indices (MediaPipe 468 + 10 iris points)
+const LM_NOSE_TIP = 1
+const LM_LEFT_CHEEK = 234
+const LM_RIGHT_CHEEK = 454
+const LM_LEFT_EYE_OUTER = 33
+const LM_LEFT_EYE_INNER = 133
+const LM_RIGHT_EYE_INNER = 362
+const LM_RIGHT_EYE_OUTER = 263
+const LM_LEFT_IRIS = 468
+const LM_RIGHT_IRIS = 473
+
+const SENSITIVITY_YAW_LIMIT: Record<string, number> = { low: 42, medium: 32, high: 24 }
+const SENSITIVITY_IRIS_LIMIT: Record<string, number> = { low: 0.3, medium: 0.24, high: 0.18 }
+
+/**
+ * Eye-contact check. The candidate is "away" when the head is turned sideways or the irises point
+ * well off-centre. Only a continuous stretch longer than config.gazeAwayMs (default 5s) is reported,
+ * so quick glances and normal look-downs at the keyboard are never flagged.
+ */
 function inspectGazeFaces(
   config: VisionProctoringConfig,
   state: VisionState,
@@ -590,52 +632,66 @@ function inspectGazeFaces(
   now: number,
 ) {
   const face = faces?.[0]
-  const keypoints: Array<{ name?: string; x: number; y: number }> = face?.keypoints ?? []
-  if (!face || keypoints.length === 0) return
-
-  const leftEye    = namedPoint(keypoints, ['leftEye',   'left eye'])
-  const rightEye   = namedPoint(keypoints, ['rightEye',  'right eye'])
-  const noseTip    = namedPoint(keypoints, ['noseTip',   'nose tip'])
-  const lips       = namedPoint(keypoints, ['lips',      'mouthCenter', 'mouth center'])
-  const leftCheek  = namedPoint(keypoints, ['leftCheek', 'left cheek'])
-  const rightCheek = namedPoint(keypoints, ['rightCheek','right cheek'])
-  if (!leftEye || !rightEye || !noseTip) return
-
-  // ── Downward gaze (possible note reading) ────────────────────────────────
-  if (lips) {
-    const eyeY       = (leftEye.y + rightEye.y) / 2
-    const faceHeight = Math.max(1, Math.abs(lips.y - eyeY))
-    pushReading(state.gazeRatios, (noseTip.y - eyeY) / faceHeight)
-    if (
-      state.gazeRatios.length >= MAX_BUFFER &&
-      median(state.gazeRatios) > GAZE_DOWN_RATIO_THRESHOLD
-    ) {
-      emitViolation(config, state, {
-        type: 'gaze_down',
-        label: 'Sustained downward gaze detected — possible note-reading.',
-        confidence: Math.min(0.99, median(state.gazeRatios)),
-        timestamp: now,
-      })
-    }
+  const kps: Array<{ x: number; y: number }> = face?.keypoints ?? []
+  if (!face || kps.length < 400) {
+    state.gazeAwaySince = null
+    return
   }
 
-  // ── Lateral face-turn / looking away (yaw) ───────────────────────────────
-  if (leftCheek && rightCheek) {
-    const faceWidth  = Math.max(1, Math.abs(rightCheek.x - leftCheek.x))
-    const centerX    = (leftCheek.x + rightCheek.x) / 2
-    const yawDegrees = Math.abs(((noseTip.x - centerX) / faceWidth) * 90)
-    pushReading(state.yawReadings, yawDegrees)
-    if (
-      state.yawReadings.length >= MAX_BUFFER &&
-      median(state.yawReadings) > GAZE_YAW_MEDIAN_DEGREES
-    ) {
-      emitViolation(config, state, {
-        type: 'gaze_away',
-        label: 'Face turned away from screen for an extended period.',
-        confidence: Math.min(0.99, median(state.yawReadings) / 45),
-        timestamp: now,
-      })
+  const nose = kps[LM_NOSE_TIP]
+  const leftCheek = kps[LM_LEFT_CHEEK]
+  const rightCheek = kps[LM_RIGHT_CHEEK]
+  if (!nose || !leftCheek || !rightCheek) {
+    state.gazeAwaySince = null
+    return
+  }
+
+  const sensitivity = config.sensitivity && SENSITIVITY_YAW_LIMIT[config.sensitivity] ? config.sensitivity : 'medium'
+  const yawLimit = SENSITIVITY_YAW_LIMIT[sensitivity]
+  const irisLimit = SENSITIVITY_IRIS_LIMIT[sensitivity]
+
+  const faceWidth = Math.max(1, Math.abs(rightCheek.x - leftCheek.x))
+  const centerX = (leftCheek.x + rightCheek.x) / 2
+  const yawDegrees = Math.abs(((nose.x - centerX) / faceWidth) * 90)
+
+  // Horizontal iris offset inside each eye (0.5 = looking straight ahead)
+  let irisOffset = 0
+  if (kps.length >= 478) {
+    const ratio = (iris: { x: number }, a: { x: number }, b: { x: number }) => {
+      const width = b.x - a.x
+      return Math.abs(width) < 1 ? 0.5 : (iris.x - a.x) / width
     }
+    const leftRatio = ratio(kps[LM_LEFT_IRIS], kps[LM_LEFT_EYE_OUTER], kps[LM_LEFT_EYE_INNER])
+    const rightRatio = ratio(kps[LM_RIGHT_IRIS], kps[LM_RIGHT_EYE_INNER], kps[LM_RIGHT_EYE_OUTER])
+    irisOffset = Math.abs((leftRatio + rightRatio) / 2 - 0.5)
+  }
+
+  pushReading(state.yawReadings, yawDegrees)
+  pushReading(state.gazeRatios, irisOffset)
+  const yawMedian = median(state.yawReadings)
+  const irisMedian = median(state.gazeRatios)
+
+  const headTurned = state.yawReadings.length >= 2 && yawMedian > yawLimit
+  const eyesOff = state.gazeRatios.length >= 2 && irisOffset > 0 && irisMedian > irisLimit && yawMedian > yawLimit * 0.5
+  const away = headTurned || eyesOff
+
+  if (!away) {
+    state.gazeAwaySince = null
+    return
+  }
+
+  if (state.gazeAwaySince === null) state.gazeAwaySince = now
+  const awayMs = now - state.gazeAwaySince
+  if (awayMs >= (config.gazeAwayMs ?? 5_000)) {
+    emitViolation(config, state, {
+      type: 'gaze_away',
+      label: `Eyes or face turned away from the screen for ${Math.round(awayMs / 1000)}s.`,
+      confidence: Math.min(0.99, Math.max(0.6, yawMedian / 45)),
+      metadata: { awaySeconds: Math.round(awayMs / 1000), yawDegrees: Math.round(yawMedian), irisOffset: Math.round(irisMedian * 100) / 100 },
+      timestamp: now,
+    })
+    // Require a fresh stretch before the next report
+    state.gazeAwaySince = now
   }
 }
 

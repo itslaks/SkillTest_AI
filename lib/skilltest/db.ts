@@ -29,6 +29,10 @@ export interface StProfile {
   onboarded: boolean
   active: boolean
   email_verified: boolean
+  cid?: string | null
+  resume_path?: string | null
+  resume_filename?: string | null
+  resume_uploaded_at?: string | null
   created_at?: string
 }
 
@@ -168,6 +172,13 @@ export interface StAssignment {
   assigned_by: string
   due_at?: string | null
   status: string
+  scheduled_at?: string | null
+  token_budget?: number | null
+  proctoring_enabled?: boolean | null
+  assignment_email_sent_at?: string | null
+  reminder_sent_at?: string | null
+  disabled?: boolean | null
+  disabled_reason?: string | null
   created_at?: string
 }
 

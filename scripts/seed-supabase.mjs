@@ -151,9 +151,10 @@ const CHALLENGES = [
     token_budget: 17000,
     statement: 'Implement an LRU Cache class or `solve(operations, args)` function that processes a sequence of `LRUCache(capacity)`, `get(key)`, and `put(key, value)` operations in O(1) average time per operation and returns the list of outputs (`null`/`None` for constructor and `put`, integer or `-1` for `get`).',
     constraints: ['1 <= capacity <= 3000', '0 <= key <= 10^4', 'O(1) average time for get and put'],
-    languages: ['python'],
+    languages: ['python', 'javascript'],
     starter_code: {
       python: 'def solve(operations: list[str], args: list[list[int]]) -> list:\n    # Implement LRUCache and process operations\n    pass\n',
+      javascript: 'function solve(operations, args) {\n  // Implement LRUCache and process operations\n}\nmodule.exports = { solve };\n',
     },
     sample_io: [
       { input: { operations: ['LRUCache', 'put', 'put', 'get', 'put', 'get'], args: [[2], [1, 1], [2, 2], [1], [3, 3], [2]] }, output: [null, null, null, 1, null, -1] },
@@ -169,6 +170,7 @@ const CHALLENGES = [
     ],
     reference_solution: {
       python: 'from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity: int):\n        self.cap = capacity\n        self.cache = OrderedDict()\n    def get(self, key: int) -> int:\n        if key not in self.cache:\n            return -1\n        self.cache.move_to_end(key)\n        return self.cache[key]\n    def put(self, key: int, value: int) -> None:\n        if key in self.cache:\n            self.cache.move_to_end(key)\n        self.cache[key] = value\n        if len(self.cache) > self.cap:\n            self.cache.popitem(last=False)\n\ndef solve(operations: list[str], args: list[list[int]]) -> list:\n    obj = None\n    out = []\n    for op, arg in zip(operations, args):\n        if op == "LRUCache":\n            obj = LRUCache(arg[0])\n            out.append(None)\n        elif op == "get":\n            out.append(obj.get(arg[0]))\n        elif op == "put":\n            obj.put(arg[0], arg[1])\n            out.append(None)\n    return out\n',
+      javascript: 'class LRUCache {\n  constructor(capacity) {\n    this.cap = capacity;\n    this.map = new Map();\n  }\n  get(key) {\n    if (!this.map.has(key)) return -1;\n    const value = this.map.get(key);\n    this.map.delete(key);\n    this.map.set(key, value);\n    return value;\n  }\n  put(key, value) {\n    if (this.map.has(key)) this.map.delete(key);\n    this.map.set(key, value);\n    if (this.map.size > this.cap) this.map.delete(this.map.keys().next().value);\n  }\n}\n\nfunction solve(operations, args) {\n  let obj = null;\n  const out = [];\n  for (let i = 0; i < operations.length; i++) {\n    const op = operations[i];\n    const a = args[i];\n    if (op === "LRUCache") {\n      obj = new LRUCache(a[0]);\n      out.push(null);\n    } else if (op === "get") {\n      out.push(obj.get(a[0]));\n    } else if (op === "put") {\n      obj.put(a[0], a[1]);\n      out.push(null);\n    }\n  }\n  return out;\n}\nmodule.exports = { solve };\n',
     },
     bug_mutations: [
       { id: 'mut-lru-1', description: 'Evicts most recent item instead of least recent (popitem(last=True))', find: 'self.cache.popitem(last=False)', replace: 'self.cache.popitem(last=True)' },
@@ -217,6 +219,8 @@ async function seed() {
     { id: '00000000-0000-0000-0000-000000000003', email: 'alex.chen@example.com', first_name: 'Alex', last_name: 'Chen', skills: ['Python', 'Algorithms'] },
     { id: '00000000-0000-0000-0000-000000000004', email: 'priya.sharma@example.com', first_name: 'Priya', last_name: 'Sharma', skills: ['JavaScript', 'React', 'Data Structures'] },
     { id: '00000000-0000-0000-0000-000000000005', email: 'marcus.vance@example.com', first_name: 'Marcus', last_name: 'Vance', skills: ['Python', 'SQL', 'System Design'] },
+    { id: '00000000-0000-0000-0000-000000000006', email: 'sofia.martins@example.com', first_name: 'Sofia', last_name: 'Martins', skills: ['JavaScript', 'Node.js', 'Algorithms'] },
+    { id: '00000000-0000-0000-0000-000000000007', email: 'daniel.okafor@example.com', first_name: 'Daniel', last_name: 'Okafor', skills: ['Python', 'Data Structures'] },
   ]
   for (const c of candidates) {
     const { error: candErr } = await sb.from('st_profiles').upsert({
@@ -251,6 +255,72 @@ async function seed() {
   }, { onConflict: 'id' })
   if (asnErr) console.warn('Assignment notice:', asnErr.message)
   else console.log('✓ Sample assignment seeded')
+
+  // 6. Synthetic completed sessions so the reviewer dashboard has data to show
+  const SYNTHETIC = [
+    { n: 0, ch: 0, scores: [34, 8, 27, 16], tokens: 3100, lang: 'python' },
+    { n: 1, ch: 1, scores: [30, 7, 30, 18], tokens: 2600, lang: 'javascript' },
+    { n: 2, ch: 2, scores: [26, 5, 21, 10], tokens: 6900, lang: 'python' },
+    { n: 3, ch: 0, scores: [38, 9, 30, 20], tokens: 2200, lang: 'javascript' },
+    { n: 4, ch: 3, scores: [22, 4, 15, 8], tokens: 11800, lang: 'python' },
+  ]
+  for (const [i, s] of SYNTHETIC.entries()) {
+    const sessionId = `00000000-0000-0000-0000-0000000001${String(i).padStart(2, '0')}`
+    const candidate = candidates[s.n]
+    const challenge = CHALLENGES[s.ch]
+    const started = new Date(Date.now() - (i + 2) * 86400000)
+    const submitted = new Date(started.getTime() + (12 + i * 4) * 60000)
+    const total = s.scores.reduce((a, b) => a + b, 0)
+    const { error: sessErr } = await sb.from('st_sessions').upsert({
+      id: sessionId,
+      challenge_id: challenge.id,
+      candidate_id: candidate.id,
+      language: s.lang,
+      status: 'completed',
+      phase: 'scored',
+      started_at: started.toISOString(),
+      ends_at: new Date(started.getTime() + challenge.time_limit_minutes * 60000).toISOString(),
+      submitted_at: submitted.toISOString(),
+      tokens_used: s.tokens,
+      token_budget: challenge.token_budget,
+      final_code: challenge.reference_solution[s.lang] || '',
+      is_synthetic: true,
+    }, { onConflict: 'id' })
+    if (sessErr) {
+      console.warn('Synthetic session notice:', sessErr.message)
+      continue
+    }
+    const { error: cardErr } = await sb.from('st_scorecards').upsert({
+      id: `00000000-0000-0000-0000-0000000002${String(i).padStart(2, '0')}`,
+      session_id: sessionId,
+      prompt_quality_score: s.scores[0],
+      prompt_quality_reason: `Score ${s.scores[0]}/40. Reason: Synthetic sample data for dashboard previews.`,
+      prompt_improvement_score: s.scores[1],
+      prompt_improvement_reason: `Score ${s.scores[1]}/10. Reason: Synthetic sample data for dashboard previews.`,
+      test_cases_score: s.scores[2],
+      test_cases_reason: `Score ${s.scores[2]}/30. Reason: Synthetic sample data for dashboard previews.`,
+      debug_score: s.scores[3],
+      debug_reason: `Score ${s.scores[3]}/20. Reason: Synthetic sample data for dashboard previews.`,
+      total_score: total,
+      passed: total >= 60,
+      token_efficiency_rating: s.tokens < 4000 ? 'Excellent' : s.tokens < 8000 ? 'Average' : 'Heavy',
+      token_efficiency_notes: 'Synthetic sample data.',
+    }, { onConflict: 'session_id' })
+    if (cardErr) console.warn('Synthetic scorecard notice:', cardErr.message)
+    else console.log(`✓ Synthetic result seeded: ${candidate.email} (${total}/100)`)
+
+    // Assign the first three to the seeded reviewer (needs the 20261201 migration)
+    if (i < 3) {
+      const { error: raErr } = await sb.from('st_reviewer_assignments').upsert({
+        id: `00000000-0000-0000-0000-0000000003${String(i).padStart(2, '0')}`,
+        reviewer_id: reviewerId,
+        candidate_id: candidate.id,
+        session_id: sessionId,
+        assigned_by: adminId,
+      }, { onConflict: 'reviewer_id,session_id' })
+      if (raErr) console.warn('Reviewer assignment notice (run migration 20261201 first):', raErr.message)
+    }
+  }
 
   console.log('\nAll seed operations finished successfully!')
 }

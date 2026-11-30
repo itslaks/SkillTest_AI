@@ -6,10 +6,10 @@ const config = [
     ignores: [
       '.next/**',
       'node_modules/**',
-      'scratch/**',
-      'fix-approval-system.js',
       'scripts/**',
       'database/seeds/**',
+      'scratch/**',
+      'fix-approval-system.js',
       'next-env.d.ts',
       'tsconfig.tsbuildinfo',
     ],

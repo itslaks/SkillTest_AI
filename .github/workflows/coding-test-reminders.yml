@@ -1,0 +1,20 @@
+name: Coding test reminders
+
+# Vercel Hobby crons are daily only, so the 15-minute assessment reminders are triggered from here.
+# Required repository secrets:
+#   APP_URL      e.g. https://your-app.vercel.app (no trailing slash)
+#   CRON_SECRET  same value as the CRON_SECRET environment variable of the app
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the reminder endpoint
+        run: |
+          curl --fail --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "${{ secrets.APP_URL }}/api/cron/coding-test-reminders"

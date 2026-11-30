@@ -1,8 +1,8 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
   "crons": [
-    {
-      "path": "/api/cron/training-governance",
-      "schedule": "30 4 * * *"
-    }
+    { "path": "/api/cron/coding-test-reminders", "schedule": "0 3 * * *" },
+    { "path": "/api/cron/training-governance", "schedule": "30 4 * * *" }
   ]
 }

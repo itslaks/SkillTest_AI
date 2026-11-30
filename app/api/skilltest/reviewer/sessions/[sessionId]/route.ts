@@ -2,6 +2,9 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
+import { canAccessSession } from '@/lib/skilltest/access'
+import { cidFor } from '@/lib/skilltest/db-compat'
+import { jaccardSimilarity } from '@/lib/skilltest/llm'
 
 // GET /api/skilltest/reviewer/sessions/[sessionId]
 export async function GET(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -9,26 +12,62 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     const { sessionId } = await params
     const profile = await requireAuth(req)
     if (!['admin', 'reviewer'].includes(profile.role)) return err('Reviewer or admin access required', 403)
+    if (!(await canAccessSession(profile, sessionId))) return err('This assessment is not assigned to you.', 403)
 
     const { data: s } = await svc().from('st_sessions').select('*').eq('id', sessionId).maybeSingle()
     if (!s) return err('Session not found', 404)
 
-    const [{ data: cand }, { data: ch }, { data: sc }, { data: turns }, { data: revs }, { data: logs }] = await Promise.all([
-      svc().from('st_profiles').select('first_name,last_name,email').eq('id', s.candidate_id).maybeSingle(),
-      svc().from('st_challenges').select('title').eq('id', s.challenge_id).maybeSingle(),
+    const [candRes, chRes, scRes, turnRes, revRes, logRes, runRes] = await Promise.all([
+      svc().from('st_profiles').select('*').eq('id', s.candidate_id).maybeSingle(),
+      svc().from('st_challenges').select('title,difficulty').eq('id', s.challenge_id).maybeSingle(),
       svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle(),
       svc().from('st_prompt_turns').select('*').eq('session_id', sessionId).order('turn_index', { ascending: true }),
       svc().from('st_code_revisions').select('*').eq('session_id', sessionId).order('revision_index', { ascending: true }),
       svc().from('st_integrity_logs').select('*').eq('session_id', sessionId).order('created_at', { ascending: true }),
+      svc().from('st_test_runs').select('*').eq('session_id', sessionId).order('created_at', { ascending: true }),
     ])
+    const cand = candRes.data as Record<string, unknown> | null
+    const ch = chRes.data as Record<string, unknown> | null
+    const sc = scRes.data as Record<string, unknown> | null
+    const turns = (turnRes.data ?? []) as Array<Record<string, unknown>>
+    const revs = (revRes.data ?? []) as Array<Record<string, unknown>>
+    const logs = (logRes.data ?? []) as Array<Record<string, unknown>>
+    const runs = (runRes.data ?? []) as Array<Record<string, unknown>>
+
+    const candidateName = cand ? `${cand.first_name ?? ''} ${cand.last_name ?? ''}`.trim() : ''
+
+    // Repetition detection: prompts that are near copies of an earlier prompt
+    const repeated: Array<{ turn_a: number; turn_b: number; similarity: number }> = []
+    for (let i = 0; i < turns.length; i++) {
+      for (let j = i + 1; j < turns.length; j++) {
+        const sim = jaccardSimilarity(String(turns[i].user_prompt ?? ''), String(turns[j].user_prompt ?? ''))
+        if (sim >= 0.8) {
+          repeated.push({ turn_a: Number(turns[i].turn_index), turn_b: Number(turns[j].turn_index), similarity: Math.round(sim * 100) / 100 })
+        }
+      }
+    }
+
+    const aiReport = [...logs].reverse().find((l) => l.event_type === 'ai_assessment_report')
+    const proctorLogs = logs.filter((l) => !['info'].includes(String(l.severity)))
 
     return ok({
       summary: {
-        session_id: s.id, candidate_name: cand ? `${cand.first_name} ${cand.last_name}`.trim() : '',
-        challenge_title: ch?.title ?? '', status: s.status, total_score: sc?.total_score ?? 0, passed: sc?.passed ?? false,
-        tokens_used: s.tokens_used, token_budget: s.token_budget,
+        session_id: s.id,
+        candidate_name: candidateName,
+        candidate_email: cand?.email ?? '',
+        cid: cand ? cidFor({ id: String(cand.id), cid: (cand.cid as string | null) ?? null }) : '',
+        challenge_title: ch?.title ?? '',
+        status: s.status,
+        language: s.language,
+        total_score: sc?.total_score ?? 0,
+        passed: sc?.passed ?? false,
+        tokens_used: s.tokens_used,
+        token_budget: s.token_budget,
+        started_at: s.started_at,
+        submitted_at: s.submitted_at,
+        bug_injected_at: s.bug_injected_at ?? null,
       },
-      candidate: { name: cand ? `${cand.first_name} ${cand.last_name}`.trim() : '', email: cand?.email ?? '' },
+      candidate: { name: candidateName, email: cand?.email ?? '' },
       challenge_title: ch?.title ?? '',
       recording_paths: s.recording_paths ?? [],
       scorecard: sc ? {
@@ -39,16 +78,33 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
         total_score: sc.total_score, passed: sc.passed, token_efficiency_rating: sc.token_efficiency_rating,
         token_efficiency_notes: sc.token_efficiency_notes, overrides: sc.overrides ?? [],
       } : null,
-      turns: (turns ?? []).map((t: Record<string, unknown>) => ({
+      turns: turns.map((t) => ({
         turn_index: t.turn_index, user_prompt: t.user_prompt, ai_response: t.ai_response,
-        total_tokens: t.total_tokens, warning_flag: t.warning_flag, warning_reason: t.warning_reason, created_at: t.created_at,
+        total_tokens: t.total_tokens, prompt_tokens: t.prompt_tokens, completion_tokens: t.completion_tokens,
+        warning_flag: t.warning_flag, warning_reason: t.warning_reason, test_pass_rate_after: t.test_pass_rate_after ?? null,
+        created_at: t.created_at,
       })),
-      revisions: (revs ?? []).map((r: Record<string, unknown>) => ({
-        revision_index: r.revision_index, trigger: r.trigger, code: r.code, diff_from_prev: r.diff_from_prev, created_at: r.created_at,
+      revisions: revs.map((r) => ({
+        revision_index: r.revision_index, trigger: r.trigger, language: r.language, code: r.code,
+        diff_from_prev: r.diff_from_prev, created_at: r.created_at,
       })),
-      integrity_logs: (logs ?? []).map((l: Record<string, unknown>) => ({
+      test_runs: runs.map((r) => ({
+        id: r.id, scope: r.scope, passed_count: r.passed_count, total_count: r.total_count, created_at: r.created_at,
+      })),
+      bug_history: {
+        injected: Boolean(s.bug_injected_at),
+        injected_at: s.bug_injected_at ?? null,
+        mutation: s.bug_mutation_applied ?? null,
+        events: logs
+          .filter((l) => ['bug_injected', 'bug_injection_skipped'].includes(String(l.event_type)))
+          .map((l) => ({ event_type: l.event_type, payload: l.payload, created_at: l.created_at })),
+      },
+      repetition: { repeated_pairs: repeated, count: repeated.length },
+      integrity_logs: proctorLogs.map((l) => ({
         id: l.id, event_type: l.event_type, severity: l.severity, payload: l.payload, created_at: l.created_at,
+        has_evidence: Boolean(l.evidence_path),
       })),
+      ai_assessment: aiReport ? { ...(aiReport.payload as Record<string, unknown>), created_at: aiReport.created_at } : null,
     })
   } catch (e) { return handleError(e) }
 }

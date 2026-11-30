@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
+import { canAccessSession } from '@/lib/skilltest/access'
 
 // POST /api/skilltest/reviewer/sessions/[sessionId]/override
 export async function POST(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -10,8 +11,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     const reviewer = await requireAuth(req)
     if (!['admin', 'reviewer'].includes(reviewer.role)) return err('Reviewer or admin access required', 403)
 
+    if (!(await canAccessSession(reviewer, sessionId))) return err('This assessment is not assigned to you.', 403)
+
     const { component, new_score, reason } = await req.json()
-    if (!reason?.trim()) return err('Override reason is mandatory')
+    if (typeof reason !== 'string' || !reason.trim()) return err('Override reason is mandatory')
+    if (!Number.isFinite(Number(new_score))) return err('A numeric score is required')
 
     const { data: sc } = await svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle()
     if (!sc) return err('Scorecard not found', 404)
@@ -26,7 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     if (!fieldMap[component]) return err('Invalid score component')
 
     const [field, maxVal] = fieldMap[component]
-    const clamped = Math.round(Math.max(0, Math.min(maxVal, new_score)) * 10) / 10
+    const clamped = Math.round(Math.max(0, Math.min(maxVal, Number(new_score))) * 10) / 10
     const original = sc[field]
 
     const overrides = [...(sc.overrides ?? []), {

@@ -2,29 +2,14 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError, crypto_uuid, checkIdempotency, saveIdempotency } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
-import { executeTests } from '@/lib/skilltest/sandbox'
+import type { BugMutation, TestCase } from '@/lib/skilltest/db'
+import { executeTests, compareModeFor, normalizeLanguage, SandboxUnavailableError } from '@/lib/skilltest/sandbox'
+import type { ExecuteResult } from '@/lib/skilltest/sandbox'
+import { injectBug } from '@/lib/skilltest/bug-injection'
+import type { InjectionResult } from '@/lib/skilltest/bug-injection'
 import { buildCodeDiff } from '@/lib/skilltest/llm'
 
-function applyBugMutation(code: string, mutations: { id: string; find: string; replace: string; description?: string }[]): [string, Record<string, unknown> | null] {
-  for (const mut of mutations ?? []) {
-    if (mut.find && code.includes(mut.find)) {
-      return [code.replace(mut.find, mut.replace), mut]
-    }
-  }
-  // Deterministic fallback
-  const lines = code.split('\n')
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].includes('<=')) {
-      lines[i] = lines[i].replace('<=', '<')
-      return [lines.join('\n'), { id: 'auto-le-lt', description: 'Boundary <= mutated to <' }]
-    }
-    if (lines[i].includes('>=')) {
-      lines[i] = lines[i].replace('>=', '>')
-      return [lines.join('\n'), { id: 'auto-ge-gt', description: 'Boundary >= mutated to >' }]
-    }
-  }
-  return [code + '\n# bug: off-by-one check\n', { id: 'auto-comment', description: 'Injected regression' }]
-}
+export const maxDuration = 60
 
 // POST /api/skilltest/sessions/[sessionId]/run-tests
 export async function POST(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -39,25 +24,44 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     const { data: session, error: sErr } = await svc().from('st_sessions').select('*').eq('id', sessionId).maybeSingle()
     if (sErr || !session) return err('Session not found', 404)
     if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
+    if (session.status === 'completed') return err('This session has already been submitted.', 409)
+    if (session.status === 'terminated') return err('This session was closed by an administrator.', 409)
+    if (session.status !== 'active') return err('The session has not started yet.', 409)
 
-    const { code, language = 'python' } = await req.json()
+    const body = await req.json()
+    const code = typeof body?.code === 'string' ? body.code : ''
+    const lang = normalizeLanguage(body?.language ?? session.language)
+    if (!lang) return err('Only Python and JavaScript are supported.', 400)
+    if (!code.trim()) return err('Write some code before running the tests.', 400)
+
     const { data: ch } = await svc().from('st_challenges').select('*').eq('id', session.challenge_id).maybeSingle()
+    if (!ch) return err('Challenge not found', 404)
+    const publicTests = (ch.public_tests ?? []) as TestCase[]
+    const compareMode = compareModeFor(ch)
 
-    // Save revision if changed
+    // Save a revision when the code changed
     const { data: lastRevData } = await svc().from('st_code_revisions').select('*').eq('session_id', sessionId).order('revision_index', { ascending: false }).limit(1).maybeSingle()
     if (!lastRevData || lastRevData.code !== code) {
       const nextIdx = lastRevData ? lastRevData.revision_index + 1 : 1
       await svc().from('st_code_revisions').insert({
-        id: crypto_uuid(), session_id: sessionId, revision_index: nextIdx, language,
+        id: crypto_uuid(), session_id: sessionId, revision_index: nextIdx, language: lang,
         code, diff_from_prev: buildCodeDiff(lastRevData?.code ?? null, code), trigger: 'test_run',
       })
     }
 
-    let execRes = await executeTests(code, language, ch?.public_tests ?? [])
-    await svc().from('st_test_runs').insert({
+    let execRes: ExecuteResult
+    try {
+      execRes = await executeTests(code, lang, publicTests, { compareMode })
+    } catch (e) {
+      if (e instanceof SandboxUnavailableError) return err(e.message, 503)
+      throw e
+    }
+
+    const { error: runErr } = await svc().from('st_test_runs').insert({
       id: crypto_uuid(), session_id: sessionId, scope: 'public',
       passed_count: execRes.passed_count, total_count: execRes.total_count, results: execRes.results,
     })
+    if (runErr) console.error('[run-tests] could not store test run:', runErr.message)
 
     // Update latest turn pass rate
     const { data: latestTurn } = await svc().from('st_prompt_turns').select('id').eq('session_id', sessionId).order('turn_index', { ascending: false }).limit(1).maybeSingle()
@@ -67,43 +71,70 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
 
     await svc().from('st_integrity_logs').insert({
       id: crypto_uuid(), session_id: sessionId, event_type: 'test_run', severity: 'info',
-      payload: { phase: session.phase, passed: execRes.passed_count, total: execRes.total_count },
+      payload: { phase: session.phase, passed: execRes.passed_count, total: execRes.total_count, runner: execRes.runner ?? null },
     })
 
-    // Bug injection
+    // Bug injection on the first full public pass
     let bugInjectedNow = false
-    let mutatedCode = code
+    let mutatedCode: string | null = null
     if (session.phase === 'coding' && execRes.total_count > 0 && execRes.passed_count === execRes.total_count) {
-      const [mutCode, appliedMut] = applyBugMutation(code, ch?.bug_mutations ?? [])
-      mutatedCode = mutCode
+      let injection: InjectionResult | null = null
+      try {
+        injection = await injectBug({
+          code,
+          language: lang,
+          mutations: (ch.bug_mutations ?? []) as BugMutation[],
+          tests: publicTests,
+          compareMode,
+          seed: `${sessionId}:${profile.id}`,
+        })
+      } catch (e) {
+        if (e instanceof SandboxUnavailableError) return err(e.message, 503)
+        console.error('[run-tests] bug injection failed:', e)
+      }
 
-      await svc().from('st_sessions').update({
-        pre_bug_code: code, phase: 'bug_injected',
-        bug_injected_at: new Date().toISOString(), bug_mutation_applied: appliedMut,
-      }).eq('id', sessionId)
+      if (injection) {
+        mutatedCode = injection.code
+        execRes = injection.execution
+        bugInjectedNow = true
 
-      // Save bug injection revision
-      const { count: revCount } = await svc().from('st_code_revisions').select('*', { count: 'exact', head: true }).eq('session_id', sessionId)
-      await svc().from('st_code_revisions').insert({
-        id: crypto_uuid(), session_id: sessionId, revision_index: (revCount ?? 0) + 1,
-        language, code: mutatedCode, diff_from_prev: buildCodeDiff(code, mutatedCode), trigger: 'bug_injection',
-      })
+        const { error: upErr } = await svc().from('st_sessions').update({
+          pre_bug_code: code, phase: 'bug_injected', language: lang,
+          bug_injected_at: new Date().toISOString(), bug_mutation_applied: { ...injection.mutation, language: lang },
+        }).eq('id', sessionId)
+        if (upErr) throw new Error(`Could not record bug injection: ${upErr.message}`)
 
-      await svc().from('st_integrity_logs').insert({
-        id: crypto_uuid(), session_id: sessionId, event_type: 'bug_injected', severity: 'info',
-        payload: { mutation: appliedMut },
-      })
+        const { count: revCount } = await svc().from('st_code_revisions').select('*', { count: 'exact', head: true }).eq('session_id', sessionId)
+        await svc().from('st_code_revisions').insert({
+          id: crypto_uuid(), session_id: sessionId, revision_index: (revCount ?? 0) + 1,
+          language: lang, code: injection.code, diff_from_prev: buildCodeDiff(code, injection.code), trigger: 'bug_injection',
+        })
 
-      // Re-run on mutated code so candidate sees failures immediately
-      execRes = await executeTests(mutatedCode, language, ch?.public_tests ?? [])
-      bugInjectedNow = true
+        await svc().from('st_test_runs').insert({
+          id: crypto_uuid(), session_id: sessionId, scope: 'public',
+          passed_count: execRes.passed_count, total_count: execRes.total_count, results: execRes.results,
+        })
+
+        await svc().from('st_integrity_logs').insert({
+          id: crypto_uuid(), session_id: sessionId, event_type: 'bug_injected', severity: 'info',
+          payload: { mutation: injection.mutation },
+        })
+      } else {
+        await svc().from('st_integrity_logs').insert({
+          id: crypto_uuid(), session_id: sessionId, event_type: 'bug_injection_skipped', severity: 'warning',
+          payload: { reason: 'No verifiable mutation could be applied to this solution.' },
+        })
+      }
     }
 
     const respBody = {
-      passed_count: execRes.passed_count, total_count: execRes.total_count,
-      pass_rate: execRes.pass_rate, results: execRes.results,
-      bug_injected: bugInjectedNow, phase: bugInjectedNow ? 'bug_injected' : session.phase,
-      mutated_code: bugInjectedNow ? mutatedCode : null,
+      passed_count: execRes.passed_count,
+      total_count: execRes.total_count,
+      pass_rate: execRes.pass_rate,
+      results: execRes.results,
+      bug_injected: bugInjectedNow,
+      phase: bugInjectedNow ? 'bug_injected' : session.phase,
+      mutated_code: mutatedCode,
       notice: bugInjectedNow ? 'A bug has been introduced. Find and fix it.' : null,
     }
 

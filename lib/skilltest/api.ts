@@ -75,7 +75,7 @@ export function getStoredProfile(): StProfile | null {
               id: u.id,
               email: u.email || '',
               role: (u.user_metadata?.role as any) || 'candidate',
-              first_name: u.user_metadata?.first_name || u.email?.split('@')[0] || 'Learner',
+              first_name: u.user_metadata?.first_name || u.email?.split('@')[0] || 'Candidate',
               last_name: u.user_metadata?.last_name || '',
               skills: [],
               onboarded: true,

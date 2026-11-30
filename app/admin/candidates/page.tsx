@@ -1,0 +1,721 @@
+'use client'
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { CheckCircle, PencilSimple, Plus, UserPlus, WarningCircle, X } from '@phosphor-icons/react'
+import { AdminShell } from '@/components/skilltest/AdminShell'
+import { apiFetch } from '@/lib/skilltest/api'
+
+interface Candidate {
+  id: string
+  name: string
+  first_name: string
+  last_name: string
+  email: string
+  phone: string | null
+  cid: string
+  skills: string[]
+  active: boolean
+  email_verified: boolean
+  resume_filename: string | null
+  assigned_count: number
+  completed_count: number
+}
+
+interface Challenge {
+  id: string
+  title: string
+  difficulty: string
+  token_budget: number
+  time_limit_minutes: number
+}
+
+interface Assignment {
+  id: string
+  status: string
+  candidate_id: string
+  candidate_name: string
+  candidate_email: string
+  cid: string
+  challenge_id: string
+  challenge_title: string
+  scheduled_at: string | null
+  due_at: string | null
+  token_budget: number | null
+  proctoring_enabled: boolean
+  disabled: boolean
+  disabled_reason: string | null
+  assignment_email_sent_at: string | null
+  session_id: string | null
+  session_status: string | null
+  total_score: number | null
+  proctor_flags: number
+  reviewer_name: string | null
+}
+
+interface Reviewer {
+  id: string
+  first_name: string
+  last_name: string
+  email: string
+  active: boolean
+}
+
+type Tab = 'candidates' | 'assignments'
+
+function fmt(value: string | null): string {
+  if (!value) return 'Not set'
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? 'Not set' : d.toLocaleString()
+}
+
+function statusLabel(a: Assignment): { text: string; cls: string } {
+  if (a.disabled) return { text: 'Disabled', cls: 'text-[#F85149]' }
+  if (a.session_status === 'completed' || a.status === 'completed') return { text: 'Submitted', cls: 'text-[#3FB950]' }
+  if (a.session_status === 'terminated') return { text: 'Terminated', cls: 'text-[#F85149]' }
+  if (a.status === 'in_progress' || a.session_status === 'active') return { text: 'In progress', cls: 'text-[#D29922]' }
+  if (a.scheduled_at && new Date(a.scheduled_at).getTime() > Date.now()) return { text: 'Scheduled', cls: 'text-[#9CA3AF]' }
+  return { text: 'Assigned', cls: 'text-[#9CA3AF]' }
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true">
+      <div className="st-floating w-full max-w-[560px] max-h-[90vh] overflow-y-auto p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold text-[#F3F4F6]">{title}</h2>
+          <button type="button" onClick={onClose} className="st-btn px-2" aria-label="Close">
+            <X size={14} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export default function AdminCandidatesPage() {
+  const [tab, setTab] = useState<Tab>('candidates')
+  const [candidates, setCandidates] = useState<Candidate[]>([])
+  const [challenges, setChallenges] = useState<Challenge[]>([])
+  const [assignments, setAssignments] = useState<Assignment[]>([])
+  const [reviewers, setReviewers] = useState<Reviewer[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [skillFilter, setSkillFilter] = useState('')
+  const [selected, setSelected] = useState<string[]>([])
+
+  // Edit modal
+  const [editing, setEditing] = useState<Candidate | null>(null)
+  const [editFirst, setEditFirst] = useState('')
+  const [editLast, setEditLast] = useState('')
+  const [editPhone, setEditPhone] = useState('')
+  const [editSkills, setEditSkills] = useState('')
+  const [editActive, setEditActive] = useState(true)
+  const [editBusy, setEditBusy] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+
+  // Assign modal
+  const [assignOpen, setAssignOpen] = useState(false)
+  const [assignChallenge, setAssignChallenge] = useState('')
+  const [assignSkill, setAssignSkill] = useState('')
+  const [assignScheduled, setAssignScheduled] = useState('')
+  const [assignDue, setAssignDue] = useState('')
+  const [assignBudget, setAssignBudget] = useState('')
+  const [assignProctoring, setAssignProctoring] = useState(true)
+  const [assignBusy, setAssignBusy] = useState(false)
+  const [assignError, setAssignError] = useState<string | null>(null)
+
+  // Reviewer modal
+  const [reviewFor, setReviewFor] = useState<Assignment | null>(null)
+  const [reviewerId, setReviewerId] = useState('')
+  const [reviewBusy, setReviewBusy] = useState(false)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+
+  const loadAll = useCallback(async () => {
+    setError(null)
+    const results = await Promise.allSettled([
+      apiFetch<{ candidates: Candidate[] }>('/admin/candidates'),
+      apiFetch<{ challenges: Challenge[] }>('/admin/challenges'),
+      apiFetch<{ assignments: Assignment[] }>('/admin/assignments'),
+      apiFetch<{ reviewers: Reviewer[] }>('/admin/reviewers'),
+    ])
+    const [c, ch, a, r] = results
+    if (c.status === 'fulfilled') setCandidates(c.value.candidates ?? [])
+    if (ch.status === 'fulfilled') {
+      setChallenges(ch.value.challenges ?? [])
+      setAssignChallenge((prev) => prev || ch.value.challenges?.[0]?.id || '')
+    }
+    if (a.status === 'fulfilled') setAssignments(a.value.assignments ?? [])
+    if (r.status === 'fulfilled') setReviewers(r.value.reviewers ?? [])
+    const failed = results.find((x) => x.status === 'rejected') as PromiseRejectedResult | undefined
+    if (failed) setError(failed.reason instanceof Error ? failed.reason.message : 'Some data could not be loaded.')
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    loadAll()
+  }, [loadAll])
+
+  const allSkills = useMemo(() => {
+    const set = new Set<string>()
+    candidates.forEach((c) => c.skills.forEach((s) => set.add(s)))
+    return Array.from(set).sort((a, b) => a.localeCompare(b))
+  }, [candidates])
+
+  const filteredCandidates = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return candidates.filter((c) => {
+      if (skillFilter && !c.skills.some((s) => s.toLowerCase() === skillFilter.toLowerCase())) return false
+      if (!q) return true
+      return `${c.name} ${c.email} ${c.cid}`.toLowerCase().includes(q)
+    })
+  }, [candidates, search, skillFilter])
+
+  const filteredAssignments = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return assignments
+    return assignments.filter((a) => `${a.candidate_name} ${a.candidate_email} ${a.cid} ${a.challenge_title}`.toLowerCase().includes(q))
+  }, [assignments, search])
+
+  const selectedChallenge = challenges.find((c) => c.id === assignChallenge) ?? null
+  const skillMatches = useMemo(() => {
+    const s = assignSkill.trim().toLowerCase()
+    if (!s) return 0
+    return candidates.filter((c) => c.active && c.skills.some((k) => k.toLowerCase().includes(s))).length
+  }, [assignSkill, candidates])
+
+  function flash(message: string) {
+    setNotice(message)
+    window.setTimeout(() => setNotice(null), 6000)
+  }
+
+  function openEdit(c: Candidate) {
+    setEditing(c)
+    setEditFirst(c.first_name)
+    setEditLast(c.last_name)
+    setEditPhone(c.phone ?? '')
+    setEditSkills(c.skills.join(', '))
+    setEditActive(c.active)
+    setEditError(null)
+  }
+
+  async function saveEdit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editing) return
+    setEditBusy(true)
+    setEditError(null)
+    try {
+      await apiFetch('/admin/candidates', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          id: editing.id,
+          first_name: editFirst,
+          last_name: editLast,
+          phone: editPhone,
+          skills: editSkills.split(',').map((s) => s.trim()).filter(Boolean),
+          active: editActive,
+        }),
+      })
+      setEditing(null)
+      flash('Candidate details saved.')
+      await loadAll()
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Could not save the candidate.')
+    } finally {
+      setEditBusy(false)
+    }
+  }
+
+  function openAssign(ids: string[]) {
+    setSelected(ids)
+    setAssignSkill('')
+    setAssignScheduled('')
+    setAssignDue('')
+    setAssignBudget('')
+    setAssignProctoring(true)
+    setAssignError(null)
+    setAssignOpen(true)
+  }
+
+  async function submitAssign(e: React.FormEvent) {
+    e.preventDefault()
+    setAssignError(null)
+    if (!assignChallenge) {
+      setAssignError('Choose a question.')
+      return
+    }
+    if (selected.length === 0 && !assignSkill.trim()) {
+      setAssignError('Select candidates or enter a skillset to match.')
+      return
+    }
+    if (assignScheduled && assignDue && new Date(assignDue) <= new Date(assignScheduled)) {
+      setAssignError('The deadline must be after the scheduled start.')
+      return
+    }
+    setAssignBusy(true)
+    try {
+      const res = await apiFetch<{ assigned_count: number; emailed_count: number; email_failed: string[]; skipped: unknown[] }>('/admin/assignments', {
+        method: 'POST',
+        body: JSON.stringify({
+          challenge_id: assignChallenge,
+          candidate_ids: selected,
+          skill: selected.length === 0 ? assignSkill.trim() : undefined,
+          scheduled_at: assignScheduled ? new Date(assignScheduled).toISOString() : null,
+          due_at: assignDue ? new Date(assignDue).toISOString() : null,
+          token_budget: assignBudget ? Number(assignBudget) : undefined,
+          proctoring_enabled: assignProctoring,
+        }),
+      })
+      setAssignOpen(false)
+      setSelected([])
+      const skippedText = res.skipped?.length ? ` ${res.skipped.length} already had this test.` : ''
+      const failedMail = res.email_failed?.length ? ` ${res.email_failed.length} email(s) could not be sent.` : ''
+      flash(`Assigned to ${res.assigned_count} candidate(s), ${res.emailed_count} emailed.${skippedText}${failedMail}`)
+      setTab('assignments')
+      await loadAll()
+    } catch (err) {
+      setAssignError(err instanceof Error ? err.message : 'Assignment failed.')
+    } finally {
+      setAssignBusy(false)
+    }
+  }
+
+  async function patchAssignment(id: string, body: Record<string, unknown>, success: string) {
+    setError(null)
+    try {
+      await apiFetch('/admin/assignments', { method: 'PATCH', body: JSON.stringify({ id, ...body }) })
+      flash(success)
+      await loadAll()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The change could not be saved.')
+    }
+  }
+
+  function toggleDisabled(a: Assignment) {
+    if (!a.disabled) {
+      const reason = window.prompt('Reason for disabling this test (the candidate will see it):', 'Disabled due to a technical issue.')
+      if (reason === null) return
+      patchAssignment(a.id, { disabled: true, reason }, 'Test disabled.')
+    } else {
+      patchAssignment(a.id, { disabled: false }, 'Test enabled again.')
+    }
+  }
+
+  async function submitReviewer(e: React.FormEvent) {
+    e.preventDefault()
+    if (!reviewFor?.session_id || !reviewerId) {
+      setReviewError('Choose a reviewer.')
+      return
+    }
+    setReviewBusy(true)
+    setReviewError(null)
+    try {
+      await apiFetch('/admin/reviewer-assignments', {
+        method: 'POST',
+        body: JSON.stringify({ reviewer_id: reviewerId, session_ids: [reviewFor.session_id] }),
+      })
+      setReviewFor(null)
+      flash('Reviewer assigned.')
+      await loadAll()
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : 'Could not assign the reviewer.')
+    } finally {
+      setReviewBusy(false)
+    }
+  }
+
+  const allVisibleSelected = filteredCandidates.length > 0 && filteredCandidates.every((c) => selected.includes(c.id))
+
+  return (
+    <AdminShell>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-[22px] font-semibold tracking-tight text-[#F3F4F6]">Candidates</h1>
+            <p className="text-[13px] text-[#9CA3AF]">Edit details, assign tests, track activity, and send submitted tests to reviewers.</p>
+          </div>
+          <button type="button" className="st-btn st-btn-primary px-4" onClick={() => openAssign(selected)} disabled={challenges.length === 0}>
+            <Plus size={14} />
+            <span>{selected.length ? `Assign test (${selected.length})` : 'Assign test'}</span>
+          </button>
+        </div>
+
+        {notice && (
+          <div className="flex items-center gap-2 text-[13px] text-[#3FB950]">
+            <CheckCircle size={16} /> <span>{notice}</span>
+          </div>
+        )}
+        {error && (
+          <div className="flex items-center gap-2 text-[13px] text-[#F85149]">
+            <WarningCircle size={16} /> <span>{error}</span>
+          </div>
+        )}
+
+        <div className="flex flex-col md:flex-row md:items-center gap-3 justify-between">
+          <div className="flex gap-1" role="tablist">
+            {(['candidates', 'assignments'] as Tab[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={`px-4 min-h-[40px] text-[13px] rounded-[6px] border ${
+                  tab === t ? 'bg-[#171A21] text-[#F3F4F6] border-white/[0.08]' : 'text-[#9CA3AF] border-transparent hover:text-[#F3F4F6]'
+                }`}
+              >
+                {t === 'candidates' ? `Candidates (${candidates.length})` : `Tests and activity (${assignments.length})`}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email, CID" className="st-input md:w-[260px]" aria-label="Search" />
+            {tab === 'candidates' && (
+              <select value={skillFilter} onChange={(e) => setSkillFilter(e.target.value)} className="st-input md:w-[180px]" aria-label="Filter by skill">
+                <option value="">All skills</option>
+                {allSkills.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+
+        {tab === 'candidates' && (
+          <section className="st-card p-5 overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-white/[0.08] text-[11px] uppercase text-[#7C8494]">
+                  <th className="py-2 pr-3 w-8">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all"
+                      checked={allVisibleSelected}
+                      onChange={() => setSelected(allVisibleSelected ? [] : filteredCandidates.map((c) => c.id))}
+                      className="accent-[#2EA043]"
+                    />
+                  </th>
+                  <th className="py-2 pr-3">Candidate</th>
+                  <th className="py-2 pr-3">CID</th>
+                  <th className="py-2 pr-3">Skillset</th>
+                  <th className="py-2 pr-3">Tests</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredCandidates.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-10 text-center text-[#9CA3AF]">
+                      {loading ? 'Loading candidates...' : 'No candidates match. Candidates appear here after they register and verify their email.'}
+                    </td>
+                  </tr>
+                )}
+                {filteredCandidates.map((c) => (
+                  <tr key={c.id} className="st-table-row">
+                    <td className="pr-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${c.name}`}
+                        checked={selected.includes(c.id)}
+                        onChange={() => setSelected((prev) => (prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]))}
+                        className="accent-[#2EA043]"
+                      />
+                    </td>
+                    <td className="pr-3">
+                      <div className="text-[#F3F4F6] font-medium">{c.name || c.email}</div>
+                      <div className="st-mono text-[11px] text-[#7C8494]">{c.email}</div>
+                    </td>
+                    <td className="pr-3 st-mono text-[12px] text-[#9CA3AF]">{c.cid}</td>
+                    <td className="pr-3">
+                      <div className="flex flex-wrap gap-1 max-w-[260px]">
+                        {c.skills.length === 0 && <span className="text-[#7C8494] text-[12px]">None</span>}
+                        {c.skills.slice(0, 5).map((s) => (
+                          <span key={s} className="text-[11px] px-2 py-0.5 rounded border border-white/[0.08] text-[#9CA3AF]">{s}</span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="pr-3 st-num text-[#9CA3AF]">{c.completed_count}/{c.assigned_count} done</td>
+                    <td className="pr-3 text-[12px]">
+                      <span className={c.active ? 'text-[#3FB950]' : 'text-[#F85149]'}>{c.active ? 'Active' : 'Deactivated'}</span>
+                      {!c.email_verified && <div className="text-[#D29922]">Email not verified</div>}
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      <button type="button" className="st-btn px-3 mr-2" onClick={() => openEdit(c)}>
+                        <PencilSimple size={13} /> <span>Edit</span>
+                      </button>
+                      <button type="button" className="st-btn px-3" onClick={() => openAssign([c.id])} disabled={challenges.length === 0 || !c.active}>
+                        <UserPlus size={13} /> <span>Assign</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {tab === 'assignments' && (
+          <section className="st-card p-5 overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-white/[0.08] text-[11px] uppercase text-[#7C8494]">
+                  <th className="py-2 pr-3">Candidate</th>
+                  <th className="py-2 pr-3">Question</th>
+                  <th className="py-2 pr-3">Schedule</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">Proctoring</th>
+                  <th className="py-2 pr-3">Score</th>
+                  <th className="py-2 pr-3">Reviewer</th>
+                  <th className="py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAssignments.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="py-10 text-center text-[#9CA3AF]">
+                      {loading ? 'Loading...' : 'No tests have been assigned yet.'}
+                    </td>
+                  </tr>
+                )}
+                {filteredAssignments.map((a) => {
+                  const st = statusLabel(a)
+                  const submitted = a.session_status === 'completed'
+                  return (
+                    <tr key={a.id} className="st-table-row align-top">
+                      <td className="pr-3 py-2">
+                        <div className="text-[#F3F4F6] font-medium">{a.candidate_name}</div>
+                        <div className="st-mono text-[11px] text-[#7C8494]">{a.cid}</div>
+                      </td>
+                      <td className="pr-3 py-2 text-[#9CA3AF]">{a.challenge_title}</td>
+                      <td className="pr-3 py-2 text-[12px] text-[#9CA3AF]">
+                        <div>Start: {fmt(a.scheduled_at)}</div>
+                        <div>Due: {fmt(a.due_at)}</div>
+                        {!a.assignment_email_sent_at && <div className="text-[#D29922]">Email not sent</div>}
+                      </td>
+                      <td className="pr-3 py-2">
+                        <span className={st.cls}>{st.text}</span>
+                        {a.disabled && a.disabled_reason && <div className="text-[11px] text-[#7C8494] max-w-[200px]">{a.disabled_reason}</div>}
+                      </td>
+                      <td className="pr-3 py-2">
+                        <label className="inline-flex items-center gap-2 text-[12px] text-[#9CA3AF] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={a.proctoring_enabled}
+                            disabled={submitted}
+                            onChange={(e) =>
+                              patchAssignment(a.id, { proctoring_enabled: e.target.checked }, e.target.checked ? 'Proctoring turned on.' : 'Proctoring turned off.')
+                            }
+                            className="accent-[#2EA043]"
+                          />
+                          {a.proctoring_enabled ? 'On' : 'Off'}
+                        </label>
+                        <div className={`st-num text-[12px] ${a.proctor_flags > 0 ? 'text-[#D29922]' : 'text-[#7C8494]'}`}>{a.proctor_flags} flag(s)</div>
+                      </td>
+                      <td className="pr-3 py-2 st-num text-[#F3F4F6]">{a.total_score !== null ? `${a.total_score}/100` : 'n/a'}</td>
+                      <td className="pr-3 py-2 text-[12px] text-[#9CA3AF]">{a.reviewer_name || (submitted ? 'Not assigned' : 'n/a')}</td>
+                      <td className="py-2 text-right whitespace-nowrap space-x-2">
+                        {submitted && a.session_id && (
+                          <>
+                            <Link href={`/reviewer/sessions/${a.session_id}`} className="st-btn px-3 inline-flex">Scorecard</Link>
+                            <button
+                              type="button"
+                              className="st-btn px-3"
+                              onClick={() => {
+                                setReviewFor(a)
+                                setReviewerId(reviewers.find((r) => r.active)?.id ?? '')
+                                setReviewError(null)
+                              }}
+                            >
+                              Assign reviewer
+                            </button>
+                          </>
+                        )}
+                        {!submitted && (
+                          <button type="button" className="st-btn px-3" onClick={() => toggleDisabled(a)}>
+                            {a.disabled ? 'Enable' : 'Disable'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </section>
+        )}
+      </div>
+
+      {editing && (
+        <Modal title={`Edit ${editing.name || editing.email}`} onClose={() => setEditing(null)}>
+          <form onSubmit={saveEdit} className="space-y-3">
+            {editError && (
+              <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+                <WarningCircle size={14} /> {editError}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="block text-[12px] text-[#9CA3AF]">First name</label>
+                <input required value={editFirst} onChange={(e) => setEditFirst(e.target.value)} className="st-input" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-[12px] text-[#9CA3AF]">Last name</label>
+                <input required value={editLast} onChange={(e) => setEditLast(e.target.value)} className="st-input" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-[12px] text-[#9CA3AF]">Email (cannot be changed)</label>
+              <input value={editing.email} disabled className="st-input st-mono" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-[12px] text-[#9CA3AF]">Phone</label>
+              <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className="st-input" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-[12px] text-[#9CA3AF]">Skillset (comma separated)</label>
+              <input value={editSkills} onChange={(e) => setEditSkills(e.target.value)} placeholder="Python, JavaScript, SQL" className="st-input" />
+            </div>
+            {editing.resume_filename && <p className="text-[12px] text-[#7C8494]">Resume on file: {editing.resume_filename}</p>}
+            <label className="flex items-center gap-2 text-[13px] text-[#9CA3AF] cursor-pointer">
+              <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} className="accent-[#2EA043]" />
+              Account active
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" className="st-btn px-4" onClick={() => setEditing(null)}>Cancel</button>
+              <button type="submit" className="st-btn st-btn-primary px-4" disabled={editBusy}>{editBusy ? 'Saving...' : 'Save changes'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {assignOpen && (
+        <Modal title="Assign test" onClose={() => setAssignOpen(false)}>
+          <form onSubmit={submitAssign} className="space-y-3">
+            {assignError && (
+              <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+                <WarningCircle size={14} /> {assignError}
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <label className="block text-[12px] text-[#9CA3AF]">Question</label>
+              <select
+                value={assignChallenge}
+                onChange={(e) => setAssignChallenge(e.target.value)}
+                className="st-input"
+              >
+                {challenges.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title} ({c.difficulty}, {c.token_budget.toLocaleString()} tokens)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[12px] text-[#9CA3AF]">Candidates</label>
+              {selected.length > 0 ? (
+                <div className="st-tile p-2.5 text-[12px] text-[#F3F4F6]">
+                  {selected.length} selected:{' '}
+                  <span className="text-[#9CA3AF]">
+                    {candidates.filter((c) => selected.includes(c.id)).slice(0, 4).map((c) => c.name || c.email).join(', ')}
+                    {selected.length > 4 ? ` and ${selected.length - 4} more` : ''}
+                  </span>
+                  <button type="button" className="ml-2 text-[#3FB950] hover:underline" onClick={() => setSelected([])}>Clear</button>
+                </div>
+              ) : (
+                <>
+                  <input
+                    value={assignSkill}
+                    onChange={(e) => setAssignSkill(e.target.value)}
+                    placeholder="Assign by skillset, for example Python"
+                    className="st-input"
+                  />
+                  <p className="text-[11px] text-[#7C8494]">
+                    {assignSkill.trim()
+                      ? `${skillMatches} active candidate(s) list this skill.`
+                      : 'Tick candidates in the table, or type a skillset to assign to everyone who has it.'}
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label className="block text-[12px] text-[#9CA3AF]">Start date and time (optional)</label>
+                <input type="datetime-local" value={assignScheduled} onChange={(e) => setAssignScheduled(e.target.value)} className="st-input" />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-[12px] text-[#9CA3AF]">Deadline (optional)</label>
+                <input type="datetime-local" value={assignDue} onChange={(e) => setAssignDue(e.target.value)} className="st-input" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-[12px] text-[#9CA3AF]">
+                Token budget (default {selectedChallenge ? selectedChallenge.token_budget.toLocaleString() : 'from the question'})
+              </label>
+              <input
+                type="number"
+                min={500}
+                value={assignBudget}
+                onChange={(e) => setAssignBudget(e.target.value)}
+                placeholder="Leave empty to use the default"
+                className="st-input st-num"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-[13px] text-[#9CA3AF] cursor-pointer">
+              <input type="checkbox" checked={assignProctoring} onChange={(e) => setAssignProctoring(e.target.checked)} className="accent-[#2EA043]" />
+              Enable proctoring for this test
+            </label>
+            <p className="text-[11px] text-[#7C8494]">
+              Candidates get an email now and a reminder 15 minutes before the start time.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" className="st-btn px-4" onClick={() => setAssignOpen(false)}>Cancel</button>
+              <button type="submit" className="st-btn st-btn-primary px-4" disabled={assignBusy}>{assignBusy ? 'Assigning...' : 'Assign and notify'}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {reviewFor && (
+        <Modal title="Assign reviewer" onClose={() => setReviewFor(null)}>
+          <form onSubmit={submitReviewer} className="space-y-3">
+            <p className="text-[13px] text-[#9CA3AF]">
+              {reviewFor.candidate_name} · {reviewFor.challenge_title}
+            </p>
+            {reviewError && (
+              <div className="flex items-center gap-2 text-[12px] text-[#F85149]">
+                <WarningCircle size={14} /> {reviewError}
+              </div>
+            )}
+            {reviewers.filter((r) => r.active).length === 0 ? (
+              <p className="text-[13px] text-[#D29922]">
+                There are no active reviewers. <Link href="/admin/reviewers" className="underline">Register a reviewer first.</Link>
+              </p>
+            ) : (
+              <select value={reviewerId} onChange={(e) => setReviewerId(e.target.value)} className="st-input">
+                {reviewers
+                  .filter((r) => r.active)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.first_name} {r.last_name} ({r.email})
+                    </option>
+                  ))}
+              </select>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" className="st-btn px-4" onClick={() => setReviewFor(null)}>Cancel</button>
+              <button type="submit" className="st-btn st-btn-primary px-4" disabled={reviewBusy || !reviewerId}>
+                {reviewBusy ? 'Assigning...' : 'Assign reviewer'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </AdminShell>
+  )
+}

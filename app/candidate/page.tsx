@@ -3,20 +3,32 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, CheckCircle, Clock, Play, Plus, X } from '@phosphor-icons/react'
+import { ArrowRight, CheckCircle, Clock, FileArrowUp, Play, Plus, Warning, X } from '@phosphor-icons/react'
 import { SkilltestShell } from '@/components/skilltest/SkilltestShell'
 import { apiFetch, getAuthToken, getStoredProfile, type StProfile } from '@/lib/skilltest/api'
 
 interface DashboardData {
-  profile: { email: string; first_name: string; last_name: string; skills: string[] }
+  profile: {
+    email: string
+    first_name: string
+    last_name: string
+    skills: string[]
+    cid?: string
+    resume_filename?: string | null
+  }
   assigned_tests: Array<{
     assignment_id: string
     challenge_id: string
     title: string
     difficulty: string
     due_at: string | null
+    scheduled_at?: string | null
     duration_minutes: number
     token_budget: number
+    proctoring_enabled?: boolean
+    disabled?: boolean
+    disabled_reason?: string | null
+    in_progress?: boolean
     status: string
   }>
   previous_tests: Array<{
@@ -37,6 +49,8 @@ export default function CandidateDashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [newSkill, setNewSkill] = useState('')
   const [startingId, setStartingId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null)
+  const [uploadingResume, setUploadingResume] = useState(false)
 
   useEffect(() => {
     const p = getStoredProfile()
@@ -49,28 +63,68 @@ export default function CandidateDashboardPage() {
       return
     }
     setProfile(p)
-    apiFetch<DashboardData>('/candidate/dashboard').then(setData).catch(() => {})
+    apiFetch<DashboardData>('/candidate/dashboard')
+      .then(setData)
+      .catch((e) =>
+        setNotice({ kind: 'error', text: e instanceof Error ? e.message : 'Could not load your dashboard.' }),
+      )
   }, [router])
 
   async function handleStartTest(challengeId: string, assignmentId: string) {
     setStartingId(assignmentId)
+    setNotice(null)
     try {
       const res = await apiFetch<{ session_id: string }>('/sessions/start', {
         method: 'POST',
         body: JSON.stringify({ challenge_id: challengeId, assignment_id: assignmentId, language: 'python' }),
       })
       router.push(`/test/${res.session_id}`)
+    } catch (e) {
+      setNotice({ kind: 'error', text: e instanceof Error ? e.message : 'Could not open the assessment.' })
     } finally {
       setStartingId(null)
     }
   }
 
   async function updateSkills(nextSkills: string[]) {
-    const res = await apiFetch<{ skills: string[] }>('/candidate/skills', {
-      method: 'PUT',
-      body: JSON.stringify({ skills: nextSkills }),
-    })
-    setData((prev) => (prev ? { ...prev, profile: { ...prev.profile, skills: res.skills } } : prev))
+    try {
+      const res = await apiFetch<{ skills: string[] }>('/candidate/skills', {
+        method: 'PUT',
+        body: JSON.stringify({ skills: nextSkills }),
+      })
+      setData((prev) => (prev ? { ...prev, profile: { ...prev.profile, skills: res.skills } } : prev))
+    } catch (e) {
+      setNotice({ kind: 'error', text: e instanceof Error ? e.message : 'Could not update your skills.' })
+    }
+  }
+
+  async function handleResumeUpload(file: File | null) {
+    if (!file) return
+    setUploadingResume(true)
+    setNotice(null)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await apiFetch<{ skills: string[]; filename: string; message: string }>('/candidate/resume', {
+        method: 'POST',
+        body: form,
+      })
+      setData((prev) =>
+        prev
+          ? { ...prev, profile: { ...prev.profile, skills: res.skills, resume_filename: res.filename } }
+          : prev,
+      )
+      setNotice({ kind: 'info', text: res.message })
+    } catch (e) {
+      setNotice({ kind: 'error', text: e instanceof Error ? e.message : 'Resume upload failed.' })
+    } finally {
+      setUploadingResume(false)
+    }
+  }
+
+  function formatWhen(value: string): string {
+    const d = new Date(value)
+    return Number.isNaN(d.getTime()) ? value : d.toLocaleString()
   }
 
   return (
@@ -89,7 +143,31 @@ export default function CandidateDashboardPage() {
               Assigned coding assessments, past reports, and skill profile.
             </p>
           </div>
+          {data?.profile.cid && (
+            <span className="st-mono text-[12px] px-2.5 py-1 rounded-[6px] bg-[#111318] border border-white/[0.08] text-[#9CA3AF]">
+              {data.profile.cid}
+            </span>
+          )}
         </div>
+
+        {notice && (
+          <div
+            role="status"
+            className={`flex items-start justify-between gap-3 px-3 py-2.5 rounded-[6px] border text-[13px] ${
+              notice.kind === 'error'
+                ? 'bg-[#F85149]/10 border-[#F85149]/30 text-[#F85149]'
+                : 'bg-[#2EA043]/10 border-[#3FB950]/25 text-[#3FB950]'
+            }`}
+          >
+            <span className="flex items-start gap-2">
+              {notice.kind === 'error' && <Warning size={15} className="mt-0.5 shrink-0" />}
+              {notice.text}
+            </span>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss message">
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {/* Bento Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -117,16 +195,25 @@ export default function CandidateDashboardPage() {
                           <Clock size={13} /> {test.duration_minutes}m
                         </span>
                         <span>{test.token_budget.toLocaleString()} tokens</span>
-                        {test.due_at && (
-                          <span>Due {new Date(test.due_at).toLocaleDateString()}</span>
-                        )}
+                        {test.scheduled_at && <span>Opens {formatWhen(test.scheduled_at)}</span>}
+                        {test.due_at && <span>Due {formatWhen(test.due_at)}</span>}
+                        <span>{test.proctoring_enabled === false ? 'Not proctored' : 'Proctored'}</span>
                       </div>
+                      {test.disabled && (
+                        <p className="text-[12px] text-[#F85149]">
+                          {test.disabled_reason || 'This test is disabled by an administrator.'}
+                        </p>
+                      )}
                     </div>
 
                     {test.status === 'completed' ? (
                       <span className="inline-flex items-center gap-1.5 text-[12px] text-[#3FB950]">
                         <CheckCircle size={15} /> Completed
                       </span>
+                    ) : test.disabled ? (
+                      <span className="text-[12px] text-[#F85149]">Disabled</span>
+                    ) : test.scheduled_at && new Date(test.scheduled_at).getTime() > Date.now() ? (
+                      <span className="text-[12px] text-[#D29922]">Not open yet</span>
                     ) : (
                       <button
                         type="button"
@@ -135,7 +222,13 @@ export default function CandidateDashboardPage() {
                         className="st-btn st-btn-primary px-4"
                       >
                         <Play size={14} weight="regular" />
-                        <span>{startingId === test.assignment_id ? 'Opening...' : 'Start Test'}</span>
+                        <span>
+                          {startingId === test.assignment_id
+                            ? 'Opening...'
+                            : test.in_progress
+                              ? 'Resume Test'
+                              : 'Start Test'}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -189,6 +282,30 @@ export default function CandidateDashboardPage() {
                   <Plus size={14} />
                 </button>
               </form>
+            </div>
+
+            <div className="pt-4 border-t border-white/[0.08] space-y-2">
+              <h3 className="text-[13px] font-semibold text-[#F3F4F6]">Resume</h3>
+              <p className="text-[12px] text-[#9CA3AF]">
+                {data?.profile.resume_filename
+                  ? `Uploaded: ${data.profile.resume_filename}`
+                  : 'Upload a PDF or text resume to add detected skills automatically.'}
+              </p>
+              <label className="st-btn px-3 min-h-[36px] inline-flex items-center gap-2 cursor-pointer text-[12px]">
+                <FileArrowUp size={14} />
+                <span>{uploadingResume ? 'Uploading...' : 'Upload resume'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,.md,.rtf"
+                  className="sr-only"
+                  disabled={uploadingResume}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null
+                    e.target.value = ''
+                    void handleResumeUpload(file)
+                  }}
+                />
+              </label>
             </div>
 
             <div className="pt-4 border-t border-white/[0.08] space-y-2">

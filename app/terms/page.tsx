@@ -8,7 +8,7 @@ export default function TermsOfServicePage() {
   return (
     <LegalPageShell title="Terms of Service">
       <p>
-        By creating an account or accessing SkillTest_AI (Mavericks Execution Platform), you agree to these Terms of
+        By creating an account or accessing skilltest, you agree to these Terms of
         Service. If you are using the platform on behalf of an organization, you represent that you have authority to
         bind that organization.
       </p>
@@ -17,7 +17,7 @@ export default function TermsOfServicePage() {
       <ul>
         <li>You must be at least 16 years old (or the minimum legal age in your jurisdiction) to register.</li>
         <li>You are responsible for keeping your credentials and verification links confidential.</li>
-        <li>Trainer and administrator accounts may require organizational approval prior to activation.</li>
+        <li>Reviewer and administrator accounts may require organizational approval prior to activation.</li>
       </ul>
 
       <h2>2. Assessment Integrity &amp; Acceptable Use</h2>
@@ -41,7 +41,7 @@ export default function TermsOfServicePage() {
 
       <h2>5. Business Details &amp; Contact</h2>
       <p>
-        SkillTest_AI Technologies · Mavericks Execution Platform · Bengaluru, Karnataka, India. For legal inquiries,
+        skilltest · Bengaluru, Karnataka, India. For legal inquiries,
         contact <a href="mailto:legal@skilltest.ai" className="text-foreground underline">legal@skilltest.ai</a>.
       </p>
     </LegalPageShell>

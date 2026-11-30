@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { LegalPageShell } from '@/components/legal/legal-page-shell'
-import { CheckCircle2, AlertCircle } from 'lucide-react'
+import { CheckCircle, WarningCircle } from '@phosphor-icons/react'
 
 function UnsubscribeForm() {
   const searchParams = useSearchParams()
@@ -41,7 +41,7 @@ function UnsubscribeForm() {
 
       {done ? (
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5 flex items-start gap-3 text-foreground">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+          <CheckCircle weight="fill" className="w-5 h-5 text-[#3FB950] shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-semibold">Preferences updated</p>
             <p className="text-muted-foreground text-xs">
@@ -53,7 +53,7 @@ function UnsubscribeForm() {
         <form onSubmit={handleSubmit} className="space-y-4 max-w-md rounded-xl border border-border p-6 bg-card text-foreground">
           {error && (
             <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+              <WarningCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
@@ -74,7 +74,7 @@ function UnsubscribeForm() {
           <button
             type="submit"
             disabled={loading}
-            className="min-h-[42px] px-5 py-2 rounded-lg bg-foreground text-primary-foreground text-sm font-medium hover:bg-foreground/90 disabled:opacity-50"
+            className="min-h-[42px] px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
           >
             {loading ? 'Updating...' : 'Unsubscribe from non-essential emails'}
           </button>

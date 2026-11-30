@@ -1,13 +1,23 @@
 import { NextRequest } from 'next/server'
 import { ok, err, handleError, crypto_uuid } from '@/lib/skilltest/helpers'
-import { requireAuth, createSupabaseUser, issueVerifyToken } from '@/lib/skilltest/auth'
+import { requireAuth, createSupabaseUser, issueVerifyToken, isDevOtpBypass } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
-import { sendEmail } from '@/lib/skilltest/email'
-import { getSiteUrl } from '@/lib/security/env'
+import { sendReviewerWelcomeEmail, appUrl } from '@/lib/skilltest/notifications'
 import type { StProfile } from '@/lib/skilltest/db'
 
-function serializeReviewer(r: StProfile) {
-  return { id: r.id, first_name: r.first_name, last_name: r.last_name, email: r.email, active: r.active, email_verified: r.email_verified }
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function serializeReviewer(r: StProfile, assignedCount = 0) {
+  return {
+    id: r.id,
+    first_name: r.first_name,
+    last_name: r.last_name,
+    email: r.email,
+    phone: r.phone ?? null,
+    active: r.active,
+    email_verified: r.email_verified,
+    assigned_count: assignedCount,
+  }
 }
 
 // GET /api/skilltest/admin/reviewers
@@ -16,7 +26,17 @@ export async function GET(req: NextRequest) {
     const profile = await requireAuth(req)
     if (profile.role !== 'admin') return err('Admin access required', 403)
     const { data: revs } = await svc().from('st_profiles').select('*').eq('role', 'reviewer').order('created_at', { ascending: false })
-    return ok({ reviewers: (revs ?? []).map((r) => serializeReviewer(r as StProfile)) })
+
+    const counts: Record<string, number> = {}
+    const { data: links, error: linkErr } = await svc().from('st_reviewer_assignments').select('reviewer_id')
+    if (!linkErr) {
+      for (const l of links ?? []) {
+        const rid = (l as { reviewer_id: string }).reviewer_id
+        counts[rid] = (counts[rid] ?? 0) + 1
+      }
+    }
+
+    return ok({ reviewers: (revs ?? []).map((r) => serializeReviewer(r as StProfile, counts[(r as StProfile).id] ?? 0)) })
   } catch (e) { return handleError(e) }
 }
 
@@ -26,32 +46,39 @@ export async function POST(req: NextRequest) {
     const profile = await requireAuth(req)
     if (profile.role !== 'admin') return err('Admin access required', 403)
 
-    const { first_name, last_name, email: rawEmail } = await req.json()
-    if (!first_name || !last_name || !rawEmail) return err('first_name, last_name, email are required')
-    const email = rawEmail.trim().toLowerCase()
+    const body = await req.json()
+    const firstName = String(body?.first_name ?? '').trim().slice(0, 80)
+    const lastName = String(body?.last_name ?? '').trim().slice(0, 80)
+    const email = String(body?.email ?? '').trim().toLowerCase()
+    const phone = body?.phone ? String(body.phone).trim().slice(0, 30) : null
+    if (!firstName || !lastName || !email) return err('first_name, last_name, email are required')
+    if (!EMAIL_RE.test(email)) return err('Please enter a valid email address.')
 
     const { data: existing } = await svc().from('st_profiles').select('id').eq('email', email).maybeSingle()
     if (existing) return err('Email already exists', 409)
 
-    const sbId = await createSupabaseUser(email, { role: 'reviewer', first_name, last_name })
+    const sbId = await createSupabaseUser(email, { role: 'reviewer', first_name: firstName, last_name: lastName })
     const id = sbId ?? crypto_uuid()
 
-    const reviewer: Partial<StProfile> = {
-      id, email, role: 'reviewer', first_name: first_name.trim(), last_name: last_name.trim(),
-      onboarded: true, active: true, email_verified: false, skills: [],
+    const reviewer = {
+      id, email, role: 'reviewer' as const, first_name: firstName, last_name: lastName, phone,
+      onboarded: true, active: true, email_verified: false, skills: [] as string[],
     }
-    await svc().from('st_profiles').insert(reviewer)
+    const { error: insErr } = await svc().from('st_profiles').insert(reviewer)
+    if (insErr) return err(insErr.message, 500)
 
     const verifyToken = await issueVerifyToken(reviewer as StProfile)
-    const appUrl = getSiteUrl().replace(/\/$/, '')
-    const verifyUrl = `${appUrl}/login?verify_token=${verifyToken}`
+    const verifyUrl = `${appUrl('/login')}?verify_token=${encodeURIComponent(verifyToken)}`
 
-    await sendEmail({
-      toEmail: email,
-      subject: 'Your skilltest Reviewer account',
-      htmlBody: `<p>You were added as a skilltest Reviewer. <a href="${verifyUrl}">Verify Email &amp; Sign In</a></p>`,
+    const sent = await sendReviewerWelcomeEmail({ email, firstName, verifyUrl })
+    const devBypass = isDevOtpBypass()
+
+    return ok({
+      id,
+      email,
+      email_sent: sent,
+      warning: sent ? null : 'Reviewer was created but the congratulations email could not be delivered. Check the email settings.',
+      dev_verify_url: devBypass ? verifyUrl : null,
     })
-
-    return ok({ id, email, dev_verify_url: process.env.DEV_OTP_BYPASS === 'true' ? verifyUrl : null })
   } catch (e) { return handleError(e) }
 }

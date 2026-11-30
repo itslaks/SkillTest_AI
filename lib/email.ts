@@ -151,6 +151,7 @@ export interface SendEmailOptions {
   text?: string
   replyTo?: string
   headers?: Record<string, string>
+  attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>
   /** Defaults to SkillTest_AI sender if not set */
   from?: string
 }
@@ -233,6 +234,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<{ success: b
           html,
           replyTo,
           headers,
+          attachments: options.attachments,
         })
         rememberEmailSuccess('smtp')
         return { success: true }
@@ -275,6 +277,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<{ success: b
       html,
       replyTo,
       headers,
+      attachments: options.attachments,
     } as any)
     if (error) {
       rememberEmailFailure('resend', error.message)

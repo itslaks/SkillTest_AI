@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { ok, err, handleError } from '@/lib/skilltest/helpers'
-import { verifyOTP, verifySupabaseOTP } from '@/lib/skilltest/auth'
+import { verifyOTP } from '@/lib/skilltest/auth'
+import { issueSkilltestToken } from '@/lib/skilltest/token'
 import { svc } from '@/lib/skilltest/db'
 import type { StProfile } from '@/lib/skilltest/db'
 
@@ -13,25 +14,15 @@ export async function POST(req: NextRequest) {
   try {
     const { email: rawEmail, code } = await req.json()
     if (!rawEmail || !code) return err('email and code are required')
-    const email = rawEmail.trim().toLowerCase()
+    const email = String(rawEmail).trim().toLowerCase()
 
     const { data: profile } = await svc().from('st_profiles').select('*').eq('email', email).maybeSingle()
     if (!profile || !profile.email_verified || !profile.active) return err('Account not eligible for login', 403)
 
-    // Try our OTP store first
-    const matched = await verifyOTP(email, code.trim())
+    const matched = await verifyOTP(email, String(code).trim())
+    if (!matched) return err('Invalid or expired 6-digit code', 400)
 
-    if (matched) {
-      const access_token = `st_${Buffer.from(JSON.stringify({ id: profile.id, email, exp: Date.now() + 43200000 })).toString('base64url')}`
-      return ok({ access_token, profile: serializeProfile(profile as StProfile) })
-    }
-
-    // Fallback: Supabase OTP verify
-    const sbToken = await verifySupabaseOTP(email, code.trim())
-    if (sbToken) {
-      return ok({ access_token: sbToken, profile: serializeProfile(profile as StProfile) })
-    }
-
-    return err('Invalid or expired 6-digit code', 400)
+    const access_token = issueSkilltestToken({ id: profile.id, email, typ: 'access' })
+    return ok({ access_token, profile: serializeProfile(profile as StProfile) })
   } catch (e) { return handleError(e) }
 }

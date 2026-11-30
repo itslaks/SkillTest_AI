@@ -5,6 +5,8 @@ import { svc } from '@/lib/skilltest/db'
 import { callLLM, buildOptimizedContext, countTokens, estimateCostUsd } from '@/lib/skilltest/llm'
 import type { StPromptTurnLite, StCodeRevisionLite } from '@/lib/skilltest/llm'
 
+export const maxDuration = 60
+
 // POST /api/skilltest/sessions/[sessionId]/chat
 export async function POST(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   try {
@@ -19,6 +21,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     if (sErr || !session) return err('Session not found', 404)
     if (profile.role === 'candidate' && session.candidate_id !== profile.id) return err('Access denied', 403)
 
+    if (session.status === 'completed') return err('This session has already been submitted.', 409)
+    if (session.status === 'terminated') return err('This session was closed by an administrator.', 409)
+    if (session.status !== 'active') return err('The session has not started yet.', 409)
     if (session.ends_at && new Date() > new Date(session.ends_at)) {
       return err('Assessment timer expired. Please submit your session.', 403)
     }
@@ -26,7 +31,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       return err('Token budget exhausted. AI chat is locked; editor and test runner remain usable.', 402)
     }
 
-    const { prompt, current_code, language = 'python' } = await req.json()
+    const body = await req.json()
+    const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : ''
+    const current_code = typeof body?.current_code === 'string' ? body.current_code : ''
+    const language = typeof body?.language === 'string' ? body.language : 'python'
+    if (!prompt) return err('Write a prompt before sending.', 400)
+    if (prompt.length > 8000) return err('Prompt is too long. Please shorten it.', 400)
 
     const { data: ch } = await svc().from('st_challenges').select('*').eq('id', session.challenge_id).maybeSingle()
     const { data: turnsData } = await svc().from('st_prompt_turns').select('*').eq('session_id', sessionId).order('turn_index', { ascending: true })
@@ -36,6 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       turn_index: t.turn_index as number, user_prompt: t.user_prompt as string, ai_response: t.ai_response as string,
       total_tokens: t.total_tokens as number, test_pass_rate_after: t.test_pass_rate_after as number | null,
       warning_flag: t.warning_flag as boolean, warning_reason: t.warning_reason as string | null,
+      created_at: t.created_at as string | null,
     }))
     const revisions: StCodeRevisionLite[] = (revData ?? []).map((r: Record<string, unknown>) => ({
       code: r.code as string, revision_index: r.revision_index as number,
@@ -52,14 +63,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     let cTok: number
     let tTok: number
 
-    const llmRes = await callLLM({ purpose: 'candidate', systemPrompt: opt.systemPrompt, messages: opt.messages, maxTokens: 900, temperature: 0.2 })
+    let llmRes: Awaited<ReturnType<typeof callLLM>> = null
+    try {
+      llmRes = await callLLM({ purpose: 'candidate', systemPrompt: opt.systemPrompt, messages: opt.messages, maxTokens: 900, temperature: 0.2 })
+    } catch (llmErr) {
+      console.error('[chat] AI provider error:', llmErr instanceof Error ? llmErr.message : llmErr)
+      return err('The AI assistant is temporarily unavailable. No tokens were charged. Please try again in a moment.', 502)
+    }
 
     if (llmRes) {
       aiText = llmRes.text
-      pTok = llmRes.promptTokens
-      cTok = llmRes.completionTokens
-      tTok = llmRes.totalTokens
+      // Providers occasionally omit usage figures. Fall back to the local estimate so a turn is never free.
+      pTok = llmRes.promptTokens > 0 ? llmRes.promptTokens : countTokens(opt.systemPrompt) + opt.contextAfterTokens
+      cTok = llmRes.completionTokens > 0 ? llmRes.completionTokens : countTokens(aiText)
+      tTok = pTok + cTok
     } else {
+      // No AI key configured. The reference solution is only ever shown in an explicit demo mode.
+      const demoMode = process.env.AI_DEMO_FALLBACK === 'true' && process.env.NODE_ENV !== 'production'
+      if (!demoMode) {
+        return err('The AI assistant is not configured for this environment. Please contact your administrator.', 503)
+      }
       if (session.phase === 'bug_injected') {
         aiText = 'Check the boundary condition or return expression in your current function. Compare the failing test\'s expected output length/order against your loop exit.'
       } else {
@@ -75,7 +98,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     const cost = estimateCostUsd(pTok, cTok)
     const turnId = crypto_uuid()
 
-    await svc().from('st_prompt_turns').insert({
+    if (!aiText.trim()) {
+      return err('The AI assistant returned an empty answer. No tokens were charged. Please try again.', 502)
+    }
+
+    const { error: turnErr } = await svc().from('st_prompt_turns').insert({
       id: turnId,
       session_id: sessionId,
       turn_index: nextTurnIdx,
@@ -91,9 +118,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       warning_reason: opt.warningReason,
       is_summarized: opt.summarized,
     })
+    if (turnErr) {
+      console.error('[chat] could not store prompt turn:', turnErr.message)
+      return err('Your prompt could not be saved. No tokens were charged. Please try again.', 500)
+    }
 
-    const newTokensUsed = Math.min(session.token_budget, session.tokens_used + tTok)
-    await svc().from('st_sessions').update({ tokens_used: newTokensUsed }).eq('id', sessionId)
+    // Charge from the freshest stored value so two quick turns cannot overwrite each other.
+    const { data: fresh } = await svc().from('st_sessions').select('tokens_used').eq('id', sessionId).maybeSingle()
+    const baseUsed = Math.max(Number(session.tokens_used) || 0, Number(fresh?.tokens_used) || 0)
+    const newTokensUsed = Math.min(session.token_budget, baseUsed + tTok)
+    const { error: useErr } = await svc().from('st_sessions').update({ tokens_used: newTokensUsed }).eq('id', sessionId)
+    if (useErr) console.error('[chat] could not update tokens_used:', useErr.message)
 
     await svc().from('st_integrity_logs').insert({
       id: crypto_uuid(),

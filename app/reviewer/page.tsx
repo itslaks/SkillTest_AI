@@ -52,6 +52,8 @@ export default function ReviewerDashboardPage() {
   const [sortAsc, setSortAsc] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
     const p = getStoredProfile()
@@ -65,8 +67,9 @@ export default function ReviewerDashboardPage() {
     }
     setProfile(p)
     apiFetch<{ sessions: ReviewerSessionRow[] }>('/reviewer/sessions')
-      .then((res) => setSessions(res.sessions))
-      .catch(() => {})
+      .then((res) => setSessions(res.sessions ?? []))
+      .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : 'Could not load assessments.'))
+      .finally(() => setLoading(false))
   }, [router])
 
   const sorted = useMemo(() => {
@@ -99,15 +102,20 @@ export default function ReviewerDashboardPage() {
       if (!res.ok) throw new Error('Export failed')
       const disp = res.headers.get('content-disposition') || ''
       const match = disp.match(/filename="([^"]+)"/)
-      const filename = match?.[1] || `skilltest-results-${new Date().toISOString().slice(0, 10)}.csv`
+      const filename = match?.[1] || `skilltest-results-${new Date().toISOString().slice(0, 10)}.xlsx`
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
       a.download = filename
+      document.body.appendChild(a)
       a.click()
-      URL.revokeObjectURL(url)
+      a.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 2000)
       setToastMsg(`Exported ${filename}`)
+      window.setTimeout(() => setToastMsg(null), 5000)
+    } catch (e) {
+      setToastMsg(e instanceof Error ? e.message : 'Export failed')
       window.setTimeout(() => setToastMsg(null), 5000)
     } finally {
       setExporting(false)
@@ -138,7 +146,7 @@ export default function ReviewerDashboardPage() {
               Reviewer Dashboard
             </h1>
             <p className="text-[13px] text-[#9CA3AF]">
-              Evaluate candidate scorecards, prompt histories, token efficiency, and proctoring logs.
+              Review the candidates assigned to you: scorecards, prompt histories, token efficiency and proctoring logs.
             </p>
           </div>
           <button
@@ -229,6 +237,19 @@ export default function ReviewerDashboardPage() {
               </tr>
             </thead>
             <tbody>
+              {sorted.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="py-10 text-center text-[13px] text-[#9CA3AF]">
+                    {loading
+                      ? 'Loading assessments...'
+                      : loadError
+                        ? loadError
+                        : profile?.role === 'admin'
+                          ? 'No submitted assessments yet.'
+                          : 'No candidates are assigned to you yet. An admin assigns submitted assessments for review.'}
+                  </td>
+                </tr>
+              )}
               {sorted.map((s) => (
                 <tr key={s.session_id} className="st-table-row">
                   <td className="pr-4">

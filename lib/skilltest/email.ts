@@ -13,7 +13,7 @@ function appendComplianceFooter(html: string, toEmail: string): string {
   const unsubUrl = `${baseUrl}/unsubscribe?email=${encodeURIComponent(toEmail)}`
   const footer = `
     <div style="margin-top:24px;padding-top:14px;border-top:1px solid #e5e7eb;text-align:center;font-family:system-ui,sans-serif;font-size:11px;color:#6b7280;">
-      <p style="margin:0 0 6px;">SkillTest_AI · Mavericks Execution Platform</p>
+      <p style="margin:0 0 6px;">skilltest</p>
       <p style="margin:0;">
         <a href="${unsubUrl}" style="color:#4b5563;text-decoration:underline;">Unsubscribe or manage email preferences</a>
         &nbsp;·&nbsp;
@@ -31,8 +31,9 @@ export async function sendEmail(params: {
   subject: string
   htmlBody: string
   textBody?: string
+  attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>
 }): Promise<boolean> {
-  const { toEmail, subject, htmlBody, textBody } = params
+  const { toEmail, subject, htmlBody, textBody, attachments } = params
   const baseUrl = getSiteUrl().replace(/\/$/, '')
   const unsubUrl = `${baseUrl}/unsubscribe?email=${encodeURIComponent(toEmail)}`
 
@@ -54,6 +55,7 @@ export async function sendEmail(params: {
     subject,
     html,
     text,
+    attachments,
     headers: {
       'List-Unsubscribe': `<${unsubUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

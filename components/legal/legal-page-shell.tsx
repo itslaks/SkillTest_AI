@@ -1,6 +1,8 @@
+'use client'
+
 import React from 'react'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '@phosphor-icons/react'
 import { BrandLogo } from '@/components/brand/brand-logo'
 
 export function LegalPageShell({
@@ -43,7 +45,7 @@ export function LegalPageShell({
 
         <footer className="border-t border-border pt-8 mt-12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-muted-foreground">
           <div>
-            <p className="font-medium text-foreground">SkillTest_AI · Mavericks Execution Platform</p>
+            <p className="font-medium text-foreground">skilltest</p>
             <p>Operated by SkillTest_AI Technologies · Bengaluru, Karnataka, India · support@skilltest.ai</p>
           </div>
           <nav className="flex flex-wrap gap-4" aria-label="Legal navigation">

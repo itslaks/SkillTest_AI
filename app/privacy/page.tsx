@@ -8,7 +8,7 @@ export default function PrivacyPolicyPage() {
   return (
     <LegalPageShell title="Privacy Policy">
       <p>
-        SkillTest_AI (&ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;us&rdquo;) operates the Mavericks Execution Platform
+        SkillTest_AI (&ldquo;we&rdquo;, &ldquo;our&rdquo;, &ldquo;us&rdquo;) operates the skilltest platform
         for employee training, quiz assessments, and AI-assisted coding evaluations. This Privacy Policy explains what
         information we collect, how we use it, and the rights you have over your personal data.
       </p>

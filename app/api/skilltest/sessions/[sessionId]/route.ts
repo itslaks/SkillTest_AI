@@ -2,6 +2,9 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError, crypto_uuid } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
+import { SUPPORTED_LANGUAGES } from '@/lib/skilltest/sandbox'
+import { starterMap } from '@/lib/skilltest/starter'
+import { proctorLimits } from '@/lib/skilltest/proctor-report'
 
 // GET /api/skilltest/sessions/[sessionId]
 export async function GET(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -18,7 +21,36 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     const { data: revisions } = await svc().from('st_code_revisions').select('*').eq('session_id', sessionId).order('revision_index', { ascending: true })
     const { data: latestRun } = await svc().from('st_test_runs').select('*').eq('session_id', sessionId).eq('scope', 'public').order('created_at', { ascending: false }).limit(1).maybeSingle()
 
+    // Question switcher: every open assessment assigned to this candidate (plus the current one)
+    let questions: Array<{ challenge_id: string; title: string; difficulty: string | null; current: boolean; disabled: boolean }> = []
+    try {
+      const { data: asgRows } = await svc()
+        .from('st_assignments')
+        .select('*')
+        .eq('candidate_id', session.candidate_id)
+        .in('status', ['assigned', 'in_progress'])
+      const openRows = (asgRows ?? []) as Array<Record<string, unknown>>
+      const ids = Array.from(new Set<string>([String(session.challenge_id), ...openRows.map((r) => String(r.challenge_id))]))
+      const { data: chRows } = await svc().from('st_challenges').select('id,title,difficulty').in('id', ids)
+      const byId = new Map<string, { title: string; difficulty: string | null }>()
+      for (const row of (chRows ?? []) as Array<Record<string, unknown>>) {
+        byId.set(String(row.id), { title: String(row.title ?? 'Untitled'), difficulty: (row.difficulty as string | null) ?? null })
+      }
+      questions = ids
+        .filter((id) => byId.has(id))
+        .map((id) => ({
+          challenge_id: id,
+          title: byId.get(id)!.title,
+          difficulty: byId.get(id)!.difficulty,
+          current: id === String(session.challenge_id),
+          disabled: openRows.some((r) => String(r.challenge_id) === id && r.disabled === true),
+        }))
+    } catch {
+      questions = []
+    }
+
     return ok({
+      questions,
       session: {
         id: session.id,
         status: session.status,
@@ -35,11 +67,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       challenge: ch ? {
         id: ch.id, slug: ch.slug, title: ch.title, difficulty: ch.difficulty, statement: ch.statement,
         constraints: ch.constraints ?? [],
-        languages: Array.from(new Set([
-          ...(ch.languages ?? []),
-          'python', 'c', 'cpp', 'java', 'javascript', 'typescript', 'scala', 'go', 'rust', 'csharp', 'kotlin', 'swift', 'ruby', 'php',
-        ])),
-        starter_code: ch.starter_code ?? {},
+        languages: SUPPORTED_LANGUAGES,
+        starter_code: starterMap(ch.starter_code),
         sample_io: ch.sample_io ?? [], time_limit_minutes: ch.time_limit_minutes, token_budget: ch.token_budget,
       } : null,
       turns: (turns ?? []).map((t: Record<string, unknown>) => ({
@@ -62,6 +91,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
         proctor_confirm_frames: Number(process.env.NEXT_PUBLIC_PROCTOR_CONFIRM_FRAMES ?? 5),
         token_amber_percent: Number(process.env.NEXT_PUBLIC_TOKEN_AMBER_PERCENT ?? 70),
         token_red_percent: Number(process.env.NEXT_PUBLIC_TOKEN_RED_PERCENT ?? 90),
+        proctoring_enabled: (session.state_snapshot as Record<string, unknown> | null)?.proctoring_enabled !== false,
+        proctor_violation_limit: proctorLimits().violationLimit,
       },
     })
   } catch (e) { return handleError(e) }

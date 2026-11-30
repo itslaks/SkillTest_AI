@@ -1,11 +1,13 @@
 /**
  * lib/skilltest/auth.ts
- * JWT verification + OTP store for Next.js API routes.
- * We use a Supabase JWT (access_token) for session auth.
- * OTP store: since Next.js is serverless (no memory), we store OTPs in a Supabase table.
+ * Signed-token verification + OTP store for Next.js API routes.
+ * Sessions use HMAC-signed st_ tokens (lib/skilltest/token.ts).
+ * OTP store: since Next.js is serverless (no memory), OTP hashes live in the st_otp_store table.
  */
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import type { StProfile } from './db'
+import { issueSkilltestToken, verifySkilltestToken } from './token'
 
 export function getServiceClient() {
   return createClient(
@@ -26,35 +28,12 @@ export function extractToken(req: Request): string | null {
 export async function verifyToken(token: string): Promise<StProfile | null> {
   const db = getServiceClient()
 
-  // Custom st_ token check
-  if (token.startsWith('st_')) {
-    try {
-      const payload = JSON.parse(Buffer.from(token.slice(3), 'base64url').toString())
-      if (payload.exp && Date.now() > payload.exp) return null
-      if (payload.id) {
-        const { data: profile } = await db
-          .from('st_profiles')
-          .select('*')
-          .eq('id', payload.id)
-          .maybeSingle()
-        if (profile) return profile as StProfile
-      }
-    } catch {}
-  }
-
-  // Supabase Auth token check
-  try {
-    const { data, error } = await db.auth.getUser(token)
-    if (!error && data?.user?.id) {
-      const { data: profile } = await db
-        .from('st_profiles')
-        .select('*')
-        .eq('id', data.user.id)
-        .maybeSingle()
-      if (profile) return profile as StProfile
-    }
-  } catch {}
-
+  // Signed st_ access token (HMAC). Unsigned, expired or tampered tokens are rejected.
+  if (!token.startsWith('st_')) return null
+  const payload = verifySkilltestToken(token, 'access')
+  if (!payload) return null
+  const { data: profile } = await db.from('st_profiles').select('*').eq('id', payload.id).maybeSingle()
+  if (profile && String(profile.email).toLowerCase() === payload.email) return profile as StProfile
   return null
 }
 
@@ -84,28 +63,49 @@ export class AuthError extends Error {
   }
 }
 
-/** Issue a simple signed-like token using Supabase admin — creates a user link token */
+/** Signed email-verification token (48h). Confirmed via /api/skilltest/auth/confirm-email. */
 export async function issueVerifyToken(profile: StProfile): Promise<string> {
-  const db = getServiceClient()
-  // Generate a Supabase magic link to get a valid JWT
-  const { data, error } = await db.auth.admin.generateLink({
-    type: 'magiclink',
-    email: profile.email,
-  })
-  if (error || !data?.properties?.hashed_token) {
-    // Fallback: encode profile id as a simple token for email verification
-    return Buffer.from(JSON.stringify({ id: profile.id, email: profile.email, exp: Date.now() + 86400000 })).toString('base64url')
-  }
-  return data.properties.hashed_token
+  return issueSkilltestToken({ id: profile.id, email: profile.email, typ: 'verify' })
 }
 
-/** OTP store via Supabase table st_otp_store (created in migration) */
+/** OTP store via Supabase table st_otp_store (created in migration). */
 const OTP_TABLE = 'st_otp_store'
+const OTP_MAX_ATTEMPTS = 5
+const OTP_RESEND_COOLDOWN_MS = 30 * 1000
 
+function hashOtp(email: string, code: string): string {
+  return createHash('sha256').update(`${email.trim().toLowerCase()}:${code}`).digest('hex')
+}
+
+/** Cryptographically secure 6-digit code. */
+export function generateOtpCode(): string {
+  return String(randomInt(0, 1000000)).padStart(6, '0')
+}
+
+/** True only for local development; never honoured in production builds. */
+export function isDevOtpBypass(): boolean {
+  return process.env.DEV_OTP_BYPASS === 'true' && process.env.NODE_ENV !== 'production'
+}
+
+/** Seconds the caller must still wait before another code may be requested (0 when allowed). */
+export async function otpCooldownSeconds(email: string): Promise<number> {
+  const db = getServiceClient()
+  const { data } = await db.from(OTP_TABLE).select('created_at').eq('email', email).maybeSingle()
+  if (!data?.created_at) return 0
+  const elapsed = Date.now() - new Date(data.created_at).getTime()
+  if (elapsed >= OTP_RESEND_COOLDOWN_MS) return 0
+  return Math.ceil((OTP_RESEND_COOLDOWN_MS - elapsed) / 1000)
+}
+
+/** Stored as v2:<sha256>:<failed attempts> so no schema change is required. */
 export async function storeOTP(email: string, code: string, ttlMinutes = 10): Promise<void> {
   const db = getServiceClient()
   const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString()
-  await db.from(OTP_TABLE).upsert({ email, code, expires_at: expiresAt }, { onConflict: 'email' })
+  const { error } = await db.from(OTP_TABLE).upsert(
+    { email, code: `v2:${hashOtp(email, code)}:0`, expires_at: expiresAt, created_at: new Date().toISOString() },
+    { onConflict: 'email' },
+  )
+  if (error) throw new Error(`Could not store verification code: ${error.message}`)
 }
 
 export async function verifyOTP(email: string, code: string): Promise<boolean> {
@@ -116,7 +116,26 @@ export async function verifyOTP(email: string, code: string): Promise<boolean> {
     await db.from(OTP_TABLE).delete().eq('email', email)
     return false
   }
-  const match = data.code === code
+
+  const stored = String(data.code ?? '')
+  let match = false
+  if (stored.startsWith('v2:')) {
+    const parts = stored.split(':')
+    const digest = parts[1] ?? ''
+    const attempts = Number(parts[2] ?? 0)
+    if (attempts >= OTP_MAX_ATTEMPTS) {
+      await db.from(OTP_TABLE).delete().eq('email', email)
+      return false
+    }
+    const candidate = hashOtp(email, code)
+    match = digest.length === candidate.length && timingSafeEqual(Buffer.from(digest), Buffer.from(candidate))
+    if (!match) {
+      await db.from(OTP_TABLE).update({ code: `v2:${digest}:${attempts + 1}` }).eq('email', email)
+    }
+  } else {
+    match = stored === code
+  }
+
   if (match) await db.from(OTP_TABLE).delete().eq('email', email)
   return match
 }
@@ -137,18 +156,4 @@ export async function createSupabaseUser(email: string, metadata: Record<string,
 export async function confirmSupabaseEmail(userId: string): Promise<void> {
   const db = getServiceClient()
   await db.auth.admin.updateUserById(userId, { email_confirm: true })
-}
-
-/** Send Supabase OTP as fallback */
-export async function sendSupabaseOTP(email: string): Promise<void> {
-  const db = getServiceClient()
-  await db.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
-}
-
-/** Verify Supabase OTP */
-export async function verifySupabaseOTP(email: string, token: string): Promise<string | null> {
-  const db = getServiceClient()
-  const { data, error } = await db.auth.verifyOtp({ email, token, type: 'email' })
-  if (error || !data?.session) return null
-  return data.session.access_token
 }

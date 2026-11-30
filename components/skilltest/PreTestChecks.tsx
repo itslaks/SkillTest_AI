@@ -11,7 +11,7 @@ import {
 type CheckStep = 'consent' | 'permissions' | 'mic' | 'background' | 'ready'
 
 export interface PreTestReadyPayload {
-  stream: MediaStream
+  stream: MediaStream | null
   referenceCapture?: ReferenceFaceCapture
 }
 
@@ -19,11 +19,13 @@ export function PreTestChecks({
   challengeTitle,
   durationMinutes,
   tokenBudget,
+  proctoringEnabled = true,
   onReady,
 }: {
   challengeTitle: string
   durationMinutes: number
   tokenBudget: number
+  proctoringEnabled?: boolean
   onReady: (payload: PreTestReadyPayload) => void
 }) {
   const [step, setStep] = useState<CheckStep>('consent')
@@ -153,7 +155,7 @@ export function PreTestChecks({
   }
 
   async function enterFullscreenAndStart() {
-    if (!stream) return
+    if (proctoringEnabled && !stream) return
     try {
       if (document.documentElement.requestFullscreen) {
         await document.documentElement.requestFullscreen()
@@ -161,7 +163,7 @@ export function PreTestChecks({
     } catch {
       // Browser may block fullscreen if gesture expired; continue
     }
-    onReady({ stream, referenceCapture })
+    onReady({ stream: proctoringEnabled ? stream : null, referenceCapture })
   }
 
   return (
@@ -189,11 +191,20 @@ export function PreTestChecks({
                 <ShieldCheck size={16} weight="regular" className="text-[#3FB950]" />
                 <span>Proctoring &amp; Recording Notice</span>
               </div>
-              <p>
-                This session uses the same integrity monitoring as SkillTest_AI quizzes: webcam face &amp; gaze checks,
-                microphone audio verification, tab/window focus, and copy/paste monitoring. Critical repeated
-                violations will auto-submit your session for reviewer inspection.
-              </p>
+              {proctoringEnabled ? (
+                <p>
+                  This assessment is proctored. Your webcam and microphone are recorded for the whole session, and the
+                  platform checks that only you are in frame, that no phone or other device is visible, that you stay
+                  in fullscreen without switching tabs, and that your eyes are not away from the screen for more than a
+                  few seconds. Copying and pasting between the AI assistant and the editor is allowed. Repeated serious
+                  violations submit your session automatically for reviewer inspection.
+                </p>
+              ) : (
+                <p>
+                  Proctoring is switched off for this assessment. The session runs in fullscreen and your prompts, code
+                  and test runs are still recorded for the reviewer.
+                </p>
+              )}
             </div>
             <label className="flex items-center gap-2.5 text-[13px] text-[#F3F4F6] cursor-pointer min-h-[44px]">
               <input
@@ -202,16 +213,31 @@ export function PreTestChecks({
                 onChange={(e) => setConsentAccepted(e.target.checked)}
                 className="w-4 h-4 accent-[#2EA043]"
               />
-              <span>I understand and consent to session recording and AI proctoring.</span>
+              <span>
+                {proctoringEnabled
+                  ? 'I understand and consent to session recording and AI proctoring.'
+                  : 'I understand that my activity in this assessment is recorded.'}
+              </span>
             </label>
-            <button
-              type="button"
-              disabled={!consentAccepted}
-              onClick={() => setStep('permissions')}
-              className="st-btn st-btn-primary w-full"
-            >
-              Continue to device checks
-            </button>
+            {proctoringEnabled ? (
+              <button
+                type="button"
+                disabled={!consentAccepted}
+                onClick={() => setStep('permissions')}
+                className="st-btn st-btn-primary w-full"
+              >
+                Continue to device checks
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!consentAccepted}
+                onClick={enterFullscreenAndStart}
+                className="st-btn st-btn-primary w-full"
+              >
+                Enter fullscreen &amp; start
+              </button>
+            )}
           </div>
         )}
 
