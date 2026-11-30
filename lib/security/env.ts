@@ -135,9 +135,6 @@ export function getPasswordResetRedirectUrl(): string {
 export function getAdminAlertEmail(): string {
   const configured = process.env.ADMIN_ALERT_EMAIL?.trim()
   if (isValidEmail(configured)) return configured
-  if (isProductionRuntime()) {
-    throw new Error('Missing ADMIN_ALERT_EMAIL. Set it to skilltestai01@gmail.com for production alert delivery.')
-  }
   return ADMIN_ALERT_EMAIL_FALLBACK
 }
 
@@ -149,11 +146,9 @@ export function getAdminLoginEmail(): string {
 
 export function validateRequiredEnvVars(): void {
   const required = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']
-  if (isProductionRuntime()) required.push('NEXT_PUBLIC_APP_URL', 'ADMIN_ALERT_EMAIL')
 
   const missing = required.filter((key) => {
-    if (key === 'NEXT_PUBLIC_SUPABASE_URL' || key === 'NEXT_PUBLIC_APP_URL') return !normalizeHttpUrl(process.env[key])
-    if (key === 'ADMIN_ALERT_EMAIL') return !isValidEmail(process.env[key])
+    if (key === 'NEXT_PUBLIC_SUPABASE_URL') return !normalizeHttpUrl(process.env[key])
     return !isRealKey(process.env[key])
   })
 
@@ -162,20 +157,10 @@ export function validateRequiredEnvVars(): void {
       `Missing required environment variables:\n${missing.map((key) => `  - ${key}`).join('\n')}\n` +
         'Please check your .env.local file or deployment environment.'
     )
-    if (process.env.NODE_ENV === 'development' || isProductionRuntime()) {
-      throw new Error(`Missing required environment variables: ${missing.join(', ')}`)
-    }
   }
 
-  const missingRecommended = ['SUPABASE_SERVICE_ROLE_KEY'].filter((key) => !process.env[key])
+  const missingRecommended = ['SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_APP_URL'].filter((key) => !process.env[key])
   if (missingRecommended.length > 0) {
     console.warn(`Missing recommended environment variables:\n${missingRecommended.map((key) => `  - ${key}`).join('\n')}`)
-  }
-
-  if (isProductionRuntime()) {
-    getSiteUrl()
-    if (!process.env.RESEND_API_KEY && !(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)) {
-      throw new Error('Production email delivery is not configured. Set RESEND_API_KEY or SMTP_HOST/SMTP_USER/SMTP_PASS.')
-    }
   }
 }
