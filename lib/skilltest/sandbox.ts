@@ -746,11 +746,11 @@ async function runLocal(lang: SandboxLanguage, script: string, timeoutMs: number
 }
 
 async function runJudge0(lang: SandboxLanguage, script: string, timeoutMs: number): Promise<RunOutput> {
-  const base = (process.env.JUDGE0_URL || '').replace(/\/$/, '')
-  if (!base) throw new Error('JUDGE0_URL is not configured')
+  const base = (process.env.JUDGE0_URL || 'https://ce.judge0.com').replace(/\/$/, '')
+  const isDefaultCe = base === 'https://ce.judge0.com'
   const languageId = lang === 'python'
-    ? Number(process.env.JUDGE0_PYTHON_LANGUAGE_ID || 92)
-    : Number(process.env.JUDGE0_JS_LANGUAGE_ID || 93)
+    ? Number(process.env.JUDGE0_PYTHON_LANGUAGE_ID || (isDefaultCe ? 71 : 92))
+    : Number(process.env.JUDGE0_JS_LANGUAGE_ID || (isDefaultCe ? 63 : 93))
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (process.env.JUDGE0_API_KEY) {
@@ -814,7 +814,7 @@ async function runPiston(lang: SandboxLanguage, script: string, timeoutMs: numbe
 
 async function runWandbox(lang: SandboxLanguage, script: string, timeoutMs: number): Promise<RunOutput> {
   const compiler = lang === 'python'
-    ? process.env.WANDBOX_PYTHON_COMPILER || 'cpython-3.12.7'
+    ? process.env.WANDBOX_PYTHON_COMPILER || 'cpython-3.13.18'
     : process.env.WANDBOX_NODE_COMPILER || 'nodejs-20.17.0'
   const res = await fetch(process.env.WANDBOX_URL || 'https://wandbox.org/api/compile.json', {
     method: 'POST',
@@ -837,7 +837,7 @@ function runnerEnabled(name: RunnerName): boolean {
     case 'local':
       return process.env.SANDBOX_ALLOW_LOCAL === 'true' && process.env.NODE_ENV !== 'production'
     case 'judge0':
-      return Boolean(process.env.JUDGE0_URL)
+      return process.env.SANDBOX_DISABLE_JUDGE0 !== 'true'
     case 'piston':
       return Boolean(process.env.PISTON_URL)
     case 'wandbox':
