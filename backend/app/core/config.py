@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     HIGH_CONSUMPTION_MULTIPLIER: float = 2.0
     SIMILARITY_THRESHOLD: float = 0.85
     DEBUG_TOKEN_PENALTY_PERCENT: int = 30
-    PASS_THRESHOLD: int = 60
+    PASS_THRESHOLD: int = 70
     DEFAULT_TIME_LIMIT_MINUTES: int = 30
 
     @property

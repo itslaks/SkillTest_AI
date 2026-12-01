@@ -48,7 +48,7 @@ export function SkilltestShell({
         >
           Skip to main content
         </a>
-        <header className="st-safe-top sticky top-0 z-30 h-14 border-b border-zinc-200 bg-white/95 backdrop-blur-md px-4 md:px-6 flex items-center justify-between gap-4">
+        <header className="st-safe-top sticky top-0 z-30 h-14 border-b border-slate-200 bg-white/95 backdrop-blur-md px-4 md:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link
               href={
@@ -60,10 +60,10 @@ export function SkilltestShell({
                       ? '/candidate'
                       : '/login'
               }
-              className="flex items-center gap-2.5 min-h-[44px] text-zinc-900 font-semibold tracking-tight text-[15px]"
+              className="flex items-center gap-2.5 min-h-[40px] text-slate-900 font-semibold tracking-tight text-[15px]"
             >
-              <span className="inline-flex items-center justify-center w-7 h-7 rounded-[8px] bg-emerald-600 text-white shadow-sm">
-                <TerminalWindow size={16} weight="bold" />
+              <span className="inline-flex items-center justify-center w-7 h-7 rounded-[7px] bg-[#15803D] text-white">
+                <TerminalWindow size={15} weight="bold" />
               </span>
               <span>SkillTest_AI</span>
             </Link>
@@ -76,10 +76,10 @@ export function SkilltestShell({
                     <Link
                       key={link.href}
                       href={link.href}
-                      className={`px-3.5 min-h-[40px] flex items-center text-[13px] rounded-[8px] transition-colors ${
+                      className={`px-3 min-h-[34px] flex items-center text-[13px] rounded-[7px] transition-colors ${
                         active
-                          ? 'bg-emerald-600 text-white font-semibold shadow-sm'
-                          : 'text-zinc-600 hover:text-emerald-700 hover:bg-emerald-50'
+                          ? 'bg-green-50 text-[#14532D] border border-green-200 font-semibold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                       }`}
                     >
                       {link.label}
@@ -134,7 +134,7 @@ export function SkilltestShell({
 
         {sidebar.length > 0 && (
           <nav
-            className="md:hidden flex items-center gap-1 overflow-x-auto border-b border-emerald-950/80 bg-[#091812] px-3 py-2"
+            className="md:hidden flex items-center gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2"
             aria-label="Section"
           >
             {sidebar.map((item) => {
@@ -143,10 +143,10 @@ export function SkilltestShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`shrink-0 px-3 min-h-[40px] flex items-center gap-2 text-[13px] rounded-[8px] font-medium transition-colors ${
+                  className={`shrink-0 px-3 min-h-[36px] flex items-center gap-2 text-[13px] rounded-[7px] transition-colors ${
                     active
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-emerald-100/75 hover:text-white hover:bg-emerald-900/40'
+                      ? 'bg-green-50 text-[#14532D] border border-green-200 font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
                   {item.icon}
@@ -159,8 +159,8 @@ export function SkilltestShell({
 
         <div className="flex flex-1 w-full max-w-[1600px] mx-auto">
           {sidebar.length > 0 && (
-            <aside className="hidden md:block w-[220px] shrink-0 border-r border-emerald-950/80 bg-[#091812]">
-              <nav className="sticky top-14 flex flex-col gap-1.5 p-3" aria-label="Section">
+            <aside className="hidden md:block w-[224px] shrink-0 border-r border-slate-200 bg-white">
+              <nav className="sticky top-14 flex flex-col gap-1 p-3" aria-label="Section">
                 {sidebar.map((item) => {
                   const active = isActive(item.href)
                   return (
@@ -168,13 +168,13 @@ export function SkilltestShell({
                       key={item.href}
                       href={item.href}
                       aria-current={active ? 'page' : undefined}
-                      className={`px-3 min-h-[40px] flex items-center gap-2.5 text-[13px] rounded-[8px] font-medium transition-all ${
+                      className={`px-3 min-h-[38px] flex items-center gap-2.5 text-[13px] rounded-[7px] transition-colors ${
                         active
-                          ? 'bg-emerald-600 text-white shadow-sm border border-emerald-500'
-                          : 'text-emerald-100/75 hover:text-white hover:bg-emerald-900/40 border border-transparent'
+                          ? 'bg-green-50/90 text-[#14532D] font-semibold border border-green-200/80'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent'
                       }`}
                     >
-                      {item.icon}
+                      <span className={active ? 'text-[#15803D]' : 'text-slate-400'}>{item.icon}</span>
                       <span>{item.label}</span>
                     </Link>
                   )

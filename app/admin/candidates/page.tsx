@@ -119,7 +119,8 @@ export default function AdminCandidatesPage() {
 
   // Assign modal
   const [assignOpen, setAssignOpen] = useState(false)
-  const [assignChallenge, setAssignChallenge] = useState('')
+  const [assignChallenges, setAssignChallenges] = useState<string[]>([])
+  const [challengeSearch, setChallengeSearch] = useState('')
   const [assignSkill, setAssignSkill] = useState('')
   const [assignScheduled, setAssignScheduled] = useState('')
   const [assignDue, setAssignDue] = useState('')
@@ -145,8 +146,9 @@ export default function AdminCandidatesPage() {
     const [c, ch, a, r] = results
     if (c.status === 'fulfilled') setCandidates(c.value.candidates ?? [])
     if (ch.status === 'fulfilled') {
-      setChallenges(ch.value.challenges ?? [])
-      setAssignChallenge((prev) => prev || ch.value.challenges?.[0]?.id || '')
+      const list = ch.value.challenges ?? []
+      setChallenges(list)
+      setAssignChallenges((prev) => (prev.length > 0 ? prev : list[0]?.id ? [list[0].id] : []))
     }
     if (a.status === 'fulfilled') setAssignments(a.value.assignments ?? [])
     if (r.status === 'fulfilled') setReviewers(r.value.reviewers ?? [])
@@ -180,7 +182,12 @@ export default function AdminCandidatesPage() {
     return assignments.filter((a) => `${a.candidate_name} ${a.candidate_email} ${a.cid} ${a.challenge_title}`.toLowerCase().includes(q))
   }, [assignments, search])
 
-  const selectedChallenge = challenges.find((c) => c.id === assignChallenge) ?? null
+  const selectedChallenge = assignChallenges.length === 1 ? (challenges.find((c) => c.id === assignChallenges[0]) ?? null) : null
+  const filteredChallenges = useMemo(() => {
+    const q = challengeSearch.trim().toLowerCase()
+    if (!q) return challenges
+    return challenges.filter((c) => `${c.title} ${c.difficulty}`.toLowerCase().includes(q))
+  }, [challenges, challengeSearch])
   const skillMatches = useMemo(() => {
     const s = assignSkill.trim().toLowerCase()
     if (!s) return 0
@@ -231,6 +238,8 @@ export default function AdminCandidatesPage() {
 
   function openAssign(ids: string[]) {
     setSelected(ids)
+    setChallengeSearch('')
+    setAssignChallenges((prev) => (prev.length > 0 ? prev : challenges[0]?.id ? [challenges[0].id] : []))
     setAssignSkill('')
     setAssignScheduled('')
     setAssignDue('')
@@ -243,8 +252,8 @@ export default function AdminCandidatesPage() {
   async function submitAssign(e: React.FormEvent) {
     e.preventDefault()
     setAssignError(null)
-    if (!assignChallenge) {
-      setAssignError('Choose a question.')
+    if (assignChallenges.length === 0) {
+      setAssignError('Choose at least one coding question.')
       return
     }
     if (selected.length === 0 && !assignSkill.trim()) {
@@ -257,10 +266,10 @@ export default function AdminCandidatesPage() {
     }
     setAssignBusy(true)
     try {
-      const res = await apiFetch<{ assigned_count: number; emailed_count: number; email_failed: string[]; skipped: unknown[] }>('/admin/assignments', {
+      const res = await apiFetch<{ assigned_count: number; challenge_count?: number; skipped: unknown[] }>('/admin/assignments', {
         method: 'POST',
         body: JSON.stringify({
-          challenge_id: assignChallenge,
+          challenge_ids: assignChallenges,
           candidate_ids: selected,
           skill: selected.length === 0 ? assignSkill.trim() : undefined,
           scheduled_at: assignScheduled ? new Date(assignScheduled).toISOString() : null,
@@ -271,9 +280,8 @@ export default function AdminCandidatesPage() {
       })
       setAssignOpen(false)
       setSelected([])
-      const skippedText = res.skipped?.length ? ` ${res.skipped.length} already had this test.` : ''
-      const emailedText = res.emailed_count > 0 ? ` (${res.emailed_count} notified by email)` : ''
-      flash(`Assigned to ${res.assigned_count} candidate(s)${emailedText}.${skippedText}`)
+      const skippedText = res.skipped?.length ? ` ${res.skipped.length} already assigned.` : ''
+      flash(`Created ${res.assigned_count} test assignment(s) across ${res.challenge_count ?? assignChallenges.length} question(s).${skippedText}`)
       setTab('assignments')
       await loadAll()
     } catch (err) {
@@ -355,7 +363,7 @@ export default function AdminCandidatesPage() {
         )}
 
         <div className="flex flex-col md:flex-row md:items-center gap-3 justify-between">
-          <div className="flex gap-1" role="tablist">
+          <div className="inline-flex p-1 rounded-lg bg-slate-100 border border-slate-200/80" role="tablist">
             {(['candidates', 'assignments'] as Tab[]).map((t) => (
               <button
                 key={t}
@@ -363,8 +371,8 @@ export default function AdminCandidatesPage() {
                 role="tab"
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
-                className={`px-4 min-h-[40px] text-[13px] rounded-[8px] border font-medium transition-colors ${
-                  tab === t ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-zinc-600 border-zinc-200 hover:text-zinc-900'
+                className={`px-3.5 min-h-[34px] text-[13px] rounded-md font-medium transition-all ${
+                  tab === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {t === 'candidates' ? `Candidates (${candidates.length})` : `Tests and activity (${assignments.length})`}
@@ -600,18 +608,56 @@ export default function AdminCandidatesPage() {
               </div>
             )}
             <div className="space-y-1.5">
-              <label className="block text-[12px] text-zinc-600">Question</label>
-              <select
-                value={assignChallenge}
-                onChange={(e) => setAssignChallenge(e.target.value)}
+              <div className="flex items-center justify-between">
+                <label className="text-[12px] font-medium text-zinc-700">
+                  Coding Questions ({assignChallenges.length} selected)
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAssignChallenges(
+                      assignChallenges.length === filteredChallenges.length
+                        ? []
+                        : filteredChallenges.map((c) => c.id),
+                    )
+                  }
+                  className="text-[12px] font-semibold text-green-700 hover:underline"
+                >
+                  {assignChallenges.length === filteredChallenges.length ? 'Clear all' : 'Select all'}
+                </button>
+              </div>
+              <input
+                value={challengeSearch}
+                onChange={(e) => setChallengeSearch(e.target.value)}
+                placeholder="Filter questions by title or difficulty..."
                 className="st-input"
-              >
-                {challenges.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title} ({c.difficulty}, {c.token_budget.toLocaleString()} tokens)
-                  </option>
-                ))}
-              </select>
+              />
+              <div className="max-h-[170px] overflow-y-auto border border-zinc-200 rounded-[8px] divide-y divide-zinc-100 bg-white">
+                {filteredChallenges.length === 0 ? (
+                  <p className="p-3 text-[12px] text-zinc-500">No coding questions match.</p>
+                ) : (
+                  filteredChallenges.map((c) => {
+                    const checked = assignChallenges.includes(c.id)
+                    return (
+                      <label key={c.id} className="flex items-center gap-2.5 px-3 py-2 text-[13px] cursor-pointer hover:bg-zinc-50">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setAssignChallenges((prev) =>
+                              prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id],
+                            )
+                          }
+                          className="accent-green-700"
+                        />
+                        <span className="flex-1 truncate font-medium text-zinc-900">{c.title}</span>
+                        <span className="st-mono text-[11px] uppercase px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600">{c.difficulty}</span>
+                        <span className="st-num text-[11px] text-zinc-500">{c.token_budget.toLocaleString()} tok</span>
+                      </label>
+                    )
+                  })
+                )}
+              </div>
             </div>
 
             <div className="space-y-1.5">

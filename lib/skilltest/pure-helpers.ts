@@ -24,6 +24,14 @@ export function normalizeQuizDifficulty(
   return VALID_DIFFICULTIES.has(s) ? (s as QuizQuestionDraft['difficulty']) : fallback
 }
 
+export const MIN_PASS_THRESHOLD = 70
+
+export function resolvePassThreshold(raw?: unknown): number {
+  const n = Number(raw ?? MIN_PASS_THRESHOLD)
+  if (!Number.isFinite(n) || n <= 0) return MIN_PASS_THRESHOLD
+  return Math.max(MIN_PASS_THRESHOLD, n)
+}
+
 export function evaluateAssessmentPass(args: {
   totalScore: number
   passThreshold?: number
@@ -31,7 +39,7 @@ export function evaluateAssessmentPass(args: {
   preBugTotal: number
   minTestPassRatio?: number
 }): boolean {
-  const threshold = args.passThreshold ?? 60
+  const threshold = Math.max(MIN_PASS_THRESHOLD, args.passThreshold ?? MIN_PASS_THRESHOLD)
   const minRatio = args.minTestPassRatio ?? 0.6
   const tcRatio = args.preBugTotal > 0 ? args.preBugPassed / args.preBugTotal : 0
   const testsPassedRequirement =

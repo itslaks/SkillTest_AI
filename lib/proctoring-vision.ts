@@ -130,11 +130,11 @@ const COOLDOWN_MS: Record<string, number> = {
 // Tuned to be lenient: the platform should not punish candidates for ordinary behaviour.
 const FACE_SCORE_THRESHOLD   = 0.5
 const PERSON_SCORE_THRESHOLD = 0.6
-const PHONE_SCORE_THRESHOLD  = 0.25
-const REMOTE_AS_PHONE_SCORE_THRESHOLD = 0.34
+const PHONE_SCORE_THRESHOLD  = 0.22
+const REMOTE_AS_PHONE_SCORE_THRESHOLD = 0.25
 const DEVICE_SCORE_THRESHOLD = 0.65
 const BOOK_SCORE_THRESHOLD   = 0.5
-const OBJECT_MIN_SCORE       = 0.22
+const OBJECT_MIN_SCORE       = 0.20
 
 // ── Pre-check face validation thresholds ─────────────────────────────────────
 // These apply only during the pre-check (validateCameraFrameForProctoring),
@@ -1082,13 +1082,14 @@ export async function loadProctoringModels(): Promise<ProctoringModelLoadResult>
       const faceLandmarksRuntime = faceLandmarksDetection as any
       const cocoSsdRuntime = cocoSsd as any
 
-      // Load landmark & object models in parallel while reusing the already-loaded faceDetector
+      // Load landmark & object models in parallel while reusing the already-loaded faceDetector.
+      // Prefer mobilenet_v2 for stronger cell-phone recall on webcams, falling back to lite if needed.
       const [landmarkDetector, objectDetector] = await Promise.all([
         faceLandmarksRuntime.createDetector(
           faceLandmarksRuntime.SupportedModels.MediaPipeFaceMesh,
           { runtime: 'tfjs', refineLandmarks: false },
         ),
-        cocoSsdRuntime.load(),
+        cocoSsdRuntime.load({ base: 'mobilenet_v2' }).catch(() => cocoSsdRuntime.load()),
       ])
 
       return { ok: true, models: { faceDetector: fdRes.faceDetector, landmarkDetector, objectDetector } }

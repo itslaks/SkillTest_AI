@@ -89,36 +89,40 @@ export default function AdminPortalPage() {
             { label: 'Flagged', value: stats.flagged },
           ].map((s) => (
             <div key={s.label} className="st-card p-4 space-y-1">
-              <div className="st-num text-[24px] font-semibold text-zinc-900">{loading ? '...' : s.value}</div>
+              {loading ? (
+                <div className="h-7 w-12 rounded bg-slate-100 animate-pulse" />
+              ) : (
+                <div className="st-num text-[24px] font-semibold text-zinc-900">{s.value}</div>
+              )}
               <div className="text-[12px] text-zinc-600">{s.label}</div>
             </div>
           ))}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Link href="/admin/candidates" className="st-card p-5 hover:border-emerald-500/40 space-y-2">
-            <UsersThree size={20} weight="bold" className="text-emerald-600" />
-            <div className="text-[14px] font-semibold text-zinc-900">Assign a test</div>
-            <p className="text-[12px] text-zinc-600">Pick candidates or a skillset, set a schedule, and email them.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">Open candidates <ArrowRight size={12} /></span>
+          <Link href="/admin/candidates" className="st-card p-5 hover:border-[#15803D]/50 transition-colors space-y-2">
+            <UsersThree size={20} weight="bold" className="text-[#15803D]" />
+            <div className="text-[14px] font-semibold text-zinc-900">Assign tests</div>
+            <p className="text-[12px] text-zinc-600">Select one or multiple coding questions, set schedules, and notify candidates.</p>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]">Open candidates <ArrowRight size={12} /></span>
           </Link>
-          <Link href="/admin/challenges" className="st-card p-5 hover:border-emerald-500/40 space-y-2">
-            <Code size={20} weight="bold" className="text-emerald-600" />
+          <Link href="/admin/challenges" className="st-card p-5 hover:border-[#15803D]/50 transition-colors space-y-2">
+            <Code size={20} weight="bold" className="text-[#15803D]" />
             <div className="text-[14px] font-semibold text-zinc-900">Add coding questions</div>
             <p className="text-[12px] text-zinc-600">Create manually, upload a PDF or CSV, or ask the AI assistant.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">Open questions <ArrowRight size={12} /></span>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]">Open questions <ArrowRight size={12} /></span>
           </Link>
-          <Link href="/admin/quizzes" className="st-card p-5 hover:border-emerald-500/40 space-y-2">
-            <ClipboardText size={20} weight="bold" className="text-emerald-600" />
+          <Link href="/admin/quizzes" className="st-card p-5 hover:border-[#15803D]/50 transition-colors space-y-2">
+            <ClipboardText size={20} weight="bold" className="text-[#15803D]" />
             <div className="text-[14px] font-semibold text-zinc-900">Create &amp; assign quizzes</div>
             <p className="text-[12px] text-zinc-600">Generate MCQ quizzes with AI, upload files, and assign to candidates.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">Open quizzes <ArrowRight size={12} /></span>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]">Open quizzes <ArrowRight size={12} /></span>
           </Link>
-          <Link href="/reviewer" className="st-card p-5 hover:border-emerald-500/40 space-y-2">
-            <Flag size={20} weight="bold" className="text-emerald-600" />
+          <Link href="/reviewer" className="st-card p-5 hover:border-[#15803D]/50 transition-colors space-y-2">
+            <Flag size={20} weight="bold" className="text-[#15803D]" />
             <div className="text-[14px] font-semibold text-zinc-900">Results and export</div>
             <p className="text-[12px] text-zinc-600">Scorecards, prompt history and Excel export.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">Open results <ArrowRight size={12} /></span>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]">Open results <ArrowRight size={12} /></span>
           </Link>
         </div>
 
@@ -126,7 +130,7 @@ export default function AdminPortalPage() {
           <section className="st-card p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-semibold text-zinc-900">Waiting for a reviewer</h2>
-              <Link href="/admin/candidates" className="text-[12px] text-emerald-600 hover:underline">Assign</Link>
+              <Link href="/admin/candidates" className="text-[12px] font-medium text-[#15803D] hover:underline">Assign</Link>
             </div>
             {awaitingReviewer.length === 0 ? (
               <p className="text-[13px] text-zinc-600">Every submitted test has a reviewer.</p>

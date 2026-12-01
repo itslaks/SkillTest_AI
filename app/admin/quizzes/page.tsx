@@ -354,7 +354,7 @@ export default function AdminQuizzesPage() {
               <h2 className="text-[16px] font-semibold text-zinc-900">Create a Quiz</h2>
               <p className="text-[12px] text-zinc-600">Configure quiz settings, build questions, and activate in one flow.</p>
             </div>
-            <div className="flex gap-1.5">
+            <div className="inline-flex p-1 rounded-lg bg-slate-100 border border-slate-200/80">
               {(
                 [
                   { id: 'ai', label: 'AI Assistant' },
@@ -366,10 +366,10 @@ export default function AdminQuizzesPage() {
                   key={t.id}
                   type="button"
                   onClick={() => setMode(t.id)}
-                  className={`px-3.5 min-h-[38px] text-[13px] rounded-[8px] border font-medium transition-colors ${
+                  className={`px-3.5 min-h-[34px] text-[13px] rounded-md font-medium transition-all ${
                     mode === t.id
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                      : 'bg-white text-zinc-600 border-zinc-200 hover:text-zinc-900 hover:border-zinc-300'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {t.label}

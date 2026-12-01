@@ -5,6 +5,7 @@ import { svc } from '@/lib/skilltest/db'
 import { canAccessSession } from '@/lib/skilltest/access'
 import { cidFor } from '@/lib/skilltest/db-compat'
 import { jaccardSimilarity } from '@/lib/skilltest/llm'
+import { evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
 
 // GET /api/skilltest/reviewer/sessions/[sessionId]
 export async function GET(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -49,6 +50,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
 
     const aiReport = [...logs].reverse().find((l) => l.event_type === 'ai_assessment_report')
     const proctorLogs = logs.filter((l) => !['info'].includes(String(l.severity)))
+    const preBugRun = [...runs].reverse().find((r) => r.scope === 'hidden_pre_bug')
+    const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
+    const rawTotal = Number(sc?.total_score ?? 0)
+    const effectivePassed = sc
+      ? preBugRun
+        ? evaluateAssessmentPass({
+            totalScore: rawTotal,
+            passThreshold,
+            preBugPassed: Number(preBugRun.passed_count ?? 0),
+            preBugTotal: Number(preBugRun.total_count ?? 0),
+          })
+        : Boolean(sc.passed) && rawTotal >= passThreshold
+      : false
 
     return ok({
       summary: {
@@ -59,8 +73,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
         challenge_title: ch?.title ?? '',
         status: s.status,
         language: s.language,
-        total_score: sc?.total_score ?? 0,
-        passed: sc?.passed ?? false,
+        total_score: rawTotal,
+        passed: effectivePassed,
+        pass_threshold: passThreshold,
         tokens_used: s.tokens_used,
         token_budget: s.token_budget,
         started_at: s.started_at,
@@ -75,7 +90,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
         prompt_quality_breakdown: sc.prompt_quality_breakdown ?? [], prompt_improvement_score: sc.prompt_improvement_score,
         prompt_improvement_reason: sc.prompt_improvement_reason, test_cases_score: sc.test_cases_score,
         test_cases_reason: sc.test_cases_reason, debug_score: sc.debug_score, debug_reason: sc.debug_reason,
-        total_score: sc.total_score, passed: sc.passed, token_efficiency_rating: sc.token_efficiency_rating,
+        total_score: sc.total_score, passed: effectivePassed, token_efficiency_rating: sc.token_efficiency_rating,
         token_efficiency_notes: sc.token_efficiency_notes, overrides: sc.overrides ?? [],
       } : null,
       turns: turns.map((t) => ({

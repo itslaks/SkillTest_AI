@@ -5,6 +5,7 @@ import { svc } from '@/lib/skilltest/db'
 import { cidFor } from '@/lib/skilltest/db-compat'
 import { sendDueReminders } from '@/lib/skilltest/reminders'
 import { resolveLegacyUserIds } from '@/lib/skilltest/quiz-bridge'
+import { resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
 
 // GET /api/skilltest/candidate/dashboard
 export async function GET(req: NextRequest) {
@@ -75,15 +76,17 @@ export async function GET(req: NextRequest) {
 
     const previousTests: unknown[] = []
     const improvementAreas: string[] = []
+    const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
     for (const s of completed) {
       const ch = chMap.get(String(s.challenge_id))
       const sc = scMap.get(String(s.id))
       if (sc) improvementAreas.push(...((sc.areas_of_improvement ?? []) as string[]))
+      const totalScore = Number(sc?.total_score ?? 0)
       previousTests.push({
         session_id: s.id,
         challenge_title: ch ? String(ch.title ?? '') : '',
-        total_score: sc?.total_score ?? 0,
-        passed: sc?.passed ?? false,
+        total_score: totalScore,
+        passed: Boolean(sc?.passed) && totalScore >= passThreshold,
         tokens_used: s.tokens_used,
         token_budget: s.token_budget,
         submitted_at: s.submitted_at,

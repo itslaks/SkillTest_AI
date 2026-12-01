@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
 import { reviewerScope } from '@/lib/skilltest/access'
 import { cidFor } from '@/lib/skilltest/db-compat'
+import { evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
 
 // GET /api/skilltest/reviewer/sessions
 // Admins see every submitted assessment; reviewers see only the candidates assigned to them.
@@ -26,12 +27,13 @@ export async function GET(req: NextRequest) {
     const candidateIds = Array.from(new Set(sessions.map((s) => String(s.candidate_id))))
     const challengeIds = Array.from(new Set(sessions.map((s) => String(s.challenge_id))))
 
-    const [candRes, chRes, scRes, turnRes, logRes] = await Promise.all([
+    const [candRes, chRes, scRes, turnRes, logRes, runRes] = await Promise.all([
       svc().from('st_profiles').select('*').in('id', candidateIds),
       svc().from('st_challenges').select('id,title').in('id', challengeIds),
       svc().from('st_scorecards').select('*').in('session_id', sessionIds),
       svc().from('st_prompt_turns').select('session_id,turn_index,total_tokens').in('session_id', sessionIds).order('turn_index', { ascending: true }),
       svc().from('st_integrity_logs').select('session_id,severity').in('session_id', sessionIds).in('severity', ['low', 'medium', 'high', 'critical']),
+      svc().from('st_test_runs').select('session_id,passed_count,total_count').in('session_id', sessionIds).eq('scope', 'hidden_pre_bug'),
     ])
 
     const cands = new Map<string, Record<string, unknown>>()
@@ -52,11 +54,23 @@ export async function GET(req: NextRequest) {
       const key = String(l.session_id)
       flagCounts.set(key, (flagCounts.get(key) ?? 0) + 1)
     }
+    const preRunMap = new Map<string, { passed: number; total: number }>()
+    for (const r of (runRes.data ?? []) as Array<Record<string, unknown>>) {
+      preRunMap.set(String(r.session_id), { passed: Number(r.passed_count ?? 0), total: Number(r.total_count ?? 0) })
+    }
+    const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
 
     const rows = sessions.map((s) => {
       const id = String(s.id)
       const cand = cands.get(String(s.candidate_id))
       const sc = cards.get(id)
+      const totalScore = Number(sc?.total_score ?? 0)
+      const preRun = preRunMap.get(id)
+      const effectivePassed = sc
+        ? preRun
+          ? evaluateAssessmentPass({ totalScore, passThreshold, preBugPassed: preRun.passed, preBugTotal: preRun.total })
+          : Boolean(sc.passed) && totalScore >= passThreshold
+        : false
       const budget = Number(s.token_budget ?? 0)
       const used = Number(s.tokens_used ?? 0)
       const effPct = budget > 0 ? Math.round(Math.max(0, (1 - used / budget) * 100) * 10) / 10 : 0
@@ -74,8 +88,8 @@ export async function GET(req: NextRequest) {
         prompt_improvement: sc?.prompt_improvement_score ?? 0,
         test_cases: sc?.test_cases_score ?? 0,
         debug: sc?.debug_score ?? 0,
-        total_score: sc?.total_score ?? 0,
-        passed: sc?.passed ?? false,
+        total_score: totalScore,
+        passed: effectivePassed,
         tokens_used: used,
         token_budget: budget,
         efficiency_percent: effPct,

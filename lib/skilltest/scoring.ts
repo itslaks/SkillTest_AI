@@ -4,7 +4,7 @@
  */
 import { callLLM, jaccardSimilarity, countTokens } from './llm'
 import type { StPromptTurnLite } from './llm'
-import { evaluateAssessmentPass } from './pure-helpers'
+import { evaluateAssessmentPass, resolvePassThreshold } from './pure-helpers'
 
 const CRITERIA_LIST = [
   'clarity of instructions',
@@ -126,7 +126,7 @@ export async function scoreSession(params: ScoreSessionParams) {
   const { challengeTitle, challengeStatement, turns, tokensUsed, tokenBudget, bugInjectedAt, preBugPassed, preBugTotal, postBugPassed, postBugTotal } = params
 
   const DEBUG_TOKEN_PENALTY_PERCENT = Number(process.env.DEBUG_TOKEN_PENALTY_PERCENT ?? 30)
-  const PASS_THRESHOLD = Number(process.env.PASS_THRESHOLD ?? 60)
+  const PASS_THRESHOLD = resolvePassThreshold(process.env.PASS_THRESHOLD)
   const MIN_TEST_PASS_RATIO = Number(process.env.MIN_TEST_PASS_RATIO ?? 0.6)
 
   // 4.1 Prompt Quality (40)

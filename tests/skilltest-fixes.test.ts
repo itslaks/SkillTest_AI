@@ -3,11 +3,51 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { evaluateAssessmentPass, normalizeQuestions } from '../lib/skilltest/pure-helpers.ts'
+import {
+  evaluateAssessmentPass,
+  MIN_PASS_THRESHOLD,
+  normalizeQuestions,
+  resolvePassThreshold,
+} from '../lib/skilltest/pure-helpers.ts'
 
 const root = process.cwd()
 
-test('evaluateAssessmentPass never marks assessment passed when only 1 of multiple test cases passes', () => {
+test('minimum pass threshold is always at least 70%', () => {
+  assert.equal(MIN_PASS_THRESHOLD, 70)
+  assert.equal(resolvePassThreshold(undefined), 70)
+  assert.equal(resolvePassThreshold('60'), 70)
+  assert.equal(resolvePassThreshold(55), 70)
+  assert.equal(resolvePassThreshold('75'), 75)
+})
+
+test('evaluateAssessmentPass enforces 70% threshold and never passes when only 1 of multiple test cases passes', () => {
+  assert.equal(
+    evaluateAssessmentPass({
+      totalScore: 61,
+      passThreshold: 60,
+      preBugPassed: 1,
+      preBugTotal: 4,
+    }),
+    false,
+  )
+  assert.equal(
+    evaluateAssessmentPass({
+      totalScore: 69,
+      passThreshold: 70,
+      preBugPassed: 5,
+      preBugTotal: 5,
+    }),
+    false,
+  )
+  assert.equal(
+    evaluateAssessmentPass({
+      totalScore: 72,
+      passThreshold: 70,
+      preBugPassed: 1,
+      preBugTotal: 5,
+    }),
+    false,
+  )
   assert.equal(
     evaluateAssessmentPass({
       totalScore: 65,
@@ -19,17 +59,17 @@ test('evaluateAssessmentPass never marks assessment passed when only 1 of multip
   )
   assert.equal(
     evaluateAssessmentPass({
-      totalScore: 72,
-      passThreshold: 60,
-      preBugPassed: 1,
+      totalScore: 70,
+      passThreshold: 70,
+      preBugPassed: 4,
       preBugTotal: 5,
     }),
-    false,
+    true,
   )
   assert.equal(
     evaluateAssessmentPass({
       totalScore: 85,
-      passThreshold: 60,
+      passThreshold: 70,
       preBugPassed: 5,
       preBugTotal: 5,
     }),
@@ -64,9 +104,30 @@ test('email-not-sent UI warnings are removed from admin and reviewer pages', () 
   assert.equal(reviewerPage.includes('could not be delivered'), false)
 })
 
-test('mobile phone detection uses explicit low minScore and single-frame consensus', () => {
+test('multi-question candidate assignment is supported in admin and reviewer flows', () => {
+  const adminApi = fs.readFileSync(path.join(root, 'app/api/skilltest/admin/assignments/route.ts'), 'utf8')
+  const reviewerApi = fs.readFileSync(path.join(root, 'app/api/skilltest/reviewer/assignments/route.ts'), 'utf8')
+  const adminCandidates = fs.readFileSync(path.join(root, 'app/admin/candidates/page.tsx'), 'utf8')
+  assert.match(adminApi, /challenge_ids/)
+  assert.match(reviewerApi, /challenge_ids/)
+  assert.match(adminCandidates, /assignChallenges/)
+  assert.match(adminCandidates, /challenge_ids:\s*assignChallenges/)
+})
+
+test('mobile phone detection uses mobilenet_v2, low minScore, and visible alert styling', () => {
   const vision = fs.readFileSync(path.join(root, 'lib/proctoring-vision.ts'), 'utf8')
+  const monitor = fs.readFileSync(path.join(root, 'components/skilltest/ProctorMonitor.tsx'), 'utf8')
+  assert.match(vision, /mobilenet_v2/)
   assert.match(vision, /objectDetector\.detect\(video,\s*20,\s*OBJECT_MIN_SCORE\)/)
   assert.match(vision, /phone_detected:\s*1/)
   assert.match(vision, /label === 'remote'/)
+  assert.equal(monitor.includes('bg-[#1C1410]'), false)
+})
+
+test('candidate report card renders interactive Recharts visualizations', () => {
+  const reportPage = fs.readFileSync(path.join(root, 'app/candidate/reports/[sessionId]/page.tsx'), 'utf8')
+  assert.match(reportPage, /from 'recharts'/)
+  assert.match(reportPage, /ResponsiveContainer/)
+  assert.match(reportPage, /ReferenceLine/)
+  assert.match(reportPage, /ComposedChart/)
 })

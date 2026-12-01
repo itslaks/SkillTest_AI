@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
+import { evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
 
 // GET /api/skilltest/sessions/[sessionId]/report
 export async function GET(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -13,12 +14,38 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     if (sErr || !session) return err('Session not found', 404)
     if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
 
-    const [{ data: ch }, { data: sc }, { data: preRun }] = await Promise.all([
+    const [{ data: ch }, { data: sc }, { data: runs }, { data: turns }] = await Promise.all([
       svc().from('st_challenges').select('title,difficulty').eq('id', session.challenge_id).maybeSingle(),
       svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle(),
-      svc().from('st_test_runs').select('passed_count,total_count').eq('session_id', sessionId).eq('scope', 'hidden_pre_bug').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      svc().from('st_test_runs').select('scope,passed_count,total_count,results,created_at').eq('session_id', sessionId).order('created_at', { ascending: true }),
+      svc().from('st_prompt_turns').select('turn_index,total_tokens,test_pass_rate_after,warning_flag').eq('session_id', sessionId).order('turn_index', { ascending: true }),
     ])
     if (!sc) return err('Scorecard not generated yet', 404)
+
+    const runList = (runs ?? []) as Array<{
+      scope: string
+      passed_count: number
+      total_count: number
+      results?: Array<{ id?: string; passed?: boolean; runtime_ms?: number }>
+    }>
+    const preRun = [...runList].reverse().find((r) => r.scope === 'hidden_pre_bug')
+    const postRun = [...runList].reverse().find((r) => r.scope === 'hidden_post_bug')
+    const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
+    const totalScore = Number(sc.total_score ?? 0)
+    const effectivePassed = preRun
+      ? evaluateAssessmentPass({
+          totalScore,
+          passThreshold,
+          preBugPassed: Number(preRun.passed_count ?? 0),
+          preBugTotal: Number(preRun.total_count ?? 0),
+        })
+      : Boolean(sc.passed) && totalScore >= passThreshold
+
+    const caseOutcomes = (preRun?.results ?? []).map((r, i) => ({
+      id: String(r.id ?? `case-${i + 1}`),
+      passed: Boolean(r.passed),
+      runtime_ms: typeof r.runtime_ms === 'number' ? r.runtime_ms : 0,
+    }))
 
     return ok({
       session_id: sessionId,
@@ -26,10 +53,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       difficulty: ch?.difficulty ?? '',
       tokens_used: session.tokens_used,
       token_budget: session.token_budget,
-      total_score: sc.total_score,
-      passed: sc.passed,
+      total_score: totalScore,
+      passed: effectivePassed,
+      pass_threshold: passThreshold,
       test_cases_passed: preRun?.passed_count ?? null,
       test_cases_total: preRun?.total_count ?? null,
+      post_bug_passed: postRun?.passed_count ?? null,
+      post_bug_total: postRun?.total_count ?? null,
+      case_outcomes: caseOutcomes,
+      turns: (turns ?? []).map((t: Record<string, unknown>) => ({
+        turn_index: Number(t.turn_index ?? 0),
+        total_tokens: Number(t.total_tokens ?? 0),
+        pass_rate: typeof t.test_pass_rate_after === 'number' ? Math.round(t.test_pass_rate_after * 100) : null,
+        warning_flag: Boolean(t.warning_flag),
+      })),
       components: [
         { label: 'Prompt Quality', score: sc.prompt_quality_score, max: 40, reason: sc.prompt_quality_reason, breakdown: sc.prompt_quality_breakdown ?? [] },
         { label: 'Prompt Improvement', score: sc.prompt_improvement_score, max: 10, reason: sc.prompt_improvement_reason },

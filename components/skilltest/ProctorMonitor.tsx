@@ -340,11 +340,11 @@ export function ProctorMonitor({
           <div
             key={t.id}
             role="alert"
-            className="flex items-start gap-2.5 px-3.5 py-3 rounded-[8px] bg-[#1C1410] border border-[#D29922]/50 text-zinc-900 shadow-xl"
+            className="flex items-start gap-2.5 px-3.5 py-3 rounded-[8px] bg-white border-2 border-amber-400 text-zinc-900 shadow-lg"
           >
             <Warning size={16} weight="fill" className="text-amber-600 shrink-0 mt-0.5" />
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium leading-5">{t.label}</p>
+              <p className="text-[13px] font-semibold leading-5 text-zinc-900">{t.label}</p>
               <p className="text-[11px] text-zinc-600 mt-0.5">Captured and shared with the reviewer.</p>
             </div>
             <button

@@ -434,7 +434,7 @@ export default function AdminChallengesPage() {
 
         {/* Create */}
         <section className="st-card p-5 space-y-4">
-          <div className="flex gap-1" role="tablist">
+          <div className="inline-flex p-1 rounded-lg bg-slate-100 border border-slate-200/80" role="tablist">
             {([
               ['ai', 'AI assistant'],
               ['upload', 'Upload PDF or CSV'],
@@ -446,8 +446,8 @@ export default function AdminChallengesPage() {
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
-                className={`px-4 min-h-[40px] text-[13px] rounded-[8px] border font-medium transition-colors ${
-                  mode === m ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-zinc-600 border-zinc-200 hover:text-zinc-900'
+                className={`px-3.5 min-h-[34px] text-[13px] rounded-md font-medium transition-all ${
+                  mode === m ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {label}

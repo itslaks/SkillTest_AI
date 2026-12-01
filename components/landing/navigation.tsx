@@ -72,7 +72,7 @@ export function Navigation() {
                 isScrolled ? "text-lg" : "text-xl"
               }`}
             >
-              SkillTest<span className="bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent">_AI</span>
+              SkillTest<span className="text-[#15803D]">_AI</span>
             </span>
           </a>
 
@@ -93,12 +93,12 @@ export function Navigation() {
 
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-4">
-            <Link href="/login" className={`text-foreground/75 hover:text-emerald-700 font-medium transition-all duration-500 ${isScrolled ? "text-xs" : "text-sm"}`}>
+            <Link href="/login" className={`text-slate-600 hover:text-slate-900 font-medium transition-all duration-300 ${isScrolled ? "text-xs" : "text-sm"}`}>
               Sign in
             </Link>
             <Button
               size="sm"
-              className={`bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-full shadow-sm transition-all duration-500 ${isScrolled ? "px-4 h-8 text-xs" : "px-6"}`}
+              className={`bg-[#15803D] hover:bg-[#166534] text-white font-semibold rounded-full transition-all duration-300 ${isScrolled ? "px-4 h-8 text-xs" : "px-6"}`}
               asChild
             >
               <Link href="/register">Get Started</Link>

@@ -189,7 +189,13 @@ export default function CandidateDashboardPage() {
           {/* Assigned Tests (2 cols) */}
           <section className="st-card p-5 lg:col-span-2 space-y-4">
             <h2 className="text-[15px] font-semibold text-zinc-900">Assigned Coding Tests</h2>
-            {!data || data.assigned_tests.length === 0 ? (
+            {!data ? (
+              <div className="space-y-2.5">
+                {[0, 1].map((n) => (
+                  <div key={n} className="st-tile p-4 h-[72px] animate-pulse bg-slate-100/70" />
+                ))}
+              </div>
+            ) : data.assigned_tests.length === 0 ? (
               <p className="text-[13px] text-zinc-600">No coding tests assigned yet.</p>
             ) : (
               <div className="space-y-2.5">

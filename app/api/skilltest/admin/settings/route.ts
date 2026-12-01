@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
         TOKEN_RED_PERCENT: Number(process.env.NEXT_PUBLIC_TOKEN_RED_PERCENT ?? 90),
         HIGH_CONSUMPTION_MULTIPLIER: Number(process.env.HIGH_CONSUMPTION_MULTIPLIER ?? 2.0),
         SIMILARITY_THRESHOLD: Number(process.env.SIMILARITY_THRESHOLD ?? 0.85),
-        PASS_THRESHOLD: Number(process.env.PASS_THRESHOLD ?? 60),
+        PASS_THRESHOLD: Math.max(70, Number(process.env.PASS_THRESHOLD ?? 70) || 70),
         DEFAULT_TIME_LIMIT_MINUTES: Number(process.env.DEFAULT_TIME_LIMIT_MINUTES ?? 30),
         APP_TIMEZONE: process.env.APP_TIMEZONE ?? 'Asia/Kolkata',
         DEV_OTP_BYPASS: process.env.DEV_OTP_BYPASS === 'true',

@@ -50,6 +50,7 @@ interface DetailPayload {
     language: string
     total_score: number
     passed: boolean
+    pass_threshold?: number
     tokens_used: number
     token_budget: number
     started_at: string | null
@@ -361,7 +362,12 @@ export default function ReviewerSessionDetailPage() {
                 </p>
               </div>
               <div className="flex items-center gap-3 flex-wrap print:hidden">
-                <div className="st-num text-[24px] font-semibold text-zinc-900 pr-2">{detail.summary.total_score}/100</div>
+                <div className="text-right pr-2">
+                  <div className="st-num text-[24px] font-semibold text-zinc-900 leading-none">{detail.summary.total_score}/100</div>
+                  <div className={`text-[11px] font-semibold mt-1 ${detail.summary.passed ? 'text-green-700' : 'text-red-600'}`}>
+                    {detail.summary.passed ? 'Passed' : 'Did not pass'} · min {detail.summary.pass_threshold ?? 70}%
+                  </div>
+                </div>
                 <button
                   type="button"
                   className="st-btn st-btn-primary px-3"

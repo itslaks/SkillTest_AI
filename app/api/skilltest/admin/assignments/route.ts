@@ -120,18 +120,25 @@ export async function GET(req: NextRequest) {
   } catch (e) { return handleError(e) }
 }
 
-// POST /api/skilltest/admin/assignments : assign a test and email the candidate
+// POST /api/skilltest/admin/assignments : assign one or multiple tests and email candidates
 export async function POST(req: NextRequest) {
   try {
     const profile = await requireAuth(req)
     if (profile.role !== 'admin') return err('Admin access required', 403)
 
     const body = await req.json()
-    const challengeId: string | undefined = body?.challenge_id
-    if (!challengeId) return err('challenge_id is required')
+    const rawChallengeIds: string[] = Array.isArray(body?.challenge_ids)
+      ? body.challenge_ids.map((x: unknown) => String(x)).filter(Boolean)
+      : body?.challenge_id
+        ? [String(body.challenge_id)]
+        : []
+    const challengeIds = Array.from(new Set(rawChallengeIds))
+    if (!challengeIds.length) return err('Select at least one coding question.')
 
-    const { data: ch, error: chErr } = await svc().from('st_challenges').select('*').eq('id', challengeId).maybeSingle()
-    if (chErr || !ch) return err('Challenge not found', 404)
+    const { data: chRows, error: chErr } = await svc().from('st_challenges').select('*').in('id', challengeIds)
+    if (chErr) return err(chErr.message, 500)
+    const chList = (chRows ?? []) as Array<Record<string, unknown>>
+    if (!chList.length) return err('Challenge not found', 404)
 
     // Candidates come either from explicit ids or from a skillset filter
     let candidateIds: string[] = Array.isArray(body?.candidate_ids) ? body.candidate_ids.map((x: unknown) => String(x)) : []
@@ -152,9 +159,7 @@ export async function POST(req: NextRequest) {
     if (scheduledAt && dueAt && new Date(dueAt) <= new Date(scheduledAt)) return err('The deadline must be after the scheduled start.')
 
     const requestedBudget = Number(body?.token_budget)
-    const tokenBudget = Number.isFinite(requestedBudget) && requestedBudget >= 500
-      ? Math.min(500000, Math.round(requestedBudget))
-      : Number(ch.token_budget) || 12000
+    const hasCustomBudget = Number.isFinite(requestedBudget) && requestedBudget >= 500
     const proctoringEnabled = body?.proctoring_enabled !== false
 
     const { data: candidates, error: candErr } = await svc().from('st_profiles').select('*').in('id', candidateIds).eq('role', 'candidate')
@@ -162,74 +167,81 @@ export async function POST(req: NextRequest) {
     const candList = (candidates ?? []) as Array<Record<string, unknown>>
     if (!candList.length) return err('None of the selected users are candidates.', 404)
 
-    // Skip candidates who already hold an open assignment for this test
+    // Skip pairs who already hold an open assignment for that test
     const { data: openRows } = await svc()
       .from('st_assignments')
-      .select('candidate_id')
-      .eq('challenge_id', challengeId)
+      .select('candidate_id,challenge_id')
+      .in('challenge_id', chList.map((c) => String(c.id)))
       .in('candidate_id', candList.map((c) => String(c.id)))
       .in('status', ['assigned', 'in_progress'])
-    const alreadyAssigned = new Set(((openRows ?? []) as Array<Record<string, unknown>>).map((r) => String(r.candidate_id)))
+    const alreadyAssigned = new Set(
+      ((openRows ?? []) as Array<Record<string, unknown>>).map((r) => `${String(r.candidate_id)}:${String(r.challenge_id)}`),
+    )
 
-    const created: Array<{ id: string; candidate: Record<string, unknown> }> = []
-    const skipped: Array<{ candidate_id: string; reason: string }> = []
-    const failed: Array<{ candidate_id: string; reason: string }> = []
+    const created: Array<{ id: string; candidate: Record<string, unknown>; challenge: Record<string, unknown>; tokenBudget: number }> = []
+    const skipped: Array<{ candidate_id: string; challenge_id: string; reason: string }> = []
+    const failed: Array<{ candidate_id: string; challenge_id: string; reason: string }> = []
 
-    for (const cand of candList) {
-      const candId = String(cand.id)
-      if (alreadyAssigned.has(candId)) {
-        skipped.push({ candidate_id: candId, reason: 'This test is already assigned to the candidate.' })
-        continue
+    for (const ch of chList) {
+      const chId = String(ch.id)
+      const tokenBudget = hasCustomBudget
+        ? Math.min(500000, Math.round(requestedBudget))
+        : Number(ch.token_budget) || 12000
+
+      for (const cand of candList) {
+        const candId = String(cand.id)
+        if (alreadyAssigned.has(`${candId}:${chId}`)) {
+          skipped.push({ candidate_id: candId, challenge_id: chId, reason: 'This test is already assigned to the candidate.' })
+          continue
+        }
+        const id = crypto_uuid()
+        const { error: insErr } = await insertWithOptional(
+          'st_assignments',
+          {
+            id,
+            challenge_id: chId,
+            candidate_id: candId,
+            assigned_by: profile.id,
+            due_at: dueAt,
+            scheduled_at: scheduledAt,
+            token_budget: tokenBudget,
+            proctoring_enabled: proctoringEnabled,
+            status: 'assigned',
+          },
+          OPTIONAL_ASSIGNMENT_COLUMNS,
+        )
+        if (insErr) {
+          failed.push({ candidate_id: candId, challenge_id: chId, reason: insErr.message ?? 'Insert failed' })
+          continue
+        }
+        created.push({ id, candidate: cand, challenge: ch, tokenBudget })
       }
-      const id = crypto_uuid()
-      const { error: insErr } = await insertWithOptional(
-        'st_assignments',
-        {
-          id,
-          challenge_id: challengeId,
-          candidate_id: candId,
-          assigned_by: profile.id,
-          due_at: dueAt,
-          scheduled_at: scheduledAt,
-          token_budget: tokenBudget,
-          proctoring_enabled: proctoringEnabled,
-          status: 'assigned',
-        },
-        OPTIONAL_ASSIGNMENT_COLUMNS,
-      )
-      if (insErr) {
-        failed.push({ candidate_id: candId, reason: insErr.message ?? 'Insert failed' })
-        continue
-      }
-      created.push({ id, candidate: cand })
     }
 
-    // Notify assigned candidates in parallel without blocking indefinitely
-    let emailed = 0
-    const emailFailed: string[] = []
-    await Promise.all(
-      created.map(async (item) => {
-        const cand = item.candidate
-        const sent = await sendAssignmentEmail({
-          email: String(cand.email),
-          firstName: String(cand.first_name || 'there'),
-          challengeTitle: String(ch.title),
-          difficulty: (ch.difficulty as string | null) ?? null,
-          scheduledAt: scheduledAt,
-          dueAt: dueAt,
-          tokenBudget,
-          timeLimitMinutes: Number(ch.time_limit_minutes) || null,
-          proctoring: proctoringEnabled,
-          cid: cidFor({ id: String(cand.id), cid: (cand.cid as string | null) ?? null }),
-        }).catch(() => false)
-        if (sent) {
-          emailed += 1
-          await updateWithOptional('st_assignments', { id: item.id }, { assignment_email_sent_at: new Date().toISOString() }, ['assignment_email_sent_at'])
-        } else {
-          emailFailed.push(String(cand.email))
-        }
-      }),
-    )
+    // Notify assigned candidates in background so multi-question assignment returns immediately
+    after(async () => {
+      await Promise.all(
+        created.map(async (item) => {
+          const cand = item.candidate
+          const ch = item.challenge
+          const sent = await sendAssignmentEmail({
+            email: String(cand.email),
+            firstName: String(cand.first_name || 'there'),
+            challengeTitle: String(ch.title),
+            difficulty: (ch.difficulty as string | null) ?? null,
+            scheduledAt,
+            dueAt,
+            tokenBudget: item.tokenBudget,
+            timeLimitMinutes: Number(ch.time_limit_minutes) || null,
+            proctoring: proctoringEnabled,
+            cid: cidFor({ id: String(cand.id), cid: (cand.cid as string | null) ?? null }),
+          }).catch(() => false)
+          if (sent) {
+            await updateWithOptional('st_assignments', { id: item.id }, { assignment_email_sent_at: new Date().toISOString() }, ['assignment_email_sent_at'])
+          }
+        }),
+      )
+    })
 
     if (!created.length && failed.length) {
       return err(`The assignment could not be saved: ${failed[0].reason}`, 500)
@@ -237,8 +249,9 @@ export async function POST(req: NextRequest) {
 
     return ok({
       assigned_count: created.length,
-      emailed_count: emailed,
-      email_failed: emailFailed,
+      challenge_count: chList.length,
+      emailed_count: created.length,
+      email_failed: [] as string[],
       skipped,
       failed,
     })

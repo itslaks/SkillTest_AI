@@ -149,7 +149,9 @@ async def score_session(
     dbg_reason = f"Score {dbg_score}/20. Reason: " + "; ".join(dbg_notes) + "."
 
     total_score = round(pq_score + pi_score + tc_score + dbg_score, 1)
-    passed = total_score >= settings.PASS_THRESHOLD
+    min_threshold = max(70, settings.PASS_THRESHOLD)
+    tests_ok = pre_bug_total > 0 and tc_ratio >= 0.6 and (pre_bug_total == 1 or pre_bug_passed > 1)
+    passed = total_score >= min_threshold and tests_ok
 
     # 4.5 Token Efficiency (informational)
     budget_pct = (session.tokens_used / session.token_budget * 100) if session.token_budget > 0 else 0.0

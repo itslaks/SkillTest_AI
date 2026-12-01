@@ -64,7 +64,7 @@ export default function ReviewerDashboardPage() {
   const [assignedCandidates, setAssignedCandidates] = useState<AssignedCandidate[]>([])
   const [challenges, setChallenges] = useState<AvailableChallenge[]>([])
   const [selectedCandidate, setSelectedCandidate] = useState('')
-  const [selectedChallenge, setSelectedChallenge] = useState('')
+  const [selectedChallenges, setSelectedChallenges] = useState<string[]>([])
   const [assigningChallenge, setAssigningChallenge] = useState(false)
   const [sortBy, setSortBy] = useState<'total_score' | 'tokens_used' | 'proctor_flag_count'>('total_score')
   const [sortAsc, setSortAsc] = useState(false)
@@ -93,7 +93,7 @@ export default function ReviewerDashboardPage() {
         setAssignedCandidates(assignmentRes.candidates ?? [])
         setChallenges(assignmentRes.challenges ?? [])
         setSelectedCandidate((prev) => prev || assignmentRes.candidates?.[0]?.id || '')
-        setSelectedChallenge((prev) => prev || assignmentRes.challenges?.[0]?.id || '')
+        setSelectedChallenges((prev) => (prev.length > 0 ? prev : assignmentRes.challenges?.[0]?.id ? [assignmentRes.challenges[0].id] : []))
       })
       .catch((e: unknown) => setLoadError(e instanceof Error ? e.message : 'Could not load reviewer data.'))
       .finally(() => setLoading(false))
@@ -150,15 +150,15 @@ export default function ReviewerDashboardPage() {
   }
 
   async function handleAssignChallenge() {
-    if (!selectedCandidate || !selectedChallenge) return
+    if (!selectedCandidate || selectedChallenges.length === 0) return
     setAssigningChallenge(true)
     setToastMsg(null)
     try {
-      const result = await apiFetch<{ email_sent: boolean }>('/reviewer/assignments', {
+      const result = await apiFetch<{ assigned_count?: number }>('/reviewer/assignments', {
         method: 'POST',
-        body: JSON.stringify({ candidate_id: selectedCandidate, challenge_id: selectedChallenge }),
+        body: JSON.stringify({ candidate_id: selectedCandidate, challenge_ids: selectedChallenges }),
       })
-      setToastMsg(result.email_sent ? 'Assessment assigned and candidate notified by email.' : 'Assessment assigned successfully.')
+      setToastMsg(`Assigned ${result.assigned_count ?? selectedChallenges.length} coding assessment(s) successfully.`)
       window.setTimeout(() => setToastMsg(null), 7000)
     } catch (e) {
       setToastMsg(e instanceof Error ? e.message : 'Could not assign the assessment.')
@@ -222,22 +222,55 @@ export default function ReviewerDashboardPage() {
             {assignedCandidates.length === 0 ? (
               <p className="text-[13px] text-zinc-600">No candidates are assigned to you yet. Ask an admin to assign candidates from the Reviewers page.</p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-end">
-                <label className="space-y-1.5">
-                  <span className="block text-[12px] text-zinc-600">Candidate</span>
-                  <select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)} className="st-input">
-                    {assignedCandidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email}</option>)}
-                  </select>
-                </label>
-                <label className="space-y-1.5">
-                  <span className="block text-[12px] text-zinc-600">Coding assessment</span>
-                  <select value={selectedChallenge} onChange={(e) => setSelectedChallenge(e.target.value)} className="st-input">
-                    {challenges.map((challenge) => <option key={challenge.id} value={challenge.id}>{challenge.title} · {challenge.difficulty}</option>)}
-                  </select>
-                </label>
-                <button type="button" disabled={assigningChallenge || !selectedCandidate || !selectedChallenge} onClick={handleAssignChallenge} className="st-btn st-btn-primary">
-                  {assigningChallenge ? 'Assigning...' : 'Assign to candidate'}
-                </button>
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
+                  <label className="space-y-1.5">
+                    <span className="block text-[12px] text-zinc-600">Candidate</span>
+                    <select value={selectedCandidate} onChange={(e) => setSelectedCandidate(e.target.value)} className="st-input">
+                      {assignedCandidates.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" disabled={assigningChallenge || !selectedCandidate || selectedChallenges.length === 0} onClick={handleAssignChallenge} className="st-btn st-btn-primary">
+                    {assigningChallenge ? 'Assigning...' : `Assign ${selectedChallenges.length || ''} question(s)`}
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] text-zinc-600">Coding assessments ({selectedChallenges.length} selected)</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedChallenges(
+                          selectedChallenges.length === challenges.length ? [] : challenges.map((c) => c.id),
+                        )
+                      }
+                      className="text-[12px] font-semibold text-green-700 hover:underline"
+                    >
+                      {selectedChallenges.length === challenges.length ? 'Clear all' : 'Select all'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[150px] overflow-y-auto">
+                    {challenges.map((challenge) => {
+                      const checked = selectedChallenges.includes(challenge.id)
+                      return (
+                        <label key={challenge.id} className={`flex items-center gap-2 px-3 py-2 rounded-[8px] border text-[12px] cursor-pointer ${checked ? 'bg-green-50 border-green-600 text-zinc-900 font-medium' : 'bg-white border-zinc-200 text-zinc-700'}`}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSelectedChallenges((prev) =>
+                                prev.includes(challenge.id) ? prev.filter((x) => x !== challenge.id) : [...prev, challenge.id],
+                              )
+                            }
+                            className="accent-green-700"
+                          />
+                          <span className="truncate flex-1">{challenge.title}</span>
+                          <span className="st-mono text-[10px] uppercase text-zinc-500">{challenge.difficulty}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
               </div>
             )}
           </section>

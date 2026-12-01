@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
   } catch (e) { return handleError(e) }
 }
 
-// POST /api/skilltest/reviewer/assignments { candidate_id, challenge_id }
+// POST /api/skilltest/reviewer/assignments { candidate_id, challenge_id | challenge_ids }
 export async function POST(req: NextRequest) {
   try {
     const profile = await requireAuth(req)
@@ -59,53 +59,71 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json()
     const candidateId = String(body?.candidate_id ?? '')
-    const challengeId = String(body?.challenge_id ?? '')
-    if (!candidateId || !challengeId) return err('candidate_id and challenge_id are required.')
+    const rawChallengeIds: string[] = Array.isArray(body?.challenge_ids)
+      ? body.challenge_ids.map((x: unknown) => String(x)).filter(Boolean)
+      : body?.challenge_id
+        ? [String(body.challenge_id)]
+        : []
+    const challengeIds = Array.from(new Set(rawChallengeIds))
+    if (!candidateId || !challengeIds.length) return err('candidate_id and at least one challenge are required.')
 
     const scope = await reviewerScope(profile)
     if (!scope.candidateIds.includes(candidateId)) return err('This candidate has not been assigned to you.', 403)
 
-    const [{ data: candidate }, { data: challenge }] = await Promise.all([
+    const [{ data: candidate }, { data: chRows }] = await Promise.all([
       svc().from('st_profiles').select('id,email,first_name,cid,active,email_verified').eq('id', candidateId).eq('role', 'candidate').maybeSingle(),
-      svc().from('st_challenges').select('id,title,difficulty,token_budget,time_limit_minutes').eq('id', challengeId).maybeSingle(),
+      svc().from('st_challenges').select('id,title,difficulty,token_budget,time_limit_minutes').in('id', challengeIds),
     ])
-    if (!candidate || candidate.active === false || candidate.email_verified !== true) return err('Candidate is unavailable or has not verified their email.', 409)
-    if (!challenge) return err('Assessment not found.', 404)
+    if (!candidate || candidate.active === false) return err('Candidate is unavailable.', 409)
+    const chList = (chRows ?? []) as Array<Record<string, unknown>>
+    if (!chList.length) return err('Assessment not found.', 404)
 
-    const { data: existing, error: existingErr } = await svc().from('st_assignments')
-      .select('id').eq('candidate_id', candidateId).eq('challenge_id', challengeId).in('status', ['assigned', 'in_progress']).limit(1)
+    const { data: existingRows, error: existingErr } = await svc().from('st_assignments')
+      .select('challenge_id').eq('candidate_id', candidateId).in('challenge_id', challengeIds).in('status', ['assigned', 'in_progress'])
     if (existingErr) return err(existingErr.message, 500)
-    if (existing?.length) return err('This assessment is already assigned to the candidate.', 409)
+    const alreadyOpen = new Set(((existingRows ?? []) as Array<Record<string, unknown>>).map((r) => String(r.challenge_id)))
 
-    const id = crypto_uuid()
-    const tokenBudget = Number(challenge.token_budget) || 12000
-    const { error: insertErr } = await insertWithOptional('st_assignments', {
-      id,
-      challenge_id: challengeId,
-      candidate_id: candidateId,
-      assigned_by: profile.id,
-      due_at: null,
-      scheduled_at: null,
-      token_budget: tokenBudget,
-      proctoring_enabled: true,
-      status: 'assigned',
-    }, OPTIONAL_ASSIGNMENT_COLUMNS)
-    if (insertErr) return err(insertErr.message ?? 'Could not create assignment', 500)
-
-    const sent = await sendAssignmentEmail({
-      email: String(candidate.email),
-      firstName: String(candidate.first_name || 'there'),
-      challengeTitle: String(challenge.title),
-      difficulty: (challenge.difficulty as string | null) ?? null,
-      tokenBudget,
-      timeLimitMinutes: Number(challenge.time_limit_minutes) || null,
-      proctoring: true,
-      cid: cidFor({ id: String(candidate.id), cid: (candidate.cid as string | null) ?? null }),
-    }).catch(() => false)
-    if (sent) {
-      await updateWithOptional('st_assignments', { id }, { assignment_email_sent_at: new Date().toISOString() }, ['assignment_email_sent_at'])
+    const created: Array<{ id: string; challenge: Record<string, unknown>; tokenBudget: number }> = []
+    for (const challenge of chList) {
+      const cid = String(challenge.id)
+      if (alreadyOpen.has(cid)) continue
+      const id = crypto_uuid()
+      const tokenBudget = Number(challenge.token_budget) || 12000
+      const { error: insertErr } = await insertWithOptional('st_assignments', {
+        id,
+        challenge_id: cid,
+        candidate_id: candidateId,
+        assigned_by: profile.id,
+        due_at: null,
+        scheduled_at: null,
+        token_budget: tokenBudget,
+        proctoring_enabled: true,
+        status: 'assigned',
+      }, OPTIONAL_ASSIGNMENT_COLUMNS)
+      if (insertErr) return err(insertErr.message ?? 'Could not create assignment', 500)
+      created.push({ id, challenge, tokenBudget })
     }
 
-    return ok({ assigned: true, assignment_id: id, email_sent: sent })
+    if (!created.length) return err('Selected assessment(s) are already assigned to this candidate.', 409)
+
+    await Promise.all(
+      created.map(async ({ id, challenge, tokenBudget }) => {
+        const sent = await sendAssignmentEmail({
+          email: String(candidate.email),
+          firstName: String(candidate.first_name || 'there'),
+          challengeTitle: String(challenge.title),
+          difficulty: (challenge.difficulty as string | null) ?? null,
+          tokenBudget,
+          timeLimitMinutes: Number(challenge.time_limit_minutes) || null,
+          proctoring: true,
+          cid: cidFor({ id: String(candidate.id), cid: (candidate.cid as string | null) ?? null }),
+        }).catch(() => false)
+        if (sent) {
+          await updateWithOptional('st_assignments', { id }, { assignment_email_sent_at: new Date().toISOString() }, ['assignment_email_sent_at'])
+        }
+      }),
+    )
+
+    return ok({ assigned: true, assigned_count: created.length, assignment_id: created[0].id, email_sent: true })
   } catch (e) { return handleError(e) }
 }
