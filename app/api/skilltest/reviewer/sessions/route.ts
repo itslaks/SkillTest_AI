@@ -4,7 +4,7 @@ import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
 import { reviewerScope } from '@/lib/skilltest/access'
 import { cidFor } from '@/lib/skilltest/db-compat'
-import { evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
+import { effectiveTestCasesScore, evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
 
 // GET /api/skilltest/reviewer/sessions
 // Admins see every submitted assessment; reviewers see only the candidates assigned to them.
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       svc().from('st_scorecards').select('*').in('session_id', sessionIds),
       svc().from('st_prompt_turns').select('session_id,turn_index,total_tokens').in('session_id', sessionIds).order('turn_index', { ascending: true }),
       svc().from('st_integrity_logs').select('session_id,severity').in('session_id', sessionIds).in('severity', ['low', 'medium', 'high', 'critical']),
-      svc().from('st_test_runs').select('session_id,passed_count,total_count').in('session_id', sessionIds).eq('scope', 'hidden_pre_bug'),
+      svc().from('st_test_runs').select('session_id,scope,passed_count,total_count').in('session_id', sessionIds).in('scope', ['hidden_pre_bug', 'hidden_post_bug']),
     ])
 
     const cands = new Map<string, Record<string, unknown>>()
@@ -55,8 +55,10 @@ export async function GET(req: NextRequest) {
       flagCounts.set(key, (flagCounts.get(key) ?? 0) + 1)
     }
     const preRunMap = new Map<string, { passed: number; total: number }>()
+    const postRunMap = new Map<string, { passed: number; total: number }>()
     for (const r of (runRes.data ?? []) as Array<Record<string, unknown>>) {
-      preRunMap.set(String(r.session_id), { passed: Number(r.passed_count ?? 0), total: Number(r.total_count ?? 0) })
+      const target = String(r.scope) === 'hidden_post_bug' ? postRunMap : preRunMap
+      target.set(String(r.session_id), { passed: Number(r.passed_count ?? 0), total: Number(r.total_count ?? 0) })
     }
     const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
 
@@ -64,11 +66,32 @@ export async function GET(req: NextRequest) {
       const id = String(s.id)
       const cand = cands.get(String(s.candidate_id))
       const sc = cards.get(id)
-      const totalScore = Number(sc?.total_score ?? 0)
+      const rawTotal = Number(sc?.total_score ?? 0)
+      const storedTc = Number(sc?.test_cases_score ?? 0)
       const preRun = preRunMap.get(id)
+      const postRun = postRunMap.get(id)
+      const reconciledTc = sc && (preRun || postRun)
+        ? Math.min(
+            storedTc,
+            effectiveTestCasesScore({
+              preBugPassed: preRun?.passed ?? postRun?.passed ?? 0,
+              preBugTotal: preRun?.total ?? postRun?.total ?? 0,
+              postBugPassed: postRun ? postRun.passed : null,
+              postBugTotal: postRun ? postRun.total : null,
+            }),
+          )
+        : storedTc
+      const totalScore = sc ? Math.round(Math.max(0, rawTotal - Math.max(0, storedTc - reconciledTc)) * 10) / 10 : 0
       const effectivePassed = sc
-        ? preRun
-          ? evaluateAssessmentPass({ totalScore, passThreshold, preBugPassed: preRun.passed, preBugTotal: preRun.total })
+        ? preRun || postRun
+          ? evaluateAssessmentPass({
+              totalScore,
+              passThreshold,
+              preBugPassed: preRun?.passed ?? postRun?.passed ?? 0,
+              preBugTotal: preRun?.total ?? postRun?.total ?? 0,
+              postBugPassed: postRun ? postRun.passed : null,
+              postBugTotal: postRun ? postRun.total : null,
+            })
           : Boolean(sc.passed) && totalScore >= passThreshold
         : false
       const budget = Number(s.token_budget ?? 0)
@@ -86,7 +109,7 @@ export async function GET(req: NextRequest) {
         status: s.status,
         prompt_quality: sc?.prompt_quality_score ?? 0,
         prompt_improvement: sc?.prompt_improvement_score ?? 0,
-        test_cases: sc?.test_cases_score ?? 0,
+        test_cases: reconciledTc,
         debug: sc?.debug_score ?? 0,
         total_score: totalScore,
         passed: effectivePassed,

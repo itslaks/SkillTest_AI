@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {
+  effectiveTestCasesScore,
   evaluateAssessmentPass,
   MIN_PASS_THRESHOLD,
   normalizeQuestions,
@@ -130,4 +131,56 @@ test('candidate report card renders interactive Recharts visualizations', () => 
   assert.match(reportPage, /ResponsiveContainer/)
   assert.match(reportPage, /ReferenceLine/)
   assert.match(reportPage, /ComposedChart/)
+})
+
+test('bug injection only runs after ALL public and hidden test cases pass', () => {
+  const runTests = fs.readFileSync(path.join(root, 'app/api/skilltest/sessions/[sessionId]/run-tests/route.ts'), 'utf8')
+  const bugInj = fs.readFileSync(path.join(root, 'lib/skilltest/bug-injection.ts'), 'utf8')
+  assert.match(runTests, /allHiddenPassed/)
+  assert.match(runTests, /if \(!allHiddenPassed\)/)
+  assert.match(runTests, /allTestsPassed:\s*true/)
+  assert.match(bugInj, /if \(args\.allTestsPassed === false\) return null/)
+  assert.match(bugInj, /if \(baseline\.total_count === 0 \|\| baseline\.passed_count < baseline\.total_count\)/)
+})
+
+test('test-case score and report reflect final submitted test failures (never stuck at 30/30)', () => {
+  // Even if pre-bug passed 5/5, if final code fails 4/5 (1/5 passed), score is 6/30 and assessment fails
+  assert.equal(
+    effectiveTestCasesScore({ preBugPassed: 5, preBugTotal: 5, postBugPassed: 1, postBugTotal: 5 }),
+    6,
+  )
+  assert.equal(
+    effectiveTestCasesScore({ preBugPassed: 5, preBugTotal: 5, postBugPassed: 0, postBugTotal: 5 }),
+    0,
+  )
+  assert.equal(
+    evaluateAssessmentPass({
+      totalScore: 80,
+      passThreshold: 70,
+      preBugPassed: 5,
+      preBugTotal: 5,
+      postBugPassed: 1,
+      postBugTotal: 5,
+    }),
+    false,
+  )
+  // When both pre-bug and final submitted tests pass, score is 30/30 and assessment passes (>= 70)
+  assert.equal(
+    effectiveTestCasesScore({ preBugPassed: 5, preBugTotal: 5, postBugPassed: 5, postBugTotal: 5 }),
+    30,
+  )
+  assert.equal(
+    evaluateAssessmentPass({
+      totalScore: 75,
+      passThreshold: 70,
+      preBugPassed: 5,
+      preBugTotal: 5,
+      postBugPassed: 5,
+      postBugTotal: 5,
+    }),
+    true,
+  )
+  const reportApi = fs.readFileSync(path.join(root, 'app/api/skilltest/sessions/[sessionId]/report/route.ts'), 'utf8')
+  assert.match(reportApi, /const finalRun = postRun \?\? preRun/)
+  assert.match(reportApi, /test_cases_passed:\s*finalRun\?\.passed_count/)
 })

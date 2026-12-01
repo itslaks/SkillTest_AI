@@ -40,7 +40,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       svc().from('st_prompt_turns').select('id,created_at').eq('session_id', sessionId).order('turn_index', { ascending: false }).limit(1).maybeSingle(),
     ])
     if (!ch) return err('Challenge not found', 404)
-    const publicTests = (ch.public_tests ?? []) as TestCase[]
+    const rawPublic = (ch.public_tests ?? []) as TestCase[]
+    const rawHidden = (ch.hidden_tests ?? []) as TestCase[]
+    const seenIds = new Set<string>()
+    const dedupeTests = (list: TestCase[], prefix: string): TestCase[] =>
+      list.map((t, idx) => {
+        const base = String(t?.id ?? '').trim() || `${prefix}-${idx + 1}`
+        let uniqueId = base
+        if (seenIds.has(uniqueId)) uniqueId = `${base}#${idx + 1}`
+        seenIds.add(uniqueId)
+        return { ...t, id: uniqueId }
+      })
+    const publicTests = dedupeTests(rawPublic, 'public')
+    const hiddenTests = dedupeTests(rawHidden, 'hidden')
     const compareMode = compareModeFor(ch)
 
     const revPromise =
@@ -82,56 +94,78 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     ])
     if (runErr) console.error('[run-tests] could not store test run:', runErr.message)
 
-    // Bug injection on the first full public pass
+    // Bug injection ONLY when ALL public AND hidden test cases pass
     let bugInjectedNow = false
     let mutatedCode: string | null = null
-    if (session.phase === 'coding' && execRes.total_count > 0 && execRes.passed_count === execRes.total_count) {
-      let injection: InjectionResult | null = null
-      try {
-        injection = await injectBug({
-          code,
-          language: lang,
-          mutations: (ch.bug_mutations ?? []) as BugMutation[],
-          tests: publicTests,
-          compareMode,
-          seed: `${sessionId}:${profile.id}`,
-        })
-      } catch (e) {
-        if (e instanceof SandboxUnavailableError) return err(e.message, 503)
-        console.error('[run-tests] bug injection failed:', e)
+    let extraNotice: string | null = null
+    const allPublicPassed = execRes.total_count > 0 && execRes.passed_count === execRes.total_count
+    if (session.phase === 'coding' && allPublicPassed) {
+      let allHiddenPassed = true
+      if (hiddenTests.length > 0) {
+        try {
+          const hiddenRes = await executeTests(code, lang, hiddenTests, { compareMode })
+          allHiddenPassed = hiddenRes.total_count > 0 && hiddenRes.passed_count === hiddenRes.total_count
+          await svc().from('st_integrity_logs').insert({
+            id: crypto_uuid(), session_id: sessionId, event_type: 'hidden_precheck', severity: 'info',
+            payload: { passed: hiddenRes.passed_count, total: hiddenRes.total_count },
+          })
+        } catch (e) {
+          if (e instanceof SandboxUnavailableError) return err(e.message, 503)
+          allHiddenPassed = false
+        }
       }
 
-      if (injection) {
-        mutatedCode = injection.code
-        execRes = injection.execution
-        bugInjectedNow = true
-
-        const { error: upErr } = await svc().from('st_sessions').update({
-          pre_bug_code: code, phase: 'bug_injected', language: lang,
-          bug_injected_at: new Date().toISOString(), bug_mutation_applied: { ...injection.mutation, language: lang },
-        }).eq('id', sessionId)
-        if (upErr) throw new Error(`Could not record bug injection: ${upErr.message}`)
-
-        const { count: revCount } = await svc().from('st_code_revisions').select('*', { count: 'exact', head: true }).eq('session_id', sessionId)
-        await svc().from('st_code_revisions').insert({
-          id: crypto_uuid(), session_id: sessionId, revision_index: (revCount ?? 0) + 1,
-          language: lang, code: injection.code, diff_from_prev: buildCodeDiff(code, injection.code), trigger: 'bug_injection',
-        })
-
-        await svc().from('st_test_runs').insert({
-          id: crypto_uuid(), session_id: sessionId, scope: 'public',
-          passed_count: execRes.passed_count, total_count: execRes.total_count, results: execRes.results,
-        })
-
-        await svc().from('st_integrity_logs').insert({
-          id: crypto_uuid(), session_id: sessionId, event_type: 'bug_injected', severity: 'info',
-          payload: { mutation: injection.mutation },
-        })
+      if (!allHiddenPassed) {
+        extraNotice = 'Public tests pass, but some hidden edge-case tests are still failing. Pass all test cases before the debugging stage begins.'
       } else {
-        await svc().from('st_integrity_logs').insert({
-          id: crypto_uuid(), session_id: sessionId, event_type: 'bug_injection_skipped', severity: 'warning',
-          payload: { reason: 'No verifiable mutation could be applied to this solution.' },
-        })
+        let injection: InjectionResult | null = null
+        try {
+          injection = await injectBug({
+            code,
+            language: lang,
+            mutations: (ch.bug_mutations ?? []) as BugMutation[],
+            tests: publicTests,
+            compareMode,
+            seed: `${sessionId}:${profile.id}`,
+            allTestsPassed: true,
+          })
+        } catch (e) {
+          if (e instanceof SandboxUnavailableError) return err(e.message, 503)
+          console.error('[run-tests] bug injection failed:', e)
+        }
+
+        if (injection) {
+          mutatedCode = injection.code
+          execRes = injection.execution
+          bugInjectedNow = true
+
+          const { error: upErr } = await svc().from('st_sessions').update({
+            pre_bug_code: code, phase: 'bug_injected', language: lang,
+            bug_injected_at: new Date().toISOString(), bug_mutation_applied: { ...injection.mutation, language: lang },
+          }).eq('id', sessionId)
+          if (upErr) throw new Error(`Could not record bug injection: ${upErr.message}`)
+
+          const { count: revCount } = await svc().from('st_code_revisions').select('*', { count: 'exact', head: true }).eq('session_id', sessionId)
+          await svc().from('st_code_revisions').insert({
+            id: crypto_uuid(), session_id: sessionId, revision_index: (revCount ?? 0) + 1,
+            language: lang, code: injection.code, diff_from_prev: buildCodeDiff(code, injection.code), trigger: 'bug_injection',
+          })
+
+          await svc().from('st_test_runs').insert({
+            id: crypto_uuid(), session_id: sessionId, scope: 'public',
+            passed_count: execRes.passed_count, total_count: execRes.total_count, results: execRes.results,
+          })
+
+          await svc().from('st_integrity_logs').insert({
+            id: crypto_uuid(), session_id: sessionId, event_type: 'bug_injected', severity: 'info',
+            payload: { mutation: injection.mutation },
+          })
+        } else {
+          await svc().from('st_integrity_logs').insert({
+            id: crypto_uuid(), session_id: sessionId, event_type: 'bug_injection_skipped', severity: 'warning',
+            payload: { reason: 'No verifiable mutation could be applied to this solution.' },
+          })
+        }
       }
     }
 
@@ -143,7 +177,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       bug_injected: bugInjectedNow,
       phase: bugInjectedNow ? 'bug_injected' : session.phase,
       mutated_code: mutatedCode,
-      notice: bugInjectedNow ? 'A bug has been introduced. Find and fix it.' : null,
+      notice: bugInjectedNow ? 'A bug has been introduced. Find and fix it.' : extraNotice,
     }
 
     await saveIdempotency(idempotencyKey, `/sessions/${sessionId}/run-tests`, profile.id, respBody)

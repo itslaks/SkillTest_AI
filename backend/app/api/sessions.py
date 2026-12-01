@@ -594,45 +594,57 @@ async def run_public_tests(
         )
     )
 
-    # Phase 7: On first full public pass during 'coding' phase, inject deterministic bug mutation!
+    # Phase 7: Only inject bug when BOTH public AND hidden test cases pass!
     bug_injected_now = False
     mutated_code = payload.code
+    extra_notice = None
     if (
         session.phase == "coding"
         and exec_res["total_count"] > 0
         and exec_res["passed_count"] == exec_res["total_count"]
     ):
-        session.pre_bug_code = payload.code
-        mutated_code, applied_mut = _apply_bug_mutation(payload.code, ch.bug_mutations or [])
-        session.phase = "bug_injected"
-        session.bug_injected_at = datetime.now(timezone.utc)
-        session.bug_mutation_applied = applied_mut
-        bug_injected_now = True
+        hidden_tests = ch.hidden_tests or []
+        all_hidden_passed = True
+        if hidden_tests:
+            hidden_res = await execute_tests(payload.code, payload.language, hidden_tests)
+            all_hidden_passed = (
+                hidden_res["total_count"] > 0
+                and hidden_res["passed_count"] == hidden_res["total_count"]
+            )
+        if not all_hidden_passed:
+            extra_notice = "Public tests pass, but some hidden edge-case tests are still failing. Pass all test cases before the debugging stage begins."
+        else:
+            session.pre_bug_code = payload.code
+            mutated_code, applied_mut = _apply_bug_mutation(payload.code, ch.bug_mutations or [])
+            session.phase = "bug_injected"
+            session.bug_injected_at = datetime.now(timezone.utc)
+            session.bug_mutation_applied = applied_mut
+            bug_injected_now = True
 
-        # Save bug_injection revision
-        rev_count = db.query(StCodeRevision).filter(StCodeRevision.session_id == session.id).count()
-        db.add(
-            StCodeRevision(
-                id=uuid.uuid4(),
-                session_id=session.id,
-                revision_index=rev_count + 1,
-                language=payload.language,
-                code=mutated_code,
-                diff_from_prev=build_code_diff(payload.code, mutated_code),
-                trigger="bug_injection",
+            # Save bug_injection revision
+            rev_count = db.query(StCodeRevision).filter(StCodeRevision.session_id == session.id).count()
+            db.add(
+                StCodeRevision(
+                    id=uuid.uuid4(),
+                    session_id=session.id,
+                    revision_index=rev_count + 1,
+                    language=payload.language,
+                    code=mutated_code,
+                    diff_from_prev=build_code_diff(payload.code, mutated_code),
+                    trigger="bug_injection",
+                )
             )
-        )
-        db.add(
-            StIntegrityLog(
-                id=uuid.uuid4(),
-                session_id=session.id,
-                event_type="bug_injected",
-                severity="info",
-                payload={"mutation": applied_mut},
+            db.add(
+                StIntegrityLog(
+                    id=uuid.uuid4(),
+                    session_id=session.id,
+                    event_type="bug_injected",
+                    severity="info",
+                    payload={"mutation": applied_mut},
+                )
             )
-        )
-        # Re-run public tests on mutated code so candidate immediately sees failing tests
-        exec_res = await execute_tests(mutated_code, payload.language, ch.public_tests or [])
+            # Re-run public tests on mutated code so candidate immediately sees failing tests
+            exec_res = await execute_tests(mutated_code, payload.language, ch.public_tests or [])
 
     resp_body = {
         "passed_count": exec_res["passed_count"],
@@ -642,7 +654,7 @@ async def run_public_tests(
         "bug_injected": bug_injected_now,
         "phase": session.phase,
         "mutated_code": mutated_code if bug_injected_now else None,
-        "notice": "A bug has been introduced. Find and fix it." if bug_injected_now else None,
+        "notice": "A bug has been introduced. Find and fix it." if bug_injected_now else extra_notice,
     }
     _save_idempotency(idempotency_key, f"/sessions/{session_id}/run-tests", profile.id, resp_body, db)
     db.commit()

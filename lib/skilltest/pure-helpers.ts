@@ -32,21 +32,52 @@ export function resolvePassThreshold(raw?: unknown): number {
   return Math.max(MIN_PASS_THRESHOLD, n)
 }
 
+export function effectiveTestCasesRatio(args: {
+  preBugPassed: number
+  preBugTotal: number
+  postBugPassed?: number | null
+  postBugTotal?: number | null
+}): number {
+  const preRatio = args.preBugTotal > 0 ? Math.max(0, Math.min(1, args.preBugPassed / args.preBugTotal)) : 0
+  if (typeof args.postBugTotal === 'number' && args.postBugTotal > 0) {
+    const postRatio = Math.max(0, Math.min(1, Number(args.postBugPassed ?? 0) / args.postBugTotal))
+    return Math.min(preRatio, postRatio)
+  }
+  return preRatio
+}
+
+export function effectiveTestCasesScore(args: {
+  preBugPassed: number
+  preBugTotal: number
+  postBugPassed?: number | null
+  postBugTotal?: number | null
+}): number {
+  return Math.round(effectiveTestCasesRatio(args) * 30 * 10) / 10
+}
+
 export function evaluateAssessmentPass(args: {
   totalScore: number
   passThreshold?: number
   preBugPassed: number
   preBugTotal: number
+  postBugPassed?: number | null
+  postBugTotal?: number | null
   minTestPassRatio?: number
 }): boolean {
   const threshold = Math.max(MIN_PASS_THRESHOLD, args.passThreshold ?? MIN_PASS_THRESHOLD)
   const minRatio = args.minTestPassRatio ?? 0.6
-  const tcRatio = args.preBugTotal > 0 ? args.preBugPassed / args.preBugTotal : 0
-  const testsPassedRequirement =
+  const preRatio = args.preBugTotal > 0 ? args.preBugPassed / args.preBugTotal : 0
+  const preOk =
     args.preBugTotal > 0
-      ? tcRatio >= minRatio && (args.preBugTotal === 1 || args.preBugPassed > 1)
+      ? preRatio >= minRatio && (args.preBugTotal === 1 || args.preBugPassed > 1)
       : false
-  return args.totalScore >= threshold && testsPassedRequirement
+  const hasPost = typeof args.postBugTotal === 'number' && args.postBugTotal > 0
+  const postPassed = Number(args.postBugPassed ?? 0)
+  const postTotal = Number(args.postBugTotal ?? 0)
+  const postOk = hasPost
+    ? (postPassed / postTotal) >= minRatio && (postTotal === 1 || postPassed > 1)
+    : true
+  return args.totalScore >= threshold && preOk && postOk
 }
 
 function rotateOptionsForIndex(options: QuizOptionDraft[], targetCorrectIdx: number): QuizOptionDraft[] {

@@ -5,7 +5,7 @@ import { svc } from '@/lib/skilltest/db'
 import { cidFor } from '@/lib/skilltest/db-compat'
 import { sendDueReminders } from '@/lib/skilltest/reminders'
 import { resolveLegacyUserIds } from '@/lib/skilltest/quiz-bridge'
-import { resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
+import { effectiveTestCasesScore, evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
 
 // GET /api/skilltest/candidate/dashboard
 export async function GET(req: NextRequest) {
@@ -36,12 +36,15 @@ export async function GET(req: NextRequest) {
       ]),
     )
 
-    const [chRes, scRes] = await Promise.all([
+    const [chRes, scRes, runRes] = await Promise.all([
       allChallengeIds.length
         ? svc().from('st_challenges').select('id,title,difficulty,time_limit_minutes,token_budget').in('id', allChallengeIds)
         : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
       completedIds.length
-        ? svc().from('st_scorecards').select('session_id,total_score,passed,areas_of_improvement').in('session_id', completedIds)
+        ? svc().from('st_scorecards').select('session_id,total_score,test_cases_score,passed,areas_of_improvement').in('session_id', completedIds)
+        : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
+      completedIds.length
+        ? svc().from('st_test_runs').select('session_id,scope,passed_count,total_count').in('session_id', completedIds).in('scope', ['hidden_pre_bug', 'hidden_post_bug'])
         : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
     ])
 
@@ -49,6 +52,12 @@ export async function GET(req: NextRequest) {
     for (const c of (chRes.data ?? []) as Array<Record<string, unknown>>) chMap.set(String(c.id), c)
     const scMap = new Map<string, Record<string, unknown>>()
     for (const sc of (scRes.data ?? []) as Array<Record<string, unknown>>) scMap.set(String(sc.session_id), sc)
+    const preRunMap = new Map<string, { passed: number; total: number }>()
+    const postRunMap = new Map<string, { passed: number; total: number }>()
+    for (const r of (runRes.data ?? []) as Array<Record<string, unknown>>) {
+      const target = String(r.scope) === 'hidden_post_bug' ? postRunMap : preRunMap
+      target.set(String(r.session_id), { passed: Number(r.passed_count ?? 0), total: Number(r.total_count ?? 0) })
+    }
 
     const assignedItems: unknown[] = []
     for (const a of assignments) {
@@ -78,15 +87,43 @@ export async function GET(req: NextRequest) {
     const improvementAreas: string[] = []
     const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
     for (const s of completed) {
+      const sid = String(s.id)
       const ch = chMap.get(String(s.challenge_id))
-      const sc = scMap.get(String(s.id))
+      const sc = scMap.get(sid)
       if (sc) improvementAreas.push(...((sc.areas_of_improvement ?? []) as string[]))
-      const totalScore = Number(sc?.total_score ?? 0)
+      const rawTotal = Number(sc?.total_score ?? 0)
+      const storedTc = Number(sc?.test_cases_score ?? 0)
+      const preRun = preRunMap.get(sid)
+      const postRun = postRunMap.get(sid)
+      const reconciledTc = sc && (preRun || postRun)
+        ? Math.min(
+            storedTc,
+            effectiveTestCasesScore({
+              preBugPassed: preRun?.passed ?? postRun?.passed ?? 0,
+              preBugTotal: preRun?.total ?? postRun?.total ?? 0,
+              postBugPassed: postRun ? postRun.passed : null,
+              postBugTotal: postRun ? postRun.total : null,
+            }),
+          )
+        : storedTc
+      const totalScore = sc ? Math.round(Math.max(0, rawTotal - Math.max(0, storedTc - reconciledTc)) * 10) / 10 : 0
+      const effectivePassed = sc
+        ? preRun || postRun
+          ? evaluateAssessmentPass({
+              totalScore,
+              passThreshold,
+              preBugPassed: preRun?.passed ?? postRun?.passed ?? 0,
+              preBugTotal: preRun?.total ?? postRun?.total ?? 0,
+              postBugPassed: postRun ? postRun.passed : null,
+              postBugTotal: postRun ? postRun.total : null,
+            })
+          : Boolean(sc.passed) && totalScore >= passThreshold
+        : false
       previousTests.push({
         session_id: s.id,
         challenge_title: ch ? String(ch.title ?? '') : '',
         total_score: totalScore,
-        passed: Boolean(sc?.passed) && totalScore >= passThreshold,
+        passed: effectivePassed,
         tokens_used: s.tokens_used,
         token_budget: s.token_budget,
         submitted_at: s.submitted_at,

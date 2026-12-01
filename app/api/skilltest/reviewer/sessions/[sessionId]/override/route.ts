@@ -18,9 +18,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     if (typeof reason !== 'string' || !reason.trim()) return err('Override reason is mandatory')
     if (!Number.isFinite(Number(new_score))) return err('A numeric score is required')
 
-    const [{ data: sc }, { data: preRun }] = await Promise.all([
+    const [{ data: sc }, { data: preRun }, { data: postRun }] = await Promise.all([
       svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle(),
       svc().from('st_test_runs').select('passed_count,total_count').eq('session_id', sessionId).eq('scope', 'hidden_pre_bug').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      svc().from('st_test_runs').select('passed_count,total_count').eq('session_id', sessionId).eq('scope', 'hidden_post_bug').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     ])
     if (!sc) return err('Scorecard not found', 404)
 
@@ -49,12 +50,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       (component === 'debug' ? clamped : sc.debug_score)
     ) * 10) / 10
 
-    const passed = preRun
+    const passed = preRun || postRun
       ? evaluateAssessmentPass({
           totalScore,
           passThreshold: PASS_THRESHOLD,
-          preBugPassed: Number(preRun.passed_count ?? 0),
-          preBugTotal: Number(preRun.total_count ?? 0),
+          preBugPassed: Number(preRun?.passed_count ?? postRun?.passed_count ?? 0),
+          preBugTotal: Number(preRun?.total_count ?? postRun?.total_count ?? 0),
+          postBugPassed: postRun ? Number(postRun.passed_count ?? 0) : null,
+          postBugTotal: postRun ? Number(postRun.total_count ?? 0) : null,
         })
       : totalScore >= PASS_THRESHOLD
 

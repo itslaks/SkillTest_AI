@@ -123,25 +123,33 @@ async def score_session(
     pi_score, pi_reason = _score_prompt_improvement(turns)
 
     # 4.3 Test Cases (30)
-    tc_ratio = (pre_bug_passed / pre_bug_total) if pre_bug_total > 0 else 0.0
+    pre_ratio = (pre_bug_passed / pre_bug_total) if pre_bug_total > 0 else 0.0
+    post_ratio = (post_bug_passed / post_bug_total) if post_bug_total > 0 else pre_ratio
+    tc_ratio = min(pre_ratio, post_ratio) if post_bug_total > 0 else pre_ratio
     tc_score = round(tc_ratio * 30.0, 1)
-    tc_missed = pre_bug_total - pre_bug_passed
+    final_passed = post_bug_passed if post_bug_total > 0 else pre_bug_passed
+    final_total = post_bug_total if post_bug_total > 0 else pre_bug_total
+    tc_missed = max(0, final_total - final_passed)
     tc_reason = (
-        f"Score {tc_score}/30. Reason: Passed {pre_bug_passed}/{pre_bug_total} public+hidden tests on pre-bug solution."
-        + (f" Failed {tc_missed} edge-case test(s) (-{round(30.0 - tc_score, 1)})." if tc_missed > 0 else " Full edge-case coverage.")
+        f"Score {tc_score}/30. Reason: Passed {final_passed}/{final_total} public+hidden tests on final submitted solution."
+        + (f" Failed {tc_missed} test case(s) (-{round(30.0 - tc_score, 1)})." if tc_missed > 0 else " Full edge-case coverage.")
     )
 
     # 4.4 Debug Test Cases (20)
     dbg_ratio = (post_bug_passed / post_bug_total) if post_bug_total > 0 else 0.0
-    dbg_score = round(dbg_ratio * 20.0, 1)
+    dbg_score = round(dbg_ratio * 20.0, 1) if session.bug_injected_at else 0.0
     debug_tokens = sum(
         t.total_tokens
         for t in turns
         if session.bug_injected_at and t.created_at >= session.bug_injected_at
     )
     debug_pct = (debug_tokens / session.token_budget * 100) if session.token_budget > 0 else 0.0
-    dbg_notes = [f"Passed {post_bug_passed}/{post_bug_total} tests after bug injection"]
-    if debug_pct > settings.DEBUG_TOKEN_PENALTY_PERCENT:
+    dbg_notes = (
+        [f"Passed {post_bug_passed}/{post_bug_total} tests after bug injection"]
+        if session.bug_injected_at
+        else ["The debugging stage was never reached because not all test cases passed, so no bug was introduced (-20.0)"]
+    )
+    if session.bug_injected_at and debug_pct > settings.DEBUG_TOKEN_PENALTY_PERCENT:
         dbg_score = max(0.0, round(dbg_score - 2.0, 1))
         dbg_notes.append(
             f"Debug tokens ({debug_tokens}, {debug_pct:.0f}% of budget) exceeded {settings.DEBUG_TOKEN_PENALTY_PERCENT}% (-2.0)"
@@ -150,8 +158,9 @@ async def score_session(
 
     total_score = round(pq_score + pi_score + tc_score + dbg_score, 1)
     min_threshold = max(70, settings.PASS_THRESHOLD)
-    tests_ok = pre_bug_total > 0 and tc_ratio >= 0.6 and (pre_bug_total == 1 or pre_bug_passed > 1)
-    passed = total_score >= min_threshold and tests_ok
+    pre_ok = pre_bug_total > 0 and pre_ratio >= 0.6 and (pre_bug_total == 1 or pre_bug_passed > 1)
+    post_ok = True if post_bug_total <= 0 else (post_ratio >= 0.6 and (post_bug_total == 1 or post_bug_passed > 1))
+    passed = total_score >= min_threshold and pre_ok and post_ok
 
     # 4.5 Token Efficiency (informational)
     budget_pct = (session.tokens_used / session.token_budget * 100) if session.token_budget > 0 else 0.0

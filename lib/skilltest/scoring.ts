@@ -4,7 +4,7 @@
  */
 import { callLLM, jaccardSimilarity, countTokens } from './llm'
 import type { StPromptTurnLite } from './llm'
-import { evaluateAssessmentPass, resolvePassThreshold } from './pure-helpers'
+import { effectiveTestCasesRatio, effectiveTestCasesScore, evaluateAssessmentPass, resolvePassThreshold } from './pure-helpers'
 
 const CRITERIA_LIST = [
   'clarity of instructions',
@@ -136,12 +136,15 @@ export async function scoreSession(params: ScoreSessionParams) {
   // 4.2 Prompt Improvement (10)
   const { score: piScore, reason: piReason } = scorePromptImprovement(turns)
 
-  // 4.3 Test Cases (30)
-  const tcRatio = preBugTotal > 0 ? preBugPassed / preBugTotal : 0
-  const tcScore = Math.round(tcRatio * 30 * 10) / 10
-  const tcMissed = preBugTotal - preBugPassed
-  const tcReason = `Score ${tcScore}/30. Reason: Passed ${preBugPassed}/${preBugTotal} public+hidden tests on pre-bug solution.` +
-    (tcMissed > 0 ? ` Failed ${tcMissed} edge-case test(s) (-${Math.round((30 - tcScore) * 10) / 10}).` : ' Full edge-case coverage.')
+  // 4.3 Test Cases (30) — reflects final submitted code pass rate so failed submissions never score 30/30
+  const tcRatio = effectiveTestCasesRatio({ preBugPassed, preBugTotal, postBugPassed, postBugTotal })
+  const tcScore = effectiveTestCasesScore({ preBugPassed, preBugTotal, postBugPassed, postBugTotal })
+  const finalPassed = postBugTotal > 0 ? postBugPassed : preBugPassed
+  const finalTotal = postBugTotal > 0 ? postBugTotal : preBugTotal
+  const tcMissed = Math.max(0, finalTotal - finalPassed)
+  const tcReason = `Score ${tcScore}/30. Reason: Passed ${finalPassed}/${finalTotal} public+hidden tests on final submitted solution` +
+    (bugInjectedAt && preBugTotal > 0 ? ` (pre-bug: ${preBugPassed}/${preBugTotal}).` : '.') +
+    (tcMissed > 0 ? ` Failed ${tcMissed} test case(s) (-${Math.round((30 - tcScore) * 10) / 10}).` : ' Full edge-case coverage.')
 
   // 4.4 Debug (20)
   const dbgRatio = postBugTotal > 0 ? postBugPassed / postBugTotal : 0
@@ -157,7 +160,7 @@ export async function scoreSession(params: ScoreSessionParams) {
   const debugPct = tokenBudget > 0 ? (debugTokens / tokenBudget) * 100 : 0
   const dbgNotes = debugStageReached
     ? [`Passed ${postBugPassed}/${postBugTotal} tests after bug injection`]
-    : ['The debugging stage was never reached because the public tests were not all passing, so no bug was introduced (-20.0)']
+    : ['The debugging stage was never reached because not all test cases passed, so no bug was introduced (-20.0)']
   if (debugStageReached && debugPct > DEBUG_TOKEN_PENALTY_PERCENT) {
     dbgScore = Math.max(0, Math.round((dbgScore - 2) * 10) / 10)
     dbgNotes.push(`Debug tokens (${debugTokens}) exceeded ${DEBUG_TOKEN_PENALTY_PERCENT}% of budget (-2.0)`)
@@ -165,12 +168,14 @@ export async function scoreSession(params: ScoreSessionParams) {
   const dbgReason = `Score ${dbgScore}/20. Reason: ${dbgNotes.join('; ')}.`
 
   const totalScore = Math.round((pqScore + piScore + tcScore + dbgScore) * 10) / 10
-  // Require both overall score threshold and meaningful test coverage so passing only 1 test case never marks the whole test passed
+  // Require overall score threshold and test coverage on BOTH pre-bug and final submitted code
   const passed = evaluateAssessmentPass({
     totalScore,
     passThreshold: PASS_THRESHOLD,
     preBugPassed,
     preBugTotal,
+    postBugPassed,
+    postBugTotal,
     minTestPassRatio: MIN_TEST_PASS_RATIO,
   })
 

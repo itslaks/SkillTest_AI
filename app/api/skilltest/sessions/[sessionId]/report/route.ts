@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
-import { evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
+import { effectiveTestCasesScore, evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
 
 // GET /api/skilltest/sessions/[sessionId]/report
 export async function GET(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -30,22 +30,41 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     }>
     const preRun = [...runList].reverse().find((r) => r.scope === 'hidden_pre_bug')
     const postRun = [...runList].reverse().find((r) => r.scope === 'hidden_post_bug')
+    const finalRun = postRun ?? preRun
     const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
-    const totalScore = Number(sc.total_score ?? 0)
-    const effectivePassed = preRun
+    const rawTotal = Number(sc.total_score ?? 0)
+    const storedTc = Number(sc.test_cases_score ?? 0)
+    const reconciledTc = preRun || postRun
+      ? Math.min(
+          storedTc,
+          effectiveTestCasesScore({
+            preBugPassed: Number(preRun?.passed_count ?? postRun?.passed_count ?? 0),
+            preBugTotal: Number(preRun?.total_count ?? postRun?.total_count ?? 0),
+            postBugPassed: postRun ? Number(postRun.passed_count ?? 0) : null,
+            postBugTotal: postRun ? Number(postRun.total_count ?? 0) : null,
+          }),
+        )
+      : storedTc
+    const totalScore = Math.round(Math.max(0, rawTotal - Math.max(0, storedTc - reconciledTc)) * 10) / 10
+    const effectivePassed = preRun || postRun
       ? evaluateAssessmentPass({
           totalScore,
           passThreshold,
-          preBugPassed: Number(preRun.passed_count ?? 0),
-          preBugTotal: Number(preRun.total_count ?? 0),
+          preBugPassed: Number(preRun?.passed_count ?? postRun?.passed_count ?? 0),
+          preBugTotal: Number(preRun?.total_count ?? postRun?.total_count ?? 0),
+          postBugPassed: postRun ? Number(postRun.passed_count ?? 0) : null,
+          postBugTotal: postRun ? Number(postRun.total_count ?? 0) : null,
         })
       : Boolean(sc.passed) && totalScore >= passThreshold
 
-    const caseOutcomes = (preRun?.results ?? []).map((r, i) => ({
+    const caseOutcomes = (finalRun?.results ?? []).map((r, i) => ({
       id: String(r.id ?? `case-${i + 1}`),
       passed: Boolean(r.passed),
       runtime_ms: typeof r.runtime_ms === 'number' ? r.runtime_ms : 0,
     }))
+    const tcReasonAdjusted = reconciledTc < storedTc && finalRun
+      ? `Score ${reconciledTc}/30. Reason: Passed ${finalRun.passed_count}/${finalRun.total_count} public+hidden tests on final submitted solution.`
+      : sc.test_cases_reason
 
     return ok({
       session_id: sessionId,
@@ -56,8 +75,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       total_score: totalScore,
       passed: effectivePassed,
       pass_threshold: passThreshold,
-      test_cases_passed: preRun?.passed_count ?? null,
-      test_cases_total: preRun?.total_count ?? null,
+      test_cases_passed: finalRun?.passed_count ?? null,
+      test_cases_total: finalRun?.total_count ?? null,
       post_bug_passed: postRun?.passed_count ?? null,
       post_bug_total: postRun?.total_count ?? null,
       case_outcomes: caseOutcomes,
@@ -70,7 +89,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       components: [
         { label: 'Prompt Quality', score: sc.prompt_quality_score, max: 40, reason: sc.prompt_quality_reason, breakdown: sc.prompt_quality_breakdown ?? [] },
         { label: 'Prompt Improvement', score: sc.prompt_improvement_score, max: 10, reason: sc.prompt_improvement_reason },
-        { label: 'Test Cases', score: sc.test_cases_score, max: 30, reason: sc.test_cases_reason },
+        { label: 'Test Cases', score: reconciledTc, max: 30, reason: tcReasonAdjusted },
         { label: 'Debug Test Cases', score: sc.debug_score, max: 20, reason: sc.debug_reason },
       ],
       token_efficiency_rating: sc.token_efficiency_rating,

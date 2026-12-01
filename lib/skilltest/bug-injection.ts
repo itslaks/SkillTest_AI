@@ -307,6 +307,7 @@ function onlySyntaxFailures(res: ExecuteResult): boolean {
 
 /**
  * Finds a verified bug for the candidate's passing code.
+ * Never injects a bug unless all test cases pass (`allTestsPassed`).
  * Returns null when no mutation can be applied (the caller keeps the candidate in the coding phase).
  */
 export async function injectBug(args: {
@@ -317,9 +318,18 @@ export async function injectBug(args: {
   compareMode: CompareMode
   seed: string
   maxAttempts?: number
+  allTestsPassed?: boolean
 }): Promise<InjectionResult | null> {
   const lang = normalizeLanguage(args.language)
   if (!lang || !args.tests.length) return null
+  if (args.allTestsPassed === false) return null
+
+  if (args.allTestsPassed === undefined) {
+    const baseline = await executeTests(args.code, lang, args.tests, { compareMode: args.compareMode })
+    if (baseline.total_count === 0 || baseline.passed_count < baseline.total_count) {
+      return null
+    }
+  }
 
   const candidates: Candidate[] = []
 

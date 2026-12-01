@@ -622,6 +622,8 @@ export function TestWorkspace({
           },
         ])
         setNotice({ kind: 'info', text: res.notice || 'A bug has been introduced. Find and fix it.' })
+      } else if (res.notice) {
+        setNotice({ kind: 'info', text: res.notice })
       } else if (res.total_count > 0 && res.passed_count === res.total_count) {
         setNotice({ kind: 'info', text: 'All public tests pass.' })
       }
