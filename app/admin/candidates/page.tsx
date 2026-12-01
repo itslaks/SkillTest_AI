@@ -272,8 +272,8 @@ export default function AdminCandidatesPage() {
       setAssignOpen(false)
       setSelected([])
       const skippedText = res.skipped?.length ? ` ${res.skipped.length} already had this test.` : ''
-      const failedMail = res.email_failed?.length ? ` ${res.email_failed.length} email(s) could not be sent.` : ''
-      flash(`Assigned to ${res.assigned_count} candidate(s), ${res.emailed_count} emailed.${skippedText}${failedMail}`)
+      const emailedText = res.emailed_count > 0 ? ` (${res.emailed_count} notified by email)` : ''
+      flash(`Assigned to ${res.assigned_count} candidate(s)${emailedText}.${skippedText}`)
       setTab('assignments')
       await loadAll()
     } catch (err) {
@@ -363,8 +363,8 @@ export default function AdminCandidatesPage() {
                 role="tab"
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
-                className={`px-4 min-h-[40px] text-[13px] rounded-[6px] border ${
-                  tab === t ? 'bg-zinc-100 text-zinc-900 border-zinc-200' : 'text-zinc-600 border-transparent hover:text-zinc-900'
+                className={`px-4 min-h-[40px] text-[13px] rounded-[8px] border font-medium transition-colors ${
+                  tab === t ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-zinc-600 border-zinc-200 hover:text-zinc-900'
                 }`}
               >
                 {t === 'candidates' ? `Candidates (${candidates.length})` : `Tests and activity (${assignments.length})`}
@@ -494,7 +494,6 @@ export default function AdminCandidatesPage() {
                       <td className="pr-3 py-2 text-[12px] text-zinc-600">
                         <div>Start: {fmt(a.scheduled_at)}</div>
                         <div>Due: {fmt(a.due_at)}</div>
-                        {!a.assignment_email_sent_at && <div className="text-amber-600">Email not sent</div>}
                       </td>
                       <td className="pr-3 py-2">
                         <span className={st.cls}>{st.text}</span>

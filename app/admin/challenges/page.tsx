@@ -446,8 +446,8 @@ export default function AdminChallengesPage() {
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
-                className={`px-4 min-h-[40px] text-[13px] rounded-[6px] border ${
-                  mode === m ? 'bg-zinc-100 text-zinc-900 border-zinc-200' : 'text-zinc-600 border-transparent hover:text-zinc-900'
+                className={`px-4 min-h-[40px] text-[13px] rounded-[8px] border font-medium transition-colors ${
+                  mode === m ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-zinc-600 border-zinc-200 hover:text-zinc-900'
                 }`}
               >
                 {label}

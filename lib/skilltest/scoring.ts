@@ -4,6 +4,7 @@
  */
 import { callLLM, jaccardSimilarity, countTokens } from './llm'
 import type { StPromptTurnLite } from './llm'
+import { evaluateAssessmentPass } from './pure-helpers'
 
 const CRITERIA_LIST = [
   'clarity of instructions',
@@ -126,6 +127,7 @@ export async function scoreSession(params: ScoreSessionParams) {
 
   const DEBUG_TOKEN_PENALTY_PERCENT = Number(process.env.DEBUG_TOKEN_PENALTY_PERCENT ?? 30)
   const PASS_THRESHOLD = Number(process.env.PASS_THRESHOLD ?? 60)
+  const MIN_TEST_PASS_RATIO = Number(process.env.MIN_TEST_PASS_RATIO ?? 0.6)
 
   // 4.1 Prompt Quality (40)
   const { score: pqScore, breakdown: pqBreakdown, deductions: pqDeductions } = heuristicPromptQuality(turns, challengeTitle)
@@ -163,7 +165,14 @@ export async function scoreSession(params: ScoreSessionParams) {
   const dbgReason = `Score ${dbgScore}/20. Reason: ${dbgNotes.join('; ')}.`
 
   const totalScore = Math.round((pqScore + piScore + tcScore + dbgScore) * 10) / 10
-  const passed = totalScore >= PASS_THRESHOLD
+  // Require both overall score threshold and meaningful test coverage so passing only 1 test case never marks the whole test passed
+  const passed = evaluateAssessmentPass({
+    totalScore,
+    passThreshold: PASS_THRESHOLD,
+    preBugPassed,
+    preBugTotal,
+    minTestPassRatio: MIN_TEST_PASS_RATIO,
+  })
 
   // 4.5 Token Efficiency
   const budgetPct = tokenBudget > 0 ? (tokensUsed / tokenBudget) * 100 : 0
@@ -181,8 +190,20 @@ export async function scoreSession(params: ScoreSessionParams) {
     `In ${challengeTitle}, you used ${turns.length} turn(s) totaling ${tokensUsed.toLocaleString()} tokens; keep each prompt scoped to one failing test or constraint.`,
     warnCount > 0 ? 'Avoid repeating or re-pasting context; reference your current diff directly.' : 'Continue pairing concise complexity constraints with explicit edge cases on turn 1.',
   ]
-  let whatWentWell: string[] = [`Passed ${preBugPassed}/${preBugTotal} tests before bug injection.`, `Used ${turns.length} AI prompt(s) within ${Math.round(budgetPct)}% of token budget.`]
-  let areasOfImprovement: string[] = pqDeductions.length ? pqDeductions : ['Practice diagnosing injected off-by-one regressions with fewer turns.']
+  let whatWentWell: string[] = [
+    preBugTotal > 0 && preBugPassed === preBugTotal
+      ? `Passed all ${preBugPassed}/${preBugTotal} tests before bug injection.`
+      : preBugTotal > 0 && tcRatio >= 0.5
+        ? `Passed ${preBugPassed}/${preBugTotal} tests before bug injection.`
+        : `Completed ${turns.length} AI prompt turn(s) during the session.`,
+    `Used ${turns.length} AI prompt(s) within ${Math.round(budgetPct)}% of token budget.`,
+  ]
+  let areasOfImprovement: string[] = [
+    ...(preBugTotal > 0 && preBugPassed < preBugTotal
+      ? [`Only ${preBugPassed}/${preBugTotal} test case(s) passed — verify edge cases and requirements before submitting.`]
+      : []),
+    ...(pqDeductions.length ? pqDeductions : ['Practice diagnosing injected off-by-one regressions with fewer turns.']),
+  ]
 
   // LLM judge
   try {

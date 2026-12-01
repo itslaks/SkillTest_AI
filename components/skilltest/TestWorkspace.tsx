@@ -452,7 +452,7 @@ export function TestWorkspace({
       } finally {
         savingRef.current = false
       }
-    }, 3000)
+    }, 5000)
     return () => window.clearInterval(id)
   }, [data.session.id])
 
@@ -482,7 +482,7 @@ export function TestWorkspace({
           setEstimateWarning(res.warning_flag && res.warning_reason ? res.warning_reason : null)
         })
         .catch(() => {})
-    }, 500)
+    }, 650)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
@@ -866,8 +866,8 @@ export function TestWorkspace({
                   </div>
                   {sidebarExpanded && <p className="text-[11px] text-zinc-600 truncate">{t.user_prompt}</p>}
                   {sidebarExpanded && (
-                    <div className="h-1 w-full rounded bg-white/[0.08] overflow-hidden">
-                      <div className="h-full bg-[#3FB950]" style={{ width: `${widthPct}%` }} />
+                    <div className="h-1 w-full rounded bg-zinc-200 overflow-hidden">
+                      <div className="h-full bg-emerald-600" style={{ width: `${widthPct}%` }} />
                     </div>
                   )}
                 </button>

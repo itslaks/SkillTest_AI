@@ -16,24 +16,27 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     if (sErr || !session) return err('Session not found', 404)
     if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
 
-    const { data: assignment } = session.assignment_id
-      ? await svc().from('st_assignments').select('proctoring_enabled').eq('id', session.assignment_id).maybeSingle()
-      : { data: null }
+    const [assignmentRes, chRes, turnsRes, revRes, latestRunRes, openAsgRes] = await Promise.all([
+      session.assignment_id
+        ? svc().from('st_assignments').select('proctoring_enabled').eq('id', session.assignment_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      svc().from('st_challenges').select('*').eq('id', session.challenge_id).maybeSingle(),
+      svc().from('st_prompt_turns').select('*').eq('session_id', sessionId).order('turn_index', { ascending: true }),
+      svc().from('st_code_revisions').select('*').eq('session_id', sessionId).order('revision_index', { ascending: true }),
+      svc().from('st_test_runs').select('*').eq('session_id', sessionId).eq('scope', 'public').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      svc().from('st_assignments').select('challenge_id,disabled').eq('candidate_id', session.candidate_id).in('status', ['assigned', 'in_progress']),
+    ])
 
-    const { data: ch } = await svc().from('st_challenges').select('*').eq('id', session.challenge_id).maybeSingle()
-    const { data: turns } = await svc().from('st_prompt_turns').select('*').eq('session_id', sessionId).order('turn_index', { ascending: true })
-    const { data: revisions } = await svc().from('st_code_revisions').select('*').eq('session_id', sessionId).order('revision_index', { ascending: true })
-    const { data: latestRun } = await svc().from('st_test_runs').select('*').eq('session_id', sessionId).eq('scope', 'public').order('created_at', { ascending: false }).limit(1).maybeSingle()
+    const assignment = assignmentRes.data
+    const ch = chRes.data
+    const turns = turnsRes.data
+    const revisions = revRes.data
+    const latestRun = latestRunRes.data
 
     // Question switcher: every open assessment assigned to this candidate (plus the current one)
     let questions: Array<{ challenge_id: string; title: string; difficulty: string | null; current: boolean; disabled: boolean }> = []
     try {
-      const { data: asgRows } = await svc()
-        .from('st_assignments')
-        .select('*')
-        .eq('candidate_id', session.candidate_id)
-        .in('status', ['assigned', 'in_progress'])
-      const openRows = (asgRows ?? []) as Array<Record<string, unknown>>
+      const openRows = (openAsgRes.data ?? []) as Array<Record<string, unknown>>
       const ids = Array.from(new Set<string>([String(session.challenge_id), ...openRows.map((r) => String(r.challenge_id))]))
       const { data: chRows } = await svc().from('st_challenges').select('id,title,difficulty').in('id', ids)
       const byId = new Map<string, { title: string; difficulty: string | null }>()

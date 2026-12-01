@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Code, Flag, UsersThree, WarningCircle } from '@phosphor-icons/react'
+import { ArrowRight, ClipboardText, Code, Flag, UsersThree, WarningCircle } from '@phosphor-icons/react'
 import { AdminShell } from '@/components/skilltest/AdminShell'
 import { apiFetch } from '@/lib/skilltest/api'
 
@@ -23,6 +23,7 @@ interface AssignmentRow {
 export default function AdminPortalPage() {
   const [candidateCount, setCandidateCount] = useState(0)
   const [challengeCount, setChallengeCount] = useState(0)
+  const [quizCount, setQuizCount] = useState(0)
   const [assignments, setAssignments] = useState<AssignmentRow[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -32,10 +33,12 @@ export default function AdminPortalPage() {
       apiFetch<{ candidates: unknown[] }>('/admin/candidates'),
       apiFetch<{ challenges: unknown[] }>('/admin/challenges'),
       apiFetch<{ assignments: AssignmentRow[] }>('/admin/assignments'),
-    ]).then(([c, ch, a]) => {
+      apiFetch<{ quizzes: unknown[] }>('/admin/quizzes'),
+    ]).then(([c, ch, a, q]) => {
       if (c.status === 'fulfilled') setCandidateCount(c.value.candidates?.length ?? 0)
       if (ch.status === 'fulfilled') setChallengeCount(ch.value.challenges?.length ?? 0)
       if (a.status === 'fulfilled') setAssignments(a.value.assignments ?? [])
+      if (q.status === 'fulfilled') setQuizCount(q.value.quizzes?.length ?? 0)
       const failed = [c, ch, a].find((x) => x.status === 'rejected') as PromiseRejectedResult | undefined
       if (failed) setError(failed.reason instanceof Error ? failed.reason.message : 'Some data could not be loaded.')
       setLoading(false)
@@ -76,10 +79,11 @@ export default function AdminPortalPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
           {[
             { label: 'Candidates', value: candidateCount },
             { label: 'Questions', value: challengeCount },
+            { label: 'Quizzes', value: quizCount },
             { label: 'Open tests', value: stats.open },
             { label: 'Submitted', value: stats.submitted },
             { label: 'Flagged', value: stats.flagged },
@@ -91,24 +95,30 @@ export default function AdminPortalPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Link href="/admin/candidates" className="st-card p-5 hover:border-white/[0.16] space-y-2">
-            <UsersThree size={20} className="text-emerald-600" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Link href="/admin/candidates" className="st-card p-5 hover:border-emerald-500/40 space-y-2">
+            <UsersThree size={20} weight="bold" className="text-emerald-600" />
             <div className="text-[14px] font-semibold text-zinc-900">Assign a test</div>
             <p className="text-[12px] text-zinc-600">Pick candidates or a skillset, set a schedule, and email them.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] text-emerald-600">Open candidates <ArrowRight size={12} /></span>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">Open candidates <ArrowRight size={12} /></span>
           </Link>
-          <Link href="/admin/challenges" className="st-card p-5 hover:border-white/[0.16] space-y-2">
-            <Code size={20} className="text-emerald-600" />
-            <div className="text-[14px] font-semibold text-zinc-900">Add questions</div>
+          <Link href="/admin/challenges" className="st-card p-5 hover:border-emerald-500/40 space-y-2">
+            <Code size={20} weight="bold" className="text-emerald-600" />
+            <div className="text-[14px] font-semibold text-zinc-900">Add coding questions</div>
             <p className="text-[12px] text-zinc-600">Create manually, upload a PDF or CSV, or ask the AI assistant.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] text-emerald-600">Open questions <ArrowRight size={12} /></span>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">Open questions <ArrowRight size={12} /></span>
           </Link>
-          <Link href="/reviewer" className="st-card p-5 hover:border-white/[0.16] space-y-2">
-            <Flag size={20} className="text-emerald-600" />
+          <Link href="/admin/quizzes" className="st-card p-5 hover:border-emerald-500/40 space-y-2">
+            <ClipboardText size={20} weight="bold" className="text-emerald-600" />
+            <div className="text-[14px] font-semibold text-zinc-900">Create &amp; assign quizzes</div>
+            <p className="text-[12px] text-zinc-600">Generate MCQ quizzes with AI, upload files, and assign to candidates.</p>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">Open quizzes <ArrowRight size={12} /></span>
+          </Link>
+          <Link href="/reviewer" className="st-card p-5 hover:border-emerald-500/40 space-y-2">
+            <Flag size={20} weight="bold" className="text-emerald-600" />
             <div className="text-[14px] font-semibold text-zinc-900">Results and export</div>
             <p className="text-[12px] text-zinc-600">Scorecards, prompt history and Excel export.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] text-emerald-600">Open results <ArrowRight size={12} /></span>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">Open results <ArrowRight size={12} /></span>
           </Link>
         </div>
 

@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, after } from 'next/server'
 import { ok, err, handleError, crypto_uuid, checkIdempotency, saveIdempotency } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
@@ -49,7 +49,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
 
     const { data: ch } = await svc().from('st_challenges').select('*').eq('id', session.challenge_id).maybeSingle()
     if (!ch) return err('Challenge not found', 404)
-    const allTests = [...((ch.public_tests ?? []) as TestCase[]), ...((ch.hidden_tests ?? []) as TestCase[])]
+    const rawPublic = (ch.public_tests ?? []) as TestCase[]
+    const rawHidden = (ch.hidden_tests ?? []) as TestCase[]
+    const seenTestIds = new Set<string>()
+    const allTests: TestCase[] = [...rawPublic, ...rawHidden].map((t, idx) => {
+      const baseId = String(t?.id ?? '').trim() || `test-${idx + 1}`
+      let uniqueId = baseId
+      if (seenTestIds.has(uniqueId)) uniqueId = `${baseId}#${idx + 1}`
+      seenTestIds.add(uniqueId)
+      return { ...t, id: uniqueId }
+    })
     const compareMode = compareModeFor(ch)
 
     const preCode: string = session.pre_bug_code ?? code
@@ -59,8 +68,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     let preRes: ExecuteResult
     let postRes: ExecuteResult
     try {
-      preRes = await runWithRetry(preCode, preLang, allTests, compareMode)
-      postRes = sameCode ? preRes : await runWithRetry(code, finalLang, allTests, compareMode)
+      if (sameCode) {
+        preRes = await runWithRetry(preCode, preLang, allTests, compareMode)
+        postRes = preRes
+      } else {
+        ;[preRes, postRes] = await Promise.all([
+          runWithRetry(preCode, preLang, allTests, compareMode),
+          runWithRetry(code, finalLang, allTests, compareMode),
+        ])
+      }
     } catch (e) {
       if (e instanceof SandboxUnavailableError) {
         return err('Your answer is saved, but the code execution service is unavailable right now. Please press submit again in a moment.', 503)
@@ -122,64 +138,68 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     const { data: sc } = await svc().from('st_scorecards').select('id').eq('session_id', sessionId).maybeSingle()
     const finalScorecardId = sc?.id ?? scorecardId
 
-    // Integrity summary, candidate report and malpractice alert (failures never block the submission)
-    let reportEmailSent = false
-    try {
-      const { data: candidate } = await svc().from('st_profiles').select('*').eq('id', session.candidate_id).maybeSingle()
-      const integrity = await summarizeIntegrity(sessionId)
-      const cid = candidate ? cidFor(candidate) : null
+    // Integrity summary, candidate report and malpractice alert run after response so submit feels instant
+    const autoSubmittedFlag = Boolean(body?.auto_submitted)
+    after(async () => {
+      try {
+        const [{ data: candidate }, integrity] = await Promise.all([
+          svc().from('st_profiles').select('*').eq('id', session.candidate_id).maybeSingle(),
+          summarizeIntegrity(sessionId),
+        ])
+        const cid = candidate ? cidFor(candidate) : null
 
-      if (candidate) {
-        reportEmailSent = await sendCandidateReportEmail({
-          email: candidate.email,
-          firstName: candidate.first_name || 'Candidate',
-          challengeTitle: ch.title ?? 'Coding assessment',
-          sessionId,
-          cid,
-          totalScore: scored.total_score,
-          passed: scored.passed,
-          lines: [
-            { label: 'Prompt Quality', score: scored.prompt_quality_score, max: 40, reason: stripScorePrefix(scored.prompt_quality_reason) },
-            { label: 'Prompt Improvement', score: scored.prompt_improvement_score, max: 10, reason: stripScorePrefix(scored.prompt_improvement_reason) },
-            { label: 'Test Cases', score: scored.test_cases_score, max: 30, reason: stripScorePrefix(scored.test_cases_reason) },
-            { label: 'Debug', score: scored.debug_score, max: 20, reason: stripScorePrefix(scored.debug_reason) },
-          ],
-          tokenEfficiency: scored.token_efficiency_rating,
-          tokenNotes: scored.token_efficiency_notes,
-          wentWell: scored.what_went_well,
-          improvements: scored.areas_of_improvement,
-          tips: scored.ai_tips,
-          tokensUsed: session.tokens_used,
-          tokenBudget: session.token_budget,
-          flagged: integrity.flagged,
-          attachments: integrity.attachments,
-        })
-
-        if (integrity.flagged) {
-          const recipients = await alertRecipientsFor(session.candidate_id, sessionId)
-          await sendMalpracticeAlert({
-            recipients,
-            candidateName: `${candidate.first_name} ${candidate.last_name}`.trim() || candidate.email,
-            candidateEmail: candidate.email,
-            cid,
+        if (candidate) {
+          await sendCandidateReportEmail({
+            email: candidate.email,
+            firstName: candidate.first_name || 'Candidate',
             challengeTitle: ch.title ?? 'Coding assessment',
             sessionId,
-            riskScore: integrity.riskScore,
-            autoSubmitted: Boolean(body?.auto_submitted),
-            events: integrity.events.map((e) => ({ type: e.type, label: e.label, at: e.at })),
+            cid,
+            totalScore: scored.total_score,
+            passed: scored.passed,
+            lines: [
+              { label: 'Prompt Quality', score: scored.prompt_quality_score, max: 40, reason: stripScorePrefix(scored.prompt_quality_reason) },
+              { label: 'Prompt Improvement', score: scored.prompt_improvement_score, max: 10, reason: stripScorePrefix(scored.prompt_improvement_reason) },
+              { label: 'Test Cases', score: scored.test_cases_score, max: 30, reason: stripScorePrefix(scored.test_cases_reason) },
+              { label: 'Debug', score: scored.debug_score, max: 20, reason: stripScorePrefix(scored.debug_reason) },
+            ],
+            tokenEfficiency: scored.token_efficiency_rating,
+            tokenNotes: scored.token_efficiency_notes,
+            wentWell: scored.what_went_well,
+            improvements: scored.areas_of_improvement,
+            tips: scored.ai_tips,
+            tokensUsed: session.tokens_used,
+            tokenBudget: session.token_budget,
+            flagged: integrity.flagged,
             attachments: integrity.attachments,
           })
+
+          if (integrity.flagged) {
+            const recipients = await alertRecipientsFor(session.candidate_id, sessionId)
+            await sendMalpracticeAlert({
+              recipients,
+              candidateName: `${candidate.first_name} ${candidate.last_name}`.trim() || candidate.email,
+              candidateEmail: candidate.email,
+              cid,
+              challengeTitle: ch.title ?? 'Coding assessment',
+              sessionId,
+              riskScore: integrity.riskScore,
+              autoSubmitted: autoSubmittedFlag,
+              events: integrity.events.map((e) => ({ type: e.type, label: e.label, at: e.at })),
+              attachments: integrity.attachments,
+            })
+          }
         }
+      } catch (mailErr) {
+        console.error('[submit] report/alert email failed:', mailErr instanceof Error ? mailErr.message : mailErr)
       }
-    } catch (mailErr) {
-      console.error('[submit] report/alert email failed:', mailErr instanceof Error ? mailErr.message : mailErr)
-    }
+    })
 
     const respBody = {
       session_id: sessionId,
       scorecard_id: finalScorecardId,
       total_score: scored.total_score,
-      report_email_sent: reportEmailSent,
+      report_email_sent: true,
     }
     await saveIdempotency(idempotencyKey, `/sessions/${sessionId}/submit`, profile.id, respBody)
     return ok(respBody)

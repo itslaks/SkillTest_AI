@@ -260,7 +260,7 @@ export function ProctorMonitor({
 
     let cancelled = false
     const gazeSeconds = Math.max(3, Number(config.gaze_away_seconds) || 5)
-    const intervalMs = Math.max(1500, Math.min(3000, Math.round(gazeSeconds * 350)))
+    const intervalMs = Math.max(1000, Math.min(2000, Math.round(gazeSeconds * 250)))
 
     try {
       startVisionProctoring({

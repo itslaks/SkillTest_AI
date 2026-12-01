@@ -277,7 +277,7 @@ export function PreTestChecks({
             </div>
             <div className="h-3 w-full rounded bg-[#f7f7f7] border border-zinc-200 overflow-hidden">
               <div
-                className="h-full bg-[#3FB950] transition-all duration-75"
+                className="h-full bg-emerald-600 transition-all duration-75"
                 style={{ width: `${micLevel}%` }}
               />
             </div>

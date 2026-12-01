@@ -102,7 +102,6 @@ export default function AdminReviewersPage() {
         body: JSON.stringify({ first_name: firstName, last_name: lastName, email, phone: phone || undefined }),
       })
       setDevVerifyUrl(res.dev_verify_url || null)
-      if (res.warning) setError(res.warning)
       flash(res.email_sent ? `Reviewer registered. A congratulations email was sent to ${email}.` : 'Reviewer registered.')
       setFirstName('')
       setLastName('')

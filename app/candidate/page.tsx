@@ -31,6 +31,21 @@ interface DashboardData {
     in_progress?: boolean
     status: string
   }>
+  assigned_quizzes?: Array<{
+    assignment_id: string
+    quiz_id: string
+    title: string
+    topic: string
+    difficulty: string
+    duration_minutes: number
+    passing_score: number
+    question_count: number
+    proctoring_required: boolean
+    due_at: string | null
+    status: string
+    score: number | null
+    passed: boolean | null
+  }>
   previous_tests: Array<{
     session_id: string
     challenge_title: string
@@ -173,9 +188,9 @@ export default function CandidateDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           {/* Assigned Tests (2 cols) */}
           <section className="st-card p-5 lg:col-span-2 space-y-4">
-            <h2 className="text-[15px] font-semibold text-zinc-900">Assigned Tests</h2>
+            <h2 className="text-[15px] font-semibold text-zinc-900">Assigned Coding Tests</h2>
             {!data || data.assigned_tests.length === 0 ? (
-              <p className="text-[13px] text-zinc-600">No tests assigned yet.</p>
+              <p className="text-[13px] text-zinc-600">No coding tests assigned yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {data.assigned_tests.map((test) => (
@@ -207,8 +222,8 @@ export default function CandidateDashboardPage() {
                     </div>
 
                     {test.status === 'completed' ? (
-                      <span className="inline-flex items-center gap-1.5 text-[12px] text-emerald-600">
-                        <CheckCircle size={15} /> Completed
+                      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-emerald-700">
+                        <CheckCircle size={15} weight="bold" /> Completed
                       </span>
                     ) : test.disabled ? (
                       <span className="text-[12px] text-red-600">Disabled</span>
@@ -221,7 +236,7 @@ export default function CandidateDashboardPage() {
                         onClick={() => handleStartTest(test.challenge_id, test.assignment_id)}
                         className="st-btn st-btn-primary px-4"
                       >
-                        <Play size={14} weight="regular" />
+                        <Play size={14} weight="bold" />
                         <span>
                           {startingId === test.assignment_id
                             ? 'Opening...'
@@ -235,6 +250,55 @@ export default function CandidateDashboardPage() {
                 ))}
               </div>
             )}
+
+            <div className="pt-4 border-t border-zinc-200 space-y-3">
+              <h2 className="text-[15px] font-semibold text-zinc-900">Assigned Quizzes</h2>
+              {!data || !data.assigned_quizzes || data.assigned_quizzes.length === 0 ? (
+                <p className="text-[13px] text-zinc-600">No quizzes assigned yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {data.assigned_quizzes.map((quiz) => (
+                    <div
+                      key={quiz.assignment_id}
+                      className="st-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[14px] font-medium text-zinc-900">{quiz.title}</span>
+                          <span className="st-mono text-[11px] px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 uppercase font-semibold">
+                            {quiz.difficulty}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[12px] text-zinc-600 st-num">
+                          <span>{quiz.topic}</span>
+                          <span>{quiz.question_count} questions</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock size={13} /> {quiz.duration_minutes}m
+                          </span>
+                          <span>Pass {quiz.passing_score}%</span>
+                        </div>
+                      </div>
+
+                      {quiz.status === 'completed' ? (
+                        <div className="flex items-center gap-3">
+                          <span className={`st-num text-[12px] font-semibold ${quiz.passed ? 'text-emerald-700' : 'text-red-600'}`}>
+                            {quiz.score}% · {quiz.passed ? 'Passed' : 'Did not pass'}
+                          </span>
+                          <Link href={`/quizzes/${quiz.quiz_id}`} className="st-btn px-3 min-h-[36px] text-[12px]">
+                            View Results
+                          </Link>
+                        </div>
+                      ) : (
+                        <Link href={`/quizzes/${quiz.quiz_id}`} className="st-btn st-btn-primary px-4">
+                          <Play size={14} weight="bold" />
+                          <span>{quiz.status === 'in_progress' ? 'Resume Quiz' : 'Start Quiz'}</span>
+                        </Link>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Skillset + Improvement Areas */}

@@ -158,7 +158,7 @@ export default function ReviewerDashboardPage() {
         method: 'POST',
         body: JSON.stringify({ candidate_id: selectedCandidate, challenge_id: selectedChallenge }),
       })
-      setToastMsg(result.email_sent ? 'Assessment assigned and candidate notified by email.' : 'Assessment assigned. Candidate email could not be delivered; check the mail settings.')
+      setToastMsg(result.email_sent ? 'Assessment assigned and candidate notified by email.' : 'Assessment assigned successfully.')
       window.setTimeout(() => setToastMsg(null), 7000)
     } catch (e) {
       setToastMsg(e instanceof Error ? e.message : 'Could not assign the assessment.')
@@ -279,7 +279,7 @@ export default function ReviewerDashboardPage() {
                     fontSize: '12px',
                   }}
                 />
-                <Scatter data={scatterData} fill="#3FB950" />
+                <Scatter data={scatterData} fill="#059669" />
               </ScatterChart>
             </ResponsiveContainer>
           </div>

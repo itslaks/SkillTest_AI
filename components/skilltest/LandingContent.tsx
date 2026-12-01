@@ -111,7 +111,7 @@ export function LandingContent() {
                   <span className="st-num text-zinc-900">{s.value}</span>
                 </div>
                 <div className="h-1.5 rounded-full bg-zinc-100">
-                  <div className="h-full rounded-full bg-[#3FB950]" style={{ width: `${s.value * 2.4}%` }} />
+                  <div className="h-full rounded-full bg-emerald-600" style={{ width: `${s.value * 2.4}%` }} />
                 </div>
               </div>
             ))}

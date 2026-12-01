@@ -62,7 +62,9 @@ export function SkilltestShell({
               }
               className="flex items-center gap-2.5 min-h-[44px] text-zinc-900 font-semibold tracking-tight text-[15px]"
             >
-              <TerminalWindow size={18} weight="regular" className="text-zinc-900" />
+              <span className="inline-flex items-center justify-center w-7 h-7 rounded-[8px] bg-emerald-600 text-white shadow-sm">
+                <TerminalWindow size={16} weight="bold" />
+              </span>
               <span>SkillTest_AI</span>
             </Link>
 
@@ -74,10 +76,10 @@ export function SkilltestShell({
                     <Link
                       key={link.href}
                       href={link.href}
-                      className={`px-3 min-h-[44px] flex items-center text-[13px] rounded-[6px] transition-colors ${
+                      className={`px-3.5 min-h-[40px] flex items-center text-[13px] rounded-[8px] transition-colors ${
                         active
-                          ? 'bg-zinc-900 text-white font-medium'
-                          : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
+                          ? 'bg-emerald-600 text-white font-semibold shadow-sm'
+                          : 'text-zinc-600 hover:text-emerald-700 hover:bg-emerald-50'
                       }`}
                     >
                       {link.label}
@@ -132,7 +134,7 @@ export function SkilltestShell({
 
         {sidebar.length > 0 && (
           <nav
-            className="md:hidden flex items-center gap-1 overflow-x-auto border-b border-zinc-800 bg-[#0f1014] px-3 py-2"
+            className="md:hidden flex items-center gap-1 overflow-x-auto border-b border-emerald-950/80 bg-[#091812] px-3 py-2"
             aria-label="Section"
           >
             {sidebar.map((item) => {
@@ -141,10 +143,10 @@ export function SkilltestShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`shrink-0 px-3 min-h-[40px] flex items-center gap-2 text-[13px] rounded-[6px] ${
+                  className={`shrink-0 px-3 min-h-[40px] flex items-center gap-2 text-[13px] rounded-[8px] font-medium transition-colors ${
                     active
-                      ? 'bg-white/10 text-white border border-white/10'
-                      : 'text-zinc-400 hover:text-white'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-emerald-100/75 hover:text-white hover:bg-emerald-900/40'
                   }`}
                 >
                   {item.icon}
@@ -157,8 +159,8 @@ export function SkilltestShell({
 
         <div className="flex flex-1 w-full max-w-[1600px] mx-auto">
           {sidebar.length > 0 && (
-            <aside className="hidden md:block w-[220px] shrink-0 border-r border-zinc-800 bg-[#0f1014]">
-              <nav className="sticky top-14 flex flex-col gap-1 p-3" aria-label="Section">
+            <aside className="hidden md:block w-[220px] shrink-0 border-r border-emerald-950/80 bg-[#091812]">
+              <nav className="sticky top-14 flex flex-col gap-1.5 p-3" aria-label="Section">
                 {sidebar.map((item) => {
                   const active = isActive(item.href)
                   return (
@@ -166,10 +168,10 @@ export function SkilltestShell({
                       key={item.href}
                       href={item.href}
                       aria-current={active ? 'page' : undefined}
-                      className={`px-3 min-h-[40px] flex items-center gap-2.5 text-[13px] rounded-[6px] transition-colors ${
+                      className={`px-3 min-h-[40px] flex items-center gap-2.5 text-[13px] rounded-[8px] font-medium transition-all ${
                         active
-                          ? 'bg-white/10 text-white border border-white/10'
-                          : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent'
+                          ? 'bg-emerald-600 text-white shadow-sm border border-emerald-500'
+                          : 'text-emerald-100/75 hover:text-white hover:bg-emerald-900/40 border border-transparent'
                       }`}
                     >
                       {item.icon}

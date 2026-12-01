@@ -73,9 +73,11 @@ function LoginForm() {
     <div className="skilltest-theme flex items-center justify-center min-h-screen px-4">
       <div className="st-card w-full max-w-[400px] p-6 space-y-6">
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-zinc-900 font-semibold text-[15px]">
-            <TerminalWindow size={18} weight="regular" className="text-emerald-600" />
-            <span>skilltest</span>
+          <div className="flex items-center gap-2.5 text-zinc-900 font-semibold text-[15px]">
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-[8px] bg-emerald-600 text-white shadow-sm">
+              <TerminalWindow size={16} weight="bold" />
+            </span>
+            <span>SkillTest_AI</span>
           </div>
           <h1 className="text-[20px] font-semibold tracking-tight text-zinc-900">
             Sign in

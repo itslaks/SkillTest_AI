@@ -13,8 +13,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     if (sErr || !session) return err('Session not found', 404)
     if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
 
-    const { data: ch } = await svc().from('st_challenges').select('title,difficulty').eq('id', session.challenge_id).maybeSingle()
-    const { data: sc } = await svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle()
+    const [{ data: ch }, { data: sc }, { data: preRun }] = await Promise.all([
+      svc().from('st_challenges').select('title,difficulty').eq('id', session.challenge_id).maybeSingle(),
+      svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle(),
+      svc().from('st_test_runs').select('passed_count,total_count').eq('session_id', sessionId).eq('scope', 'hidden_pre_bug').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    ])
     if (!sc) return err('Scorecard not generated yet', 404)
 
     return ok({
@@ -25,6 +28,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       token_budget: session.token_budget,
       total_score: sc.total_score,
       passed: sc.passed,
+      test_cases_passed: preRun?.passed_count ?? null,
+      test_cases_total: preRun?.total_count ?? null,
       components: [
         { label: 'Prompt Quality', score: sc.prompt_quality_score, max: 40, reason: sc.prompt_quality_reason, breakdown: sc.prompt_quality_breakdown ?? [] },
         { label: 'Prompt Improvement', score: sc.prompt_improvement_score, max: 10, reason: sc.prompt_improvement_reason },

@@ -745,7 +745,10 @@ async function runLocal(lang: SandboxLanguage, script: string, timeoutMs: number
   throw lastErr instanceof Error ? lastErr : new Error('no local interpreter found')
 }
 
+let judge0UnavailableUntil = 0
+
 async function runJudge0(lang: SandboxLanguage, script: string, timeoutMs: number): Promise<RunOutput> {
+  if (Date.now() < judge0UnavailableUntil) throw new Error('Judge0 recently unavailable')
   const base = (process.env.JUDGE0_URL || 'https://ce.judge0.com').replace(/\/$/, '')
   const isDefaultCe = base === 'https://ce.judge0.com'
   const languageId = lang === 'python'
@@ -762,18 +765,27 @@ async function runJudge0(lang: SandboxLanguage, script: string, timeoutMs: numbe
     }
   }
 
-  const res = await fetch(`${base}/submissions?base64_encoded=true&wait=true`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      source_code: Buffer.from(script, 'utf8').toString('base64'),
-      language_id: languageId,
-      cpu_time_limit: Math.min(15, Math.ceil(timeoutMs / 1000)),
-      memory_limit: Math.min(512000, envNumber('SANDBOX_MEMORY_MB', 256, 64, 2048) * 1024),
-    }),
-    signal: AbortSignal.timeout(timeoutMs + 5000),
-  })
-  if (!res.ok) throw new Error(`Judge0 responded with ${res.status}`)
+  let res: Response
+  try {
+    res = await fetch(`${base}/submissions?base64_encoded=true&wait=true`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        source_code: Buffer.from(script, 'utf8').toString('base64'),
+        language_id: languageId,
+        cpu_time_limit: Math.min(15, Math.ceil(timeoutMs / 1000)),
+        memory_limit: Math.min(512000, envNumber('SANDBOX_MEMORY_MB', 256, 64, 2048) * 1024),
+      }),
+      signal: AbortSignal.timeout(Math.min(timeoutMs + 5000, 15000)),
+    })
+  } catch (e) {
+    judge0UnavailableUntil = Date.now() + 30_000
+    throw e
+  }
+  if (!res.ok) {
+    if (res.status === 429 || res.status >= 500) judge0UnavailableUntil = Date.now() + 30_000
+    throw new Error(`Judge0 responded with ${res.status}`)
+  }
   const data = (await res.json()) as {
     stdout?: string | null
     stderr?: string | null
@@ -915,10 +927,20 @@ function parseHarnessOutput(output: RunOutput, tests: TestCase[]): { results: Te
         fatal?: string
       }
       if (parsed.fatal) return { results: failAll(tests, `Runner error: ${parsed.fatal}`), stdout: '' }
+      const rawResults = Array.isArray(parsed.results) ? parsed.results : []
       const byId = new Map<string, Partial<TestResult>>()
-      for (const r of parsed.results ?? []) byId.set(String(r.id), r)
-      const results = tests.map((t): TestResult => {
-        const r = byId.get(String(t.id))
+      for (const r of rawResults) {
+        const key = String(r.id ?? '')
+        if (key && !byId.has(key)) byId.set(key, r)
+      }
+      const alignedByIndex = rawResults.length === tests.length
+      const results = tests.map((t, idx): TestResult => {
+        const idxCandidate = alignedByIndex ? rawResults[idx] : undefined
+        const r = idxCandidate && String(idxCandidate.id ?? '') === String(t.id ?? '')
+          ? idxCandidate
+          : alignedByIndex
+            ? idxCandidate
+            : byId.get(String(t.id ?? ''))
         if (!r) {
           return { id: t.id, passed: false, input: t.input, expected: t.expected, actual: null, error: 'No result produced for this test', runtime_ms: 0 }
         }

@@ -1,9 +1,10 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, after } from 'next/server'
 import { ok, err, handleError } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
 import { cidFor } from '@/lib/skilltest/db-compat'
 import { sendDueReminders } from '@/lib/skilltest/reminders'
+import { resolveLegacyUserIds } from '@/lib/skilltest/quiz-bridge'
 
 // GET /api/skilltest/candidate/dashboard
 export async function GET(req: NextRequest) {
@@ -11,29 +12,42 @@ export async function GET(req: NextRequest) {
     const profile = await requireAuth(req)
     if (profile.role !== 'candidate') return err('Candidate access required', 403)
 
-    // Safety net for the scheduler: send any reminder that is due now
-    await sendDueReminders().catch(() => undefined)
+    // Run due reminder sweep asynchronously after returning dashboard data
+    after(() => {
+      void sendDueReminders().catch(() => undefined)
+    })
 
-    const { data: assignmentRows } = await svc()
-      .from('st_assignments')
-      .select('*')
-      .eq('candidate_id', profile.id)
-      .order('created_at', { ascending: false })
+    const legacyUserIds = await resolveLegacyUserIds(profile)
+    const [{ data: assignmentRows }, { data: allSessions }, { data: quizAsgRows }] = await Promise.all([
+      svc().from('st_assignments').select('*').eq('candidate_id', profile.id).order('created_at', { ascending: false }),
+      svc().from('st_sessions').select('*').eq('candidate_id', profile.id).order('created_at', { ascending: false }),
+      svc().from('quiz_assignments').select('*').in('user_id', legacyUserIds).order('assigned_at', { ascending: false }),
+    ])
     const assignments = (assignmentRows ?? []) as Array<Record<string, unknown>>
-
-    const challengeIds = Array.from(new Set(assignments.map((a) => String(a.challenge_id))))
-    const { data: chRows } = challengeIds.length
-      ? await svc().from('st_challenges').select('*').in('id', challengeIds)
-      : { data: [] as Array<Record<string, unknown>> }
-    const chMap = new Map<string, Record<string, unknown>>()
-    for (const c of (chRows ?? []) as Array<Record<string, unknown>>) chMap.set(String(c.id), c)
-
-    const { data: allSessions } = await svc()
-      .from('st_sessions')
-      .select('*')
-      .eq('candidate_id', profile.id)
-      .order('created_at', { ascending: false })
     const sessions = (allSessions ?? []) as Array<Record<string, unknown>>
+
+    const completed = sessions.filter((s) => s.status === 'completed')
+    const completedIds = completed.map((s) => String(s.id))
+    const allChallengeIds = Array.from(
+      new Set([
+        ...assignments.map((a) => String(a.challenge_id)),
+        ...completed.map((s) => String(s.challenge_id)),
+      ]),
+    )
+
+    const [chRes, scRes] = await Promise.all([
+      allChallengeIds.length
+        ? svc().from('st_challenges').select('id,title,difficulty,time_limit_minutes,token_budget').in('id', allChallengeIds)
+        : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
+      completedIds.length
+        ? svc().from('st_scorecards').select('session_id,total_score,passed,areas_of_improvement').in('session_id', completedIds)
+        : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
+    ])
+
+    const chMap = new Map<string, Record<string, unknown>>()
+    for (const c of (chRes.data ?? []) as Array<Record<string, unknown>>) chMap.set(String(c.id), c)
+    const scMap = new Map<string, Record<string, unknown>>()
+    for (const sc of (scRes.data ?? []) as Array<Record<string, unknown>>) scMap.set(String(sc.session_id), sc)
 
     const assignedItems: unknown[] = []
     for (const a of assignments) {
@@ -59,21 +73,15 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    const completed = sessions.filter((s) => s.status === 'completed')
     const previousTests: unknown[] = []
     const improvementAreas: string[] = []
     for (const s of completed) {
       const ch = chMap.get(String(s.challenge_id))
-      let title = ch ? String(ch.title) : ''
-      if (!title) {
-        const { data: chRow } = await svc().from('st_challenges').select('title').eq('id', String(s.challenge_id)).maybeSingle()
-        title = chRow?.title ?? ''
-      }
-      const { data: sc } = await svc().from('st_scorecards').select('*').eq('session_id', String(s.id)).maybeSingle()
+      const sc = scMap.get(String(s.id))
       if (sc) improvementAreas.push(...((sc.areas_of_improvement ?? []) as string[]))
       previousTests.push({
         session_id: s.id,
-        challenge_title: title,
+        challenge_title: ch ? String(ch.title ?? '') : '',
         total_score: sc?.total_score ?? 0,
         passed: sc?.passed ?? false,
         tokens_used: s.tokens_used,
@@ -81,6 +89,50 @@ export async function GET(req: NextRequest) {
         submitted_at: s.submitted_at,
       })
     }
+
+    const quizAsgs = (quizAsgRows ?? []) as Array<Record<string, unknown>>
+    const assignedQuizIds = Array.from(new Set(quizAsgs.map((a) => String(a.quiz_id))))
+    const [quizRes, quizAttRes, quizQRes] = assignedQuizIds.length
+      ? await Promise.all([
+          svc().from('quizzes').select('id,title,topic,difficulty,time_limit_minutes,passing_score,proctoring_required,is_active,question_count').in('id', assignedQuizIds).eq('is_active', true),
+          svc().from('quiz_attempts').select('quiz_id,status,score,correct_answers,total_questions,completed_at').in('quiz_id', assignedQuizIds).in('user_id', legacyUserIds),
+          svc().from('questions').select('quiz_id').in('quiz_id', assignedQuizIds),
+        ])
+      : [{ data: [] }, { data: [] }, { data: [] }]
+
+    const quizMap = new Map<string, Record<string, unknown>>()
+    for (const q of (quizRes.data ?? []) as Array<Record<string, unknown>>) quizMap.set(String(q.id), q)
+    const quizAttMap = new Map<string, Record<string, unknown>>()
+    for (const att of (quizAttRes.data ?? []) as Array<Record<string, unknown>>) quizAttMap.set(String(att.quiz_id), att)
+    const quizQCount = new Map<string, number>()
+    for (const r of (quizQRes.data ?? []) as Array<Record<string, unknown>>) {
+      const k = String(r.quiz_id)
+      quizQCount.set(k, (quizQCount.get(k) ?? 0) + 1)
+    }
+
+    const assignedQuizzes = quizAsgs
+      .map((a) => {
+        const q = quizMap.get(String(a.quiz_id))
+        if (!q) return null
+        const att = quizAttMap.get(String(a.quiz_id))
+        return {
+          assignment_id: String(a.id),
+          quiz_id: String(q.id),
+          title: String(q.title ?? ''),
+          topic: String(q.topic ?? ''),
+          difficulty: String(q.difficulty ?? 'medium'),
+          duration_minutes: Number(q.time_limit_minutes ?? 30),
+          passing_score: Number(q.passing_score ?? 60),
+          question_count: quizQCount.get(String(q.id)) ?? Number(q.question_count ?? 0),
+          proctoring_required: q.proctoring_required === true,
+          due_at: a.due_date ?? null,
+          status: att?.status ? String(att.status) : 'assigned',
+          score: att?.score !== undefined && att?.score !== null ? Number(att.score) : null,
+          passed: att?.status === 'completed' ? Number(att.score ?? 0) >= Number(q.passing_score ?? 60) : null,
+          completed_at: att?.completed_at ?? null,
+        }
+      })
+      .filter(Boolean)
 
     return ok({
       profile: {
@@ -94,6 +146,7 @@ export async function GET(req: NextRequest) {
         resume_uploaded_at: profile.resume_uploaded_at ?? null,
       },
       assigned_tests: assignedItems,
+      assigned_quizzes: assignedQuizzes,
       previous_tests: previousTests,
       areas_of_improvement: Array.from(new Set(improvementAreas)).slice(0, 6),
     })

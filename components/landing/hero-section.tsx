@@ -80,7 +80,7 @@ export function HeroSection() {
             <div>
               <h1 className="max-w-[840px] text-[clamp(3rem,7vw,6.15rem)] font-display leading-[0.94] tracking-tight text-slate-950">
                 <span className="block">Execute, Assess,</span>
-                <span className="block bg-gradient-to-r from-violet-600 via-blue-600 to-cyan-500 bg-clip-text text-transparent">and Prove Learning Outcomes.</span>
+                <span className="block bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 bg-clip-text text-transparent">and Prove Learning Outcomes.</span>
               </h1>
               <p className="mt-4 max-w-xl text-xl font-medium text-slate-600">SkillTest_AI combines assessments, AI proctoring, attendance, certifications, analytics, and compliance evidence into a single training operations platform.</p>
             </div>
@@ -114,10 +114,10 @@ export function HeroSection() {
             <div className="flex flex-col sm:flex-row items-start gap-4">
               <Button
                 size="lg"
-                className="bg-foreground hover:bg-foreground/90 text-background px-8 h-14 text-base rounded-full group"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-8 h-14 text-base rounded-full shadow-lg shadow-emerald-600/25 group"
                 asChild
               >
-                <Link href="/auth/sign-up">
+                <Link href="/register">
                   Get Started
                   <ArrowRight className="w-4 h-4 ml-2 transition-transform group-hover:translate-x-1" />
                 </Link>
@@ -125,10 +125,10 @@ export function HeroSection() {
               <Button
                 size="lg"
                 variant="outline"
-                className="h-14 px-8 text-base rounded-full border-foreground/20 hover:bg-foreground/5"
+                className="h-14 px-8 text-base rounded-full border-emerald-600/30 text-emerald-800 hover:bg-emerald-50"
                 asChild
               >
-                <Link href="/auth/login">Sign In</Link>
+                <Link href="/login">Sign In</Link>
               </Button>
             </div>
 

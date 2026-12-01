@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, after } from 'next/server'
 import { ok, err, handleError, crypto_uuid } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
@@ -29,8 +29,10 @@ export async function GET(req: NextRequest) {
     const profile = await requireAuth(req)
     if (profile.role !== 'admin') return err('Admin access required', 403)
 
-    // Safety net for the scheduler: send any reminder that is due now
-    await sendDueReminders().catch(() => undefined)
+    // Run due reminder sweep asynchronously after returning assignments
+    after(() => {
+      void sendDueReminders().catch(() => undefined)
+    })
 
     const { data: asgRows, error: asgErr } = await svc()
       .from('st_assignments')
@@ -65,16 +67,16 @@ export async function GET(req: NextRequest) {
     const flagMap = new Map<string, number>()
     const reviewerMap = new Map<string, string>()
     if (sessionIds.length) {
-      const { data: scs } = await svc().from('st_scorecards').select('session_id,total_score').in('session_id', sessionIds)
+      const [{ data: scs }, { data: logs }, { data: ras, error: raErr }] = await Promise.all([
+        svc().from('st_scorecards').select('session_id,total_score').in('session_id', sessionIds),
+        svc().from('st_integrity_logs').select('session_id,severity').in('session_id', sessionIds).in('severity', ['low', 'medium', 'high', 'critical']),
+        svc().from('st_reviewer_assignments').select('session_id,reviewer_id').in('session_id', sessionIds),
+      ])
       for (const sc of (scs ?? []) as Array<Record<string, unknown>>) scoreMap.set(String(sc.session_id), Number(sc.total_score ?? 0))
-
-      const { data: logs } = await svc().from('st_integrity_logs').select('session_id,severity').in('session_id', sessionIds).in('severity', ['low', 'medium', 'high', 'critical'])
       for (const l of (logs ?? []) as Array<Record<string, unknown>>) {
         const k = String(l.session_id)
         flagMap.set(k, (flagMap.get(k) ?? 0) + 1)
       }
-
-      const { data: ras, error: raErr } = await svc().from('st_reviewer_assignments').select('session_id,reviewer_id').in('session_id', sessionIds)
       if (!raErr && ras && ras.length) {
         const reviewerIds = Array.from(new Set((ras as Array<Record<string, unknown>>).map((r) => String(r.reviewer_id))))
         const { data: revs } = await svc().from('st_profiles').select('id,first_name,last_name').in('id', reviewerIds)
@@ -202,30 +204,32 @@ export async function POST(req: NextRequest) {
       created.push({ id, candidate: cand })
     }
 
-    // Notify every candidate that received a new assignment
+    // Notify assigned candidates in parallel without blocking indefinitely
     let emailed = 0
     const emailFailed: string[] = []
-    for (const item of created) {
-      const cand = item.candidate
-      const sent = await sendAssignmentEmail({
-        email: String(cand.email),
-        firstName: String(cand.first_name || 'there'),
-        challengeTitle: String(ch.title),
-        difficulty: (ch.difficulty as string | null) ?? null,
-        scheduledAt: scheduledAt,
-        dueAt: dueAt,
-        tokenBudget,
-        timeLimitMinutes: Number(ch.time_limit_minutes) || null,
-        proctoring: proctoringEnabled,
-        cid: cidFor({ id: String(cand.id), cid: (cand.cid as string | null) ?? null }),
-      }).catch(() => false)
-      if (sent) {
-        emailed += 1
-        await updateWithOptional('st_assignments', { id: item.id }, { assignment_email_sent_at: new Date().toISOString() }, ['assignment_email_sent_at'])
-      } else {
-        emailFailed.push(String(cand.email))
-      }
-    }
+    await Promise.all(
+      created.map(async (item) => {
+        const cand = item.candidate
+        const sent = await sendAssignmentEmail({
+          email: String(cand.email),
+          firstName: String(cand.first_name || 'there'),
+          challengeTitle: String(ch.title),
+          difficulty: (ch.difficulty as string | null) ?? null,
+          scheduledAt: scheduledAt,
+          dueAt: dueAt,
+          tokenBudget,
+          timeLimitMinutes: Number(ch.time_limit_minutes) || null,
+          proctoring: proctoringEnabled,
+          cid: cidFor({ id: String(cand.id), cid: (cand.cid as string | null) ?? null }),
+        }).catch(() => false)
+        if (sent) {
+          emailed += 1
+          await updateWithOptional('st_assignments', { id: item.id }, { assignment_email_sent_at: new Date().toISOString() }, ['assignment_email_sent_at'])
+        } else {
+          emailFailed.push(String(cand.email))
+        }
+      }),
+    )
 
     if (!created.length && failed.length) {
       return err(`The assignment could not be saved: ${failed[0].reason}`, 500)

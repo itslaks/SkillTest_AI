@@ -6,9 +6,9 @@ import { Line, LineChart, ResponsiveContainer } from 'recharts'
 const SEGMENTS = 12
 
 function colorFor(pct: number, amberPercent: number, redPercent: number) {
-  if (pct >= redPercent) return '#F85149'
-  if (pct >= amberPercent) return '#D29922'
-  return '#3FB950'
+  if (pct >= redPercent) return '#DC2626'
+  if (pct >= amberPercent) return '#D97706'
+  return '#059669'
 }
 
 /**

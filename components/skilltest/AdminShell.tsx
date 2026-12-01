@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Code, FileText, GearSix, SquaresFour, UserCheck, UsersThree } from '@phosphor-icons/react'
+import { ClipboardText, Code, FileText, GearSix, SquaresFour, UserCheck, UsersThree } from '@phosphor-icons/react'
 import { SkilltestShell, type SidebarItem } from './SkilltestShell'
 import { getAuthToken, getStoredProfile, type StProfile } from '@/lib/skilltest/api'
 
@@ -13,6 +13,7 @@ const ADMIN_SIDEBAR: SidebarItem[] = [
   { href: '/admin/candidates', label: 'Candidates', icon: <UsersThree {...ICON} /> },
   { href: '/admin/reviewers', label: 'Reviewers', icon: <UserCheck {...ICON} /> },
   { href: '/admin/challenges', label: 'Questions', icon: <Code {...ICON} /> },
+  { href: '/admin/quizzes', label: 'Quizzes', icon: <ClipboardText {...ICON} /> },
   { href: '/admin/settings', label: 'Settings', icon: <GearSix {...ICON} /> },
   { href: '/admin/documents', label: 'Documents', icon: <FileText {...ICON} /> },
 ]

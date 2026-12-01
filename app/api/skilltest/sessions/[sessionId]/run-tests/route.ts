@@ -34,49 +34,53 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     if (!lang) return err('Only Python and JavaScript are supported.', 400)
     if (!code.trim()) return err('Write some code before running the tests.', 400)
 
-    const { data: ch } = await svc().from('st_challenges').select('*').eq('id', session.challenge_id).maybeSingle()
+    const [{ data: ch }, { data: lastRevData }, { data: latestTurn }] = await Promise.all([
+      svc().from('st_challenges').select('*').eq('id', session.challenge_id).maybeSingle(),
+      svc().from('st_code_revisions').select('*').eq('session_id', sessionId).order('revision_index', { ascending: false }).limit(1).maybeSingle(),
+      svc().from('st_prompt_turns').select('id,created_at').eq('session_id', sessionId).order('turn_index', { ascending: false }).limit(1).maybeSingle(),
+    ])
     if (!ch) return err('Challenge not found', 404)
     const publicTests = (ch.public_tests ?? []) as TestCase[]
     const compareMode = compareModeFor(ch)
 
-    // Save a revision when the code changed
-    const { data: lastRevData } = await svc().from('st_code_revisions').select('*').eq('session_id', sessionId).order('revision_index', { ascending: false }).limit(1).maybeSingle()
-    if (!lastRevData || lastRevData.code !== code) {
-      const nextIdx = lastRevData ? lastRevData.revision_index + 1 : 1
-      await svc().from('st_code_revisions').insert({
-        id: crypto_uuid(), session_id: sessionId, revision_index: nextIdx, language: lang,
-        code, diff_from_prev: buildCodeDiff(lastRevData?.code ?? null, code), trigger: 'test_run',
-      })
-    }
+    const revPromise =
+      !lastRevData || lastRevData.code !== code
+        ? svc().from('st_code_revisions').insert({
+            id: crypto_uuid(), session_id: sessionId, revision_index: lastRevData ? lastRevData.revision_index + 1 : 1, language: lang,
+            code, diff_from_prev: buildCodeDiff(lastRevData?.code ?? null, code), trigger: 'test_run',
+          })
+        : Promise.resolve()
 
     let execRes: ExecuteResult
     try {
-      execRes = await executeTests(code, lang, publicTests, { compareMode })
+      ;[execRes] = await Promise.all([
+        executeTests(code, lang, publicTests, { compareMode }),
+        revPromise,
+      ])
     } catch (e) {
       if (e instanceof SandboxUnavailableError) return err(e.message, 503)
       throw e
     }
 
-    const { error: runErr } = await svc().from('st_test_runs').insert({
-      id: crypto_uuid(), session_id: sessionId, scope: 'public',
-      passed_count: execRes.passed_count, total_count: execRes.total_count, results: execRes.results,
-    })
-    if (runErr) console.error('[run-tests] could not store test run:', runErr.message)
-
-    // Update latest turn pass rate
-    const { data: latestTurn } = await svc().from('st_prompt_turns').select('id,created_at').eq('session_id', sessionId).order('turn_index', { ascending: false }).limit(1).maybeSingle()
     const latestTurnAfterBug = session.phase === 'bug_injected'
       && session.bug_injected_at
       && latestTurn?.created_at
       && new Date(latestTurn.created_at).getTime() > new Date(session.bug_injected_at).getTime()
-    if (latestTurn && (session.phase !== 'bug_injected' || latestTurnAfterBug)) {
-      await svc().from('st_prompt_turns').update({ test_pass_rate_after: execRes.pass_rate }).eq('id', latestTurn.id)
-    }
 
-    await svc().from('st_integrity_logs').insert({
-      id: crypto_uuid(), session_id: sessionId, event_type: 'test_run', severity: 'info',
-      payload: { phase: session.phase, passed: execRes.passed_count, total: execRes.total_count, runner: execRes.runner ?? null },
-    })
+    const [{ error: runErr }] = await Promise.all([
+      svc().from('st_test_runs').insert({
+        id: crypto_uuid(), session_id: sessionId, scope: 'public',
+        passed_count: execRes.passed_count, total_count: execRes.total_count, results: execRes.results,
+      }),
+      latestTurn && (session.phase !== 'bug_injected' || latestTurnAfterBug)
+        ? svc().from('st_prompt_turns').update({ test_pass_rate_after: execRes.pass_rate }).eq('id', latestTurn.id)
+        : Promise.resolve(),
+      svc().from('st_integrity_logs').insert({
+        id: crypto_uuid(), session_id: sessionId, event_type: 'test_run', severity: 'info',
+        payload: { phase: session.phase, passed: execRes.passed_count, total: execRes.total_count, runner: execRes.runner ?? null },
+      }),
+    ])
+    if (runErr) console.error('[run-tests] could not store test run:', runErr.message)
 
     // Bug injection on the first full public pass
     let bugInjectedNow = false

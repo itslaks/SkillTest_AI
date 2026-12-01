@@ -21,7 +21,7 @@ import {
 
 const API_IP_LIMIT: RateLimitConfig = { maxRequests: 300, windowSeconds: 60 }
 
-const PROTECTED_PREFIXES = ['/candidate', '/reviewer', '/admin', '/test', '/onboarding']
+const PROTECTED_PREFIXES = ['/candidate', '/reviewer', '/admin', '/test', '/quizzes', '/onboarding']
 const LEGACY_PREFIXES = ['/auth', '/employee', '/manager']
 
 function matchesPrefix(path: string, prefixes: string[]): boolean {
@@ -44,6 +44,14 @@ export function proxy(request: NextRequest) {
 
   if (path === '/manager/coding-tests' || path.startsWith('/manager/coding-tests/')) {
     return NextResponse.redirect(new URL('/admin/challenges', request.url))
+  }
+
+  if (path === '/manager/quizzes' || path.startsWith('/manager/quizzes/')) {
+    return NextResponse.redirect(new URL('/admin/quizzes', request.url))
+  }
+
+  if (path === '/employee/quizzes' || path.startsWith('/employee/quizzes/')) {
+    return NextResponse.redirect(new URL('/candidate', request.url))
   }
 
   if (path.startsWith('/api/')) {
@@ -80,6 +88,7 @@ export const config = {
     '/reviewer/:path*',
     '/admin/:path*',
     '/test/:path*',
+    '/quizzes/:path*',
     '/onboarding/:path*',
   ],
 }

@@ -72,7 +72,7 @@ export function Navigation() {
                 isScrolled ? "text-lg" : "text-xl"
               }`}
             >
-              SkillTest<span className="bg-gradient-to-r from-blue-600 to-sky-400 bg-clip-text text-transparent">_AI</span>
+              SkillTest<span className="bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent">_AI</span>
             </span>
           </a>
 
@@ -93,15 +93,15 @@ export function Navigation() {
 
           {/* Desktop CTA */}
           <div className="hidden md:flex items-center gap-4">
-            <Link href="/auth/login" className={`text-foreground/70 hover:text-foreground transition-all duration-500 ${isScrolled ? "text-xs" : "text-sm"}`}>
+            <Link href="/login" className={`text-foreground/75 hover:text-emerald-700 font-medium transition-all duration-500 ${isScrolled ? "text-xs" : "text-sm"}`}>
               Sign in
             </Link>
             <Button
               size="sm"
-              className={`bg-foreground hover:bg-foreground/90 text-background rounded-full transition-all duration-500 ${isScrolled ? "px-4 h-8 text-xs" : "px-6"}`}
+              className={`bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-full shadow-sm transition-all duration-500 ${isScrolled ? "px-4 h-8 text-xs" : "px-6"}`}
               asChild
             >
-              <Link href="/auth/sign-up">Get Started</Link>
+              <Link href="/register">Get Started</Link>
             </Button>
           </div>
 
@@ -161,18 +161,18 @@ export function Navigation() {
           >
             <Button 
               variant="outline" 
-              className="flex-1 rounded-full h-14 text-base"
+              className="flex-1 rounded-full h-14 text-base border-emerald-600/30 text-emerald-800"
               onClick={() => setIsMobileMenuOpen(false)}
               asChild
             >
-              <Link href="/auth/login">Sign in</Link>
+              <Link href="/login">Sign in</Link>
             </Button>
             <Button 
-              className="flex-1 bg-foreground text-background rounded-full h-14 text-base"
+              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-full h-14 text-base"
               onClick={() => setIsMobileMenuOpen(false)}
               asChild
             >
-              <Link href="/auth/sign-up">Get Started</Link>
+              <Link href="/register">Get Started</Link>
             </Button>
           </div>
         </div>

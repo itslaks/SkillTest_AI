@@ -15,6 +15,8 @@ interface ReportData {
   token_budget: number
   total_score: number
   passed: boolean
+  test_cases_passed?: number | null
+  test_cases_total?: number | null
   components: Array<{
     label: string
     score: number
@@ -74,13 +76,18 @@ export default function CandidateReportPage() {
                   {report.total_score}/100
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${
-                    report.passed ? 'text-emerald-600' : 'text-red-600'
+                  className={`inline-flex items-center gap-1.5 text-[13px] font-semibold ${
+                    report.passed ? 'text-emerald-700' : 'text-red-600'
                   }`}
                 >
-                  {report.passed ? <CheckCircle size={16} /> : <XCircle size={16} />}
+                  {report.passed ? <CheckCircle size={16} weight="bold" /> : <XCircle size={16} weight="bold" />}
                   {report.passed ? 'Passed' : 'Did not pass'}
                 </span>
+                {typeof report.test_cases_passed === 'number' && typeof report.test_cases_total === 'number' && (
+                  <p className="st-num text-[11px] text-zinc-600 mt-0.5">
+                    {report.test_cases_passed}/{report.test_cases_total} test cases passed
+                  </p>
+                )}
               </div>
             </div>
 

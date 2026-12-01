@@ -130,9 +130,11 @@ const COOLDOWN_MS: Record<string, number> = {
 // Tuned to be lenient: the platform should not punish candidates for ordinary behaviour.
 const FACE_SCORE_THRESHOLD   = 0.5
 const PERSON_SCORE_THRESHOLD = 0.6
-const PHONE_SCORE_THRESHOLD  = 0.4
+const PHONE_SCORE_THRESHOLD  = 0.25
+const REMOTE_AS_PHONE_SCORE_THRESHOLD = 0.34
 const DEVICE_SCORE_THRESHOLD = 0.65
 const BOOK_SCORE_THRESHOLD   = 0.5
+const OBJECT_MIN_SCORE       = 0.22
 
 // ── Pre-check face validation thresholds ─────────────────────────────────────
 // These apply only during the pre-check (validateCameraFrameForProctoring),
@@ -148,7 +150,7 @@ const PRECHECK_CENTER_Y_MAX   = 0.85
 // ── Consensus: N consecutive frames required before emitting ─────────────────
 const CONSENSUS: Record<string, number> = {
   multiple_faces:    2,
-  phone_detected:    2,
+  phone_detected:    1,
   electronic_device: 3,
   book_detected:     3,
 }
@@ -162,7 +164,7 @@ const MAX_BUFFER = 3
 
 const PHONE_LABELS  = new Set(['cell phone', 'mobile phone', 'phone'])
 // The candidate's own keyboard / mouse are normal, so only extra screens and phone-like objects count.
-const DEVICE_LABELS = new Set(['laptop', 'tablet', 'tv', 'remote'])
+const DEVICE_LABELS = new Set(['laptop', 'tablet', 'tv'])
 const ACCESSORY_LABELS = new Set(['headphones', 'earbuds', 'smartwatch', 'calculator'])
 
 let modelPromise: Promise<ProctoringModelLoadResult> | null = null
@@ -476,10 +478,11 @@ async function inspectFrame(config: VisionProctoringConfig, state: VisionState, 
     return
   }
 
-  // Run face detection and object detection in parallel for speed
+  // Run face detection and object detection in parallel for speed; pass explicit minScore
+  // because COCO-SSD defaults to 0.50 and otherwise discards valid phone detections.
   const [faces, predictions] = await Promise.all([
     models.faceDetector.estimateFaces(video, { flipHorizontal: false }) as Promise<any[]>,
-    models.objectDetector.detect(video) as Promise<any[]>,
+    models.objectDetector.detect(video, 20, OBJECT_MIN_SCORE) as Promise<any[]>,
   ])
 
   // ── Cross-validate face count using COCO-SSD "person" class ──────────────
@@ -716,11 +719,16 @@ function inspectObjectViolations(
     const score = Number(pred.score || 0)
 
     // ── Phone ───────────────────────────────────────────────────────────────
-    // COCO-SSD frequently misclassifies phones as "remote"; we cover both.
+    // COCO-SSD frequently misclassifies dark smartphones as "remote"; cover both.
     // Immediate once confidence clears threshold; cooldowns prevent repeated warning spam.
-    if (PHONE_LABELS.has(label) && score > PHONE_SCORE_THRESHOLD) {
-      bestPhoneScore = Math.max(bestPhoneScore, score)
-      bestPhoneLabel = label
+    if (
+      (PHONE_LABELS.has(label) && score >= PHONE_SCORE_THRESHOLD) ||
+      (label === 'remote' && score >= REMOTE_AS_PHONE_SCORE_THRESHOLD)
+    ) {
+      if (score >= bestPhoneScore) {
+        bestPhoneScore = score
+        bestPhoneLabel = label
+      }
     }
 
     // ── Electronic devices ───────────────────────────────────────────────────

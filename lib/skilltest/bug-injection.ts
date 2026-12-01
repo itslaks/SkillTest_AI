@@ -341,14 +341,31 @@ export async function injectBug(args: {
   if (wrapper) candidates.push(wrapper)
 
   const limit = Math.max(1, args.maxAttempts ?? 6)
-  let attempts = 0
+  const queue: Candidate[] = []
+  let nonWrapperCount = 0
   for (const candidate of candidates) {
     const isWrapper = candidate.mutation.id === 'auto-wrapper' || candidate.mutation.id === 'auto-lru-wrapper'
-    if (attempts >= limit && !isWrapper) continue
-    attempts++
-    const execution = await executeTests(candidate.code, lang, args.tests, { compareMode: args.compareMode })
-    if (execution.passed_count < execution.total_count && !onlySyntaxFailures(execution)) {
-      return { code: candidate.code, mutation: candidate.mutation, execution }
+    if (!isWrapper) {
+      if (nonWrapperCount >= limit) continue
+      nonWrapperCount++
+    }
+    queue.push(candidate)
+  }
+
+  // Test candidates in small parallel batches of 3 to minimize sandbox round-trips
+  const BATCH_SIZE = 3
+  for (let i = 0; i < queue.length; i += BATCH_SIZE) {
+    const batch = queue.slice(i, i + BATCH_SIZE)
+    const results = await Promise.all(
+      batch.map(async (candidate) => ({
+        candidate,
+        execution: await executeTests(candidate.code, lang, args.tests, { compareMode: args.compareMode }),
+      })),
+    )
+    for (const { candidate, execution } of results) {
+      if (execution.passed_count < execution.total_count && !onlySyntaxFailures(execution)) {
+        return { code: candidate.code, mutation: candidate.mutation, execution }
+      }
     }
   }
   return null
