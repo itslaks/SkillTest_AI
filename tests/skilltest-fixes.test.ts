@@ -247,3 +247,21 @@ test('README documents bulk upload template and configurable scoring features', 
   assert.match(readme, /s\.no,name,mail id,password,phone number/)
   assert.match(readme, /Scoring Calculation Criteria|Configurable Scoring Criteria/)
 })
+
+test('reports provide PDF/Excel exports and multi-color chart palettes', () => {
+  const exporter = fs.readFileSync(path.join(root, 'lib/skilltest/report-export.ts'), 'utf8')
+  const candReport = fs.readFileSync(path.join(root, 'app/candidate/reports/[sessionId]/page.tsx'), 'utf8')
+  const revDetail = fs.readFileSync(path.join(root, 'app/reviewer/sessions/[sessionId]/page.tsx'), 'utf8')
+  const revDash = fs.readFileSync(path.join(root, 'app/reviewer/page.tsx'), 'utf8')
+
+  assert.match(exporter, /export async function exportAssessmentPdf/)
+  assert.match(exporter, /export async function exportAssessmentExcel/)
+  assert.match(exporter, /export async function exportCohortPdf/)
+  assert.match(candReport, /exportAssessmentPdf/)
+  assert.match(candReport, /exportAssessmentExcel/)
+  assert.match(candReport, /REPORT_PILLAR_COLORS/)
+  assert.match(revDetail, /exportAssessmentPdf/)
+  assert.match(revDetail, /TURN_SERIES_COLORS/)
+  assert.match(revDash, /exportCohortPdf/)
+  assert.match(revDash, /REPORT_PILLAR_COLORS/)
+})

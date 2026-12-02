@@ -8,10 +8,14 @@ import {
   ArrowsDownUp,
   CheckCircle,
   DownloadSimple,
+  FilePdf,
   Flag,
 } from '@phosphor-icons/react'
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -23,6 +27,7 @@ import {
 } from 'recharts'
 import { SkilltestShell } from '@/components/skilltest/SkilltestShell'
 import { apiFetch, BACKEND_URL, getAuthToken, getStoredProfile, type StProfile } from '@/lib/skilltest/api'
+import { exportCohortPdf, REPORT_PILLAR_COLORS } from '@/lib/skilltest/report-export'
 
 interface ReviewerSessionRow {
   session_id: string
@@ -114,9 +119,37 @@ export default function ReviewerDashboardPage() {
         name: s.candidate_name,
         tokens: s.tokens_used,
         score: s.total_score,
+        passed: s.passed,
       })),
     [sessions],
   )
+
+  const avgPillarChart = useMemo(() => {
+    const count = sessions.length || 1
+    const avg = (sel: (s: ReviewerSessionRow) => number) =>
+      Math.round((sessions.reduce((acc, s) => acc + sel(s), 0) / count) * 10) / 10
+    return [
+      { name: 'Prompt Quality', value: avg((s) => s.prompt_quality), color: REPORT_PILLAR_COLORS[0] },
+      { name: 'Improvement', value: avg((s) => s.prompt_improvement), color: REPORT_PILLAR_COLORS[1] },
+      { name: 'Test Cases', value: avg((s) => s.test_cases), color: REPORT_PILLAR_COLORS[2] },
+      { name: 'Debug', value: avg((s) => s.debug), color: REPORT_PILLAR_COLORS[3] },
+    ]
+  }, [sessions])
+
+  async function handleExportPdf() {
+    setExporting(true)
+    setToastMsg(null)
+    try {
+      const filename = await exportCohortPdf(sorted)
+      setToastMsg(`Exported ${filename}`)
+      window.setTimeout(() => setToastMsg(null), 5000)
+    } catch (e) {
+      setToastMsg(e instanceof Error ? e.message : 'PDF export failed')
+      window.setTimeout(() => setToastMsg(null), 5000)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   async function handleExport() {
     setExporting(true)
@@ -195,15 +228,26 @@ export default function ReviewerDashboardPage() {
               Review the candidates assigned to you: scorecards, prompt histories, token efficiency and proctoring logs.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={exporting}
-            onClick={handleExport}
-            className="st-btn st-btn-primary px-4"
-          >
-            <DownloadSimple size={15} weight="regular" />
-            <span>{exporting ? 'Exporting Excel...' : 'Export Excel'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={exporting || sorted.length === 0}
+              onClick={handleExportPdf}
+              className="st-btn px-4 border-rose-200 text-rose-700 hover:bg-rose-50"
+            >
+              <FilePdf size={15} weight="bold" />
+              <span>Export PDF</span>
+            </button>
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={handleExport}
+              className="st-btn st-btn-primary px-4"
+            >
+              <DownloadSimple size={15} weight="bold" />
+              <span>{exporting ? 'Exporting...' : 'Export Excel'}</span>
+            </button>
+          </div>
         </div>
 
         {toastMsg && (
@@ -276,47 +320,85 @@ export default function ReviewerDashboardPage() {
           </section>
         )}
 
-        {/* Analytics Tile */}
-        <section className="st-card p-5 space-y-3">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-[15px] font-semibold text-zinc-900">
-              Score vs Tokens Used
-            </h2>
-            <span className="st-num text-[12px] text-zinc-600">{sessions.length} sessions</span>
-          </div>
-          <div className="h-[220px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" />
-                <XAxis
-                  type="number"
-                  dataKey="tokens"
-                  name="Tokens"
-                  stroke="#7C8494"
-                  tick={{ fontSize: 11 }}
-                />
-                <YAxis
-                  type="number"
-                  dataKey="score"
-                  name="Score"
-                  domain={[0, 100]}
-                  stroke="#7C8494"
-                  tick={{ fontSize: 11 }}
-                />
-                <Tooltip
-                  cursor={{ strokeDasharray: '3 3' }}
-                  contentStyle={{
-                    backgroundColor: '#111318',
-                    border: '1px solid rgba(255,255,255,0.14)',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                  }}
-                />
-                <Scatter data={scatterData} fill="#059669" />
-              </ScatterChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
+        {/* Analytics Tiles */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section className="st-card p-5 space-y-3">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-[15px] font-semibold text-zinc-900">
+                Score vs Tokens Used
+              </h2>
+              <span className="st-num text-[12px] text-zinc-600">{sessions.length} sessions</span>
+            </div>
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis
+                    type="number"
+                    dataKey="tokens"
+                    name="Tokens"
+                    stroke="#64748b"
+                    tick={{ fontSize: 11 }}
+                  />
+                  <YAxis
+                    type="number"
+                    dataKey="score"
+                    name="Score"
+                    domain={[0, 100]}
+                    stroke="#64748b"
+                    tick={{ fontSize: 11 }}
+                  />
+                  <Tooltip
+                    cursor={{ strokeDasharray: '3 3' }}
+                    contentStyle={{
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Scatter data={scatterData}>
+                    {scatterData.map((entry, idx) => (
+                      <Cell key={`${entry.name}-${idx}`} fill={entry.passed ? '#16A34A' : '#EF4444'} />
+                    ))}
+                  </Scatter>
+                </ScatterChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+
+          <section className="st-card p-5 space-y-3">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-[15px] font-semibold text-zinc-900">
+                Cohort Average by Rubric Pillar
+              </h2>
+              <span className="text-[12px] text-zinc-500">Multi-pillar mean points</span>
+            </div>
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={avgPillarChart} margin={{ top: 10, right: 16, bottom: 0, left: -12 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#475569' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    formatter={(val) => [`${val} pts`, 'Cohort Avg']}
+                    contentStyle={{
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                    {avgPillarChart.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        </div>
 
         {/* Candidate Table */}
         <section className="st-card p-5 overflow-x-auto">
@@ -379,7 +461,7 @@ export default function ReviewerDashboardPage() {
                       <div className="w-20 h-6">
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart data={s.sparkline.map((v, i) => ({ i, v }))}>
-                            <Line type="monotone" dataKey="v" stroke="#3FB950" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                            <Line type="monotone" dataKey="v" stroke="#2563EB" strokeWidth={1.75} dot={false} isAnimationActive={false} />
                           </LineChart>
                         </ResponsiveContainer>
                       </div>

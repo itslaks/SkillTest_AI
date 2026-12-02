@@ -11,9 +11,16 @@ import {
   Sparkle,
   WarningCircle,
 } from '@phosphor-icons/react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { SkilltestShell } from '@/components/skilltest/SkilltestShell'
 import { apiFetch, BACKEND_URL, getAuthToken, getStoredProfile, type StProfile } from '@/lib/skilltest/api'
+import {
+  exportAssessmentExcel,
+  exportAssessmentPdf,
+  REPORT_PILLAR_COLORS,
+  TURN_SERIES_COLORS,
+  type ExportableReport,
+} from '@/lib/skilltest/report-export'
 
 interface Override {
   component: string
@@ -291,8 +298,72 @@ export default function ReviewerSessionDetailPage() {
     }
   }
 
+  function buildExportPayload(): ExportableReport | null {
+    if (!detail) return null
+    const sc = detail.scorecard
+    const finalRun = [...detail.test_runs].reverse().find((r) => r.scope === 'hidden_post_bug')
+      ?? [...detail.test_runs].reverse().find((r) => r.scope === 'hidden_pre_bug')
+    return {
+      session_id: detail.summary.session_id,
+      challenge_title: detail.summary.challenge_title,
+      candidate_name: detail.summary.candidate_name,
+      candidate_email: detail.summary.candidate_email,
+      cid: detail.summary.cid,
+      tokens_used: detail.summary.tokens_used,
+      token_budget: detail.summary.token_budget,
+      total_score: detail.summary.total_score,
+      passed: detail.summary.passed,
+      pass_threshold: detail.summary.pass_threshold ?? 70,
+      test_cases_passed: finalRun?.passed_count ?? null,
+      test_cases_total: finalRun?.total_count ?? null,
+      case_outcomes: (finalRun?.results ?? []).map((r, i) => ({
+        id: String(r.id ?? `case-${i + 1}`),
+        passed: Boolean(r.passed),
+        runtime_ms: typeof r.runtime_ms === 'number' ? r.runtime_ms : 0,
+      })),
+      turns: detail.turns.map((t) => ({
+        turn_index: t.turn_index,
+        total_tokens: t.total_tokens,
+        pass_rate: typeof t.test_pass_rate_after === 'number' ? Math.round(t.test_pass_rate_after * 100) : null,
+        warning_flag: t.warning_flag,
+      })),
+      components: components.map((c) => ({
+        label: c.label,
+        score: Number(sc?.[`${c.key}_score` as const] ?? 0),
+        max: c.max,
+        reason: String(sc?.[`${c.key}_reason` as const] ?? ''),
+      })),
+      token_efficiency_rating: sc?.token_efficiency_rating ?? 'Average',
+      token_efficiency_notes: sc?.token_efficiency_notes ?? '',
+      what_went_well: assessment?.strengths ?? [],
+      areas_of_improvement: assessment?.concerns ?? [],
+      ai_tips: assessment?.recommendation_reason ? [assessment.recommendation_reason] : [],
+    }
+  }
+
+  async function handleSessionPdf() {
+    setExportError(null)
+    const payload = buildExportPayload()
+    if (!payload) return
+    try {
+      await exportAssessmentPdf(payload)
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : 'PDF export failed')
+    }
+  }
+
   async function exportExcel() {
     setExportError(null)
+    const payload = buildExportPayload()
+    if (payload) {
+      try {
+        await exportAssessmentExcel(payload)
+        return
+      } catch (e) {
+        setExportError(e instanceof Error ? e.message : 'Excel export failed')
+        return
+      }
+    }
     try {
       const token = getAuthToken()
       const res = await fetch(`${BACKEND_URL}/reviewer/export`, {
@@ -318,15 +389,12 @@ export default function ReviewerSessionDetailPage() {
     [detail],
   )
 
-  const components = useMemo(
-    () => [
-      { key: 'prompt_quality' as const, label: 'Prompt Quality', max: detail?.scoring_weights?.prompt_quality ?? 40 },
-      { key: 'prompt_improvement' as const, label: 'Prompt Improvement', max: detail?.scoring_weights?.prompt_improvement ?? 10 },
-      { key: 'test_cases' as const, label: 'Test Cases', max: detail?.scoring_weights?.test_cases ?? 30 },
-      { key: 'debug' as const, label: 'Debug', max: detail?.scoring_weights?.debug ?? 20 },
-    ],
-    [detail?.scoring_weights],
-  )
+  const components = [
+    { key: 'prompt_quality' as const, label: 'Prompt Quality', max: detail?.scoring_weights?.prompt_quality ?? 40 },
+    { key: 'prompt_improvement' as const, label: 'Prompt Improvement', max: detail?.scoring_weights?.prompt_improvement ?? 10 },
+    { key: 'test_cases' as const, label: 'Test Cases', max: detail?.scoring_weights?.test_cases ?? 30 },
+    { key: 'debug' as const, label: 'Debug', max: detail?.scoring_weights?.debug ?? 20 },
+  ]
   const revision = detail?.revisions[selectedRevision] ?? null
   const isAdmin = profile?.role === 'admin'
 
@@ -386,12 +454,12 @@ export default function ReviewerSessionDetailPage() {
                   <Sparkle size={15} weight="regular" />
                   <span>{assessing ? 'Generating...' : assessment ? 'Regenerate AI Assessment' : 'Generate AI Assessment'}</span>
                 </button>
-                <button type="button" className="st-btn px-3" onClick={() => window.print()}>
-                  <FilePdf size={15} weight="regular" />
+                <button type="button" className="st-btn px-3 border-rose-200 text-rose-700 hover:bg-rose-50" onClick={handleSessionPdf}>
+                  <FilePdf size={15} weight="bold" />
                   <span>Export PDF</span>
                 </button>
-                <button type="button" className="st-btn px-3" onClick={exportExcel}>
-                  <DownloadSimple size={15} weight="regular" />
+                <button type="button" className="st-btn px-3 border-emerald-200 text-[#15803D] hover:bg-emerald-50" onClick={exportExcel}>
+                  <DownloadSimple size={15} weight="bold" />
                   <span>Export Excel</span>
                 </button>
               </div>
@@ -589,18 +657,56 @@ export default function ReviewerSessionDetailPage() {
                   </div>
                 </div>
                 {turnChart.length > 0 && (
-                  <div className="h-[160px] w-full">
+                  <div className="h-[175px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={turnChart} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
-                        <CartesianGrid stroke="rgba(255,255,255,0.06)" />
-                        <XAxis dataKey="turn" stroke="#7C8494" tick={{ fontSize: 11 }} />
-                        <YAxis stroke="#7C8494" tick={{ fontSize: 11 }} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <XAxis dataKey="turn" stroke="#64748b" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <YAxis stroke="#64748b" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                         <Tooltip
-                          contentStyle={{ backgroundColor: '#111318', border: '1px solid rgba(255,255,255,0.14)', borderRadius: '6px', fontSize: '12px' }}
+                          cursor={{ fill: '#f1f5f9' }}
+                          contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '12px' }}
                         />
-                        <Bar dataKey="tokens" fill="#3FB950" isAnimationActive={false} />
+                        <Bar dataKey="tokens" radius={[5, 5, 0, 0]} isAnimationActive={false}>
+                          {turnChart.map((t, idx) => (
+                            <Cell key={t.turn} fill={TURN_SERIES_COLORS[idx % TURN_SERIES_COLORS.length]} />
+                          ))}
+                        </Bar>
                       </BarChart>
                     </ResponsiveContainer>
+                  </div>
+                )}
+                {detail.scorecard && (
+                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                    <div className="text-[11px] uppercase font-medium text-zinc-500">Rubric Pillar Percentages</div>
+                    <div className="h-[135px] w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={components.map((c, idx) => {
+                            const val = Number(detail.scorecard?.[`${c.key}_score` as const] ?? 0)
+                            return {
+                              name: c.label.replace('Prompt ', 'P. '),
+                              pct: c.max > 0 ? Math.round((val / c.max) * 100) : 0,
+                              color: REPORT_PILLAR_COLORS[idx % REPORT_PILLAR_COLORS.length],
+                            }
+                          })}
+                          margin={{ top: 4, right: 8, bottom: 0, left: -12 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                          <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#475569' }} axisLine={false} tickLine={false} />
+                          <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                          <Tooltip
+                            formatter={(v) => [`${v}%`, 'Score']}
+                            contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '12px' }}
+                          />
+                          <Bar dataKey="pct" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                            {components.map((c, idx) => (
+                              <Cell key={c.key} fill={REPORT_PILLAR_COLORS[idx % REPORT_PILLAR_COLORS.length]} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
                   </div>
                 )}
                 <div className="space-y-1">

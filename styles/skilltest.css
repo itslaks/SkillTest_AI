@@ -14,10 +14,15 @@
   --st-text-secondary: #475569;
   --st-text-muted: #64748b;
 
-  /* Bold, decisive forest green primary accent */
+  /* Bold, decisive forest green primary accent + tasteful multi-series SaaS palette */
   --st-accent: #15803d;
   --st-accent-hover: #166534;
   --st-accent-subtle: rgba(21, 128, 61, 0.08);
+  --st-chart-emerald: #16a34a;
+  --st-chart-blue: #2563eb;
+  --st-chart-violet: #7c3aed;
+  --st-chart-amber: #d97706;
+  --st-chart-sky: #0ea5e9;
 
   /* Semantic state colors */
   --st-pass: #15803d;

@@ -100,29 +100,37 @@ export default function AdminPortalPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Link href="/admin/candidates" className="st-card p-5 hover:border-[#15803D]/50 transition-colors space-y-2">
-            <UsersThree size={20} weight="bold" className="text-[#15803D]" />
-            <div className="text-[14px] font-semibold text-zinc-900">Assign tests</div>
-            <p className="text-[12px] text-zinc-600">Select one or multiple coding questions, set schedules, and notify candidates.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]">Open candidates <ArrowRight size={12} /></span>
+          <Link href="/admin/candidates" className="st-card p-5 hover:border-emerald-500/60 transition-colors space-y-2.5">
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+              <UsersThree size={19} weight="bold" />
+            </span>
+            <div className="text-[14px] font-semibold text-zinc-900">Candidates &amp; Bulk Upload</div>
+            <p className="text-[12px] text-zinc-600">Upload Excel/CSV/TXT/PDF rosters, assign multi-question tests, and schedule.</p>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-emerald-700">Open candidates <ArrowRight size={12} /></span>
           </Link>
-          <Link href="/admin/challenges" className="st-card p-5 hover:border-[#15803D]/50 transition-colors space-y-2">
-            <Code size={20} weight="bold" className="text-[#15803D]" />
+          <Link href="/admin/challenges" className="st-card p-5 hover:border-blue-500/60 transition-colors space-y-2.5">
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/70">
+              <Code size={19} weight="bold" />
+            </span>
             <div className="text-[14px] font-semibold text-zinc-900">Add coding questions</div>
-            <p className="text-[12px] text-zinc-600">Create manually, upload a PDF or CSV, or ask the AI assistant.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]">Open questions <ArrowRight size={12} /></span>
+            <p className="text-[12px] text-zinc-600">Create manually, upload a PDF or CSV, or generate verified challenges with AI.</p>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-blue-700">Open questions <ArrowRight size={12} /></span>
           </Link>
-          <Link href="/admin/quizzes" className="st-card p-5 hover:border-[#15803D]/50 transition-colors space-y-2">
-            <ClipboardText size={20} weight="bold" className="text-[#15803D]" />
+          <Link href="/admin/quizzes" className="st-card p-5 hover:border-violet-500/60 transition-colors space-y-2.5">
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-violet-50 text-violet-700 border border-violet-200/70">
+              <ClipboardText size={19} weight="bold" />
+            </span>
             <div className="text-[14px] font-semibold text-zinc-900">Create &amp; assign quizzes</div>
             <p className="text-[12px] text-zinc-600">Generate MCQ quizzes with AI, upload files, and assign to candidates.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]">Open quizzes <ArrowRight size={12} /></span>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-violet-700">Open quizzes <ArrowRight size={12} /></span>
           </Link>
-          <Link href="/reviewer" className="st-card p-5 hover:border-[#15803D]/50 transition-colors space-y-2">
-            <Flag size={20} weight="bold" className="text-[#15803D]" />
-            <div className="text-[14px] font-semibold text-zinc-900">Results and export</div>
-            <p className="text-[12px] text-zinc-600">Scorecards, prompt history and Excel export.</p>
-            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15803D]">Open results <ArrowRight size={12} /></span>
+          <Link href="/reviewer" className="st-card p-5 hover:border-amber-500/60 transition-colors space-y-2.5">
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/70">
+              <Flag size={19} weight="bold" />
+            </span>
+            <div className="text-[14px] font-semibold text-zinc-900">Results, PDF &amp; Excel Export</div>
+            <p className="text-[12px] text-zinc-600">Multi-chart analytics, scorecards, prompt history, PDF and Excel exports.</p>
+            <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-amber-700">Open results <ArrowRight size={12} /></span>
           </Link>
         </div>
 

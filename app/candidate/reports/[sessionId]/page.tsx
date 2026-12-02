@@ -3,7 +3,16 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, CheckCircle, Sparkle, Target, TrendUp, XCircle } from '@phosphor-icons/react'
+import {
+  ArrowLeft,
+  CheckCircle,
+  DownloadSimple,
+  FilePdf,
+  Sparkle,
+  Target,
+  TrendUp,
+  XCircle,
+} from '@phosphor-icons/react'
 import {
   Area,
   Bar,
@@ -12,6 +21,8 @@ import {
   Cell,
   ComposedChart,
   Line,
+  Pie,
+  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -20,6 +31,11 @@ import {
 } from 'recharts'
 import { SkilltestShell } from '@/components/skilltest/SkilltestShell'
 import { apiFetch, getStoredProfile, type StProfile } from '@/lib/skilltest/api'
+import {
+  exportAssessmentExcel,
+  exportAssessmentPdf,
+  REPORT_PILLAR_COLORS,
+} from '@/lib/skilltest/report-export'
 
 interface ReportData {
   session_id: string
@@ -59,6 +75,35 @@ export default function CandidateReportPage() {
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<ViewTab>('overview')
   const [selectedComponent, setSelectedComponent] = useState<string | null>(null)
+  const [exportingKind, setExportingKind] = useState<'pdf' | 'xlsx' | null>(null)
+
+  async function handleExportPdf() {
+    if (!report) return
+    setExportingKind('pdf')
+    try {
+      await exportAssessmentPdf({
+        ...report,
+        candidate_name: profile ? `${profile.first_name} ${profile.last_name}`.trim() : undefined,
+        candidate_email: profile?.email,
+      })
+    } finally {
+      setExportingKind(null)
+    }
+  }
+
+  async function handleExportExcel() {
+    if (!report) return
+    setExportingKind('xlsx')
+    try {
+      await exportAssessmentExcel({
+        ...report,
+        candidate_name: profile ? `${profile.first_name} ${profile.last_name}`.trim() : undefined,
+        candidate_email: profile?.email,
+      })
+    } finally {
+      setExportingKind(null)
+    }
+  }
 
   useEffect(() => {
     setProfile(getStoredProfile())
@@ -74,7 +119,7 @@ export default function CandidateReportPage() {
 
   const chartData = useMemo(() => {
     if (!report) return []
-    return report.components.map((c) => {
+    return report.components.map((c, idx) => {
       const pct = c.max > 0 ? Math.round((c.score / c.max) * 100) : 0
       return {
         name: c.label.replace(' Test Cases', ''),
@@ -82,8 +127,23 @@ export default function CandidateReportPage() {
         score: c.score,
         max: c.max,
         pct,
+        color: REPORT_PILLAR_COLORS[idx % REPORT_PILLAR_COLORS.length],
       }
     })
+  }, [report])
+
+  const contributionData = useMemo(() => {
+    if (!report) return []
+    const earned: Array<{ name: string; value: number; color: string }> = report.components.map((c, idx) => ({
+      name: c.label,
+      value: Math.max(0, Number(c.score ?? 0)),
+      color: REPORT_PILLAR_COLORS[idx % REPORT_PILLAR_COLORS.length],
+    }))
+    const remaining = Math.max(0, Math.round((100 - report.total_score) * 10) / 10)
+    if (remaining > 0) {
+      earned.push({ name: 'Remaining to 100', value: remaining, color: '#E2E8F0' })
+    }
+    return earned
   }, [report])
 
   const turnData = useMemo(() => {
@@ -107,12 +167,36 @@ export default function CandidateReportPage() {
       navLinks={[{ href: '/candidate', label: 'Dashboard' }]}
     >
       <div className="max-w-[1040px] mx-auto space-y-5">
-        <Link
-          href="/candidate"
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900"
-        >
-          <ArrowLeft size={14} /> Back to dashboard
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/candidate"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900"
+          >
+            <ArrowLeft size={14} /> Back to dashboard
+          </Link>
+          {report && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={exportingKind !== null}
+                onClick={handleExportPdf}
+                className="st-btn min-h-[36px] px-3.5 text-[12px] border-rose-200 text-rose-700 hover:bg-rose-50"
+              >
+                <FilePdf size={15} weight="bold" />
+                <span>{exportingKind === 'pdf' ? 'Exporting PDF...' : 'Export PDF'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={exportingKind !== null}
+                onClick={handleExportExcel}
+                className="st-btn st-btn-primary min-h-[36px] px-3.5 text-[12px]"
+              >
+                <DownloadSimple size={15} weight="bold" />
+                <span>{exportingKind === 'xlsx' ? 'Exporting Excel...' : 'Export Excel'}</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         {error && <div className="st-card p-6 text-[13px] text-red-600">{error}</div>}
 
@@ -274,18 +358,28 @@ export default function CandidateReportPage() {
                             {chartData.map((entry) => (
                               <Cell
                                 key={entry.fullLabel}
-                                fill={
-                                  entry.fullLabel === selectedComponent
-                                    ? '#15803D'
-                                    : entry.pct >= passThreshold
-                                      ? '#22c55e'
-                                      : '#94a3b8'
-                                }
+                                fill={entry.color}
+                                fillOpacity={entry.fullLabel === selectedComponent ? 1 : 0.78}
+                                stroke={entry.fullLabel === selectedComponent ? '#0F172A' : 'none'}
+                                strokeWidth={entry.fullLabel === selectedComponent ? 1.5 : 0}
                               />
                             ))}
                           </Bar>
                         </BarChart>
                       </ResponsiveContainer>
+                    </div>
+                    <div className="flex flex-wrap gap-3 pt-1 text-[11px] text-slate-600">
+                      {chartData.map((entry) => (
+                        <button
+                          key={entry.fullLabel}
+                          type="button"
+                          onClick={() => setSelectedComponent(entry.fullLabel)}
+                          className="inline-flex items-center gap-1.5 hover:text-slate-900"
+                        >
+                          <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ backgroundColor: entry.color }} />
+                          <span>{entry.name}</span>
+                        </button>
+                      ))}
                     </div>
                   </section>
 
@@ -293,7 +387,7 @@ export default function CandidateReportPage() {
                   <section className="st-card p-5 space-y-3">
                     <div>
                       <h2 className="text-[14px] font-semibold text-slate-900 flex items-center gap-1.5">
-                        <TrendUp size={16} className="text-[#15803D]" /> Prompt Tokens &amp; Test Pass Progression
+                        <TrendUp size={16} className="text-[#2563EB]" /> Prompt Tokens &amp; Test Pass Progression
                       </h2>
                       <p className="text-[12px] text-slate-500">How token usage evolved alongside test pass rate</p>
                     </div>
@@ -303,8 +397,8 @@ export default function CandidateReportPage() {
                           <ComposedChart data={turnData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                             <XAxis dataKey="turn" tick={{ fontSize: 11, fill: '#475569' }} axisLine={false} tickLine={false} />
-                            <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                            <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: '#15803D' }} axisLine={false} tickLine={false} />
+                            <YAxis yAxisId="left" tick={{ fontSize: 11, fill: '#2563EB' }} axisLine={false} tickLine={false} />
+                            <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: '#16A34A' }} axisLine={false} tickLine={false} />
                             <Tooltip
                               contentStyle={{
                                 backgroundColor: '#ffffff',
@@ -318,8 +412,8 @@ export default function CandidateReportPage() {
                               type="monotone"
                               dataKey="tokens"
                               name="Tokens"
-                              fill="#dcfce7"
-                              stroke="#16a34a"
+                              fill="#DBEAFE"
+                              stroke="#2563EB"
                               strokeWidth={2}
                             />
                             <Line
@@ -327,9 +421,9 @@ export default function CandidateReportPage() {
                               type="monotone"
                               dataKey="passRate"
                               name="Test Pass %"
-                              stroke="#0f172a"
-                              strokeWidth={2}
-                              dot={{ r: 3 }}
+                              stroke="#16A34A"
+                              strokeWidth={2.5}
+                              dot={{ r: 4, fill: '#D97706', stroke: '#ffffff', strokeWidth: 1.5 }}
                             />
                           </ComposedChart>
                         </ResponsiveContainer>
@@ -341,6 +435,44 @@ export default function CandidateReportPage() {
                     )}
                   </section>
                 </div>
+
+                {/* Multi-Color Score Contribution Donut + Selected Pillar Detail */}
+                <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-4">
+                  <section className="st-card p-5 space-y-2">
+                    <h2 className="text-[14px] font-semibold text-slate-900">Point Distribution</h2>
+                    <p className="text-[12px] text-slate-500">Contribution out of 100 pts</p>
+                    <div className="h-[190px] w-full relative">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={contributionData}
+                            dataKey="value"
+                            nameKey="name"
+                            innerRadius={50}
+                            outerRadius={76}
+                            paddingAngle={2}
+                          >
+                            {contributionData.map((entry) => (
+                              <Cell key={entry.name} fill={entry.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            formatter={(val) => [`${val} pts`, 'Points']}
+                            contentStyle={{
+                              backgroundColor: '#ffffff',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: '8px',
+                              fontSize: '12px',
+                            }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="st-num text-[20px] font-bold text-slate-900">{report.total_score}</span>
+                        <span className="text-[10px] uppercase tracking-wider text-slate-500">Total</span>
+                      </div>
+                    </div>
+                  </section>
 
                 {/* Selected Pillar Interactive Detail */}
                 {activeComp && (
@@ -387,6 +519,7 @@ export default function CandidateReportPage() {
                     )}
                   </section>
                 )}
+                </div>
               </div>
             )}
 

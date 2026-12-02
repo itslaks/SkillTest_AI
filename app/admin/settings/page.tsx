@@ -39,25 +39,25 @@ const CRITERIA_META: Array<{
     key: 'prompt_quality',
     label: 'Prompt Quality (%)',
     description: 'Clarity, problem understanding, constraints, edge cases, and algorithmic specificity.',
-    color: '#15803D',
+    color: '#16A34A',
   },
   {
     key: 'prompt_improvement',
     label: 'Prompt Improvement (%)',
     description: 'Iterative refinement across turns with minimal prompt duplication.',
-    color: '#22C55E',
+    color: '#2563EB',
   },
   {
     key: 'test_cases',
     label: 'Code Quality / Test Cases (%)',
     description: 'Correctness and edge-case coverage across public and hidden test cases.',
-    color: '#0F172A',
+    color: '#7C3AED',
   },
   {
     key: 'debug',
     label: 'Debugging / Bug Fix (%)',
     description: 'Diagnosing and resolving the injected regression efficiently.',
-    color: '#64748B',
+    color: '#D97706',
   },
 ]
 
