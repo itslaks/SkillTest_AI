@@ -3,6 +3,8 @@ import { ok, err, handleError } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
 import { proctorLimits } from '@/lib/skilltest/proctor-report'
+import { validateScoringWeightsInput } from '@/lib/skilltest/pure-helpers'
+import { getScoringConfig, saveScoringConfig } from '@/lib/skilltest/settings'
 
 interface HealthItem {
   name: string
@@ -16,7 +18,7 @@ async function columnExists(table: string, column: string): Promise<boolean> {
 }
 
 // GET /api/skilltest/admin/settings
-// Returns the active runtime configuration (no secrets) and a health checklist.
+// Returns the active scoring criteria, runtime configuration (no secrets), and health checklist.
 export async function GET(req: NextRequest) {
   try {
     const profile = await requireAuth(req)
@@ -27,9 +29,10 @@ export async function GET(req: NextRequest) {
     const aiConfigured = has('CANDIDATE_AI_API_KEY') || has('GEMINI_API_KEY') || has('GOOGLE_GEMINI_API_KEY') || has('GOOGLE_API_KEY') || has('OPENAI_API_KEY')
     const mailConfigured = has('RESEND_API_KEY') || (has('SMTP_HOST') && has('SMTP_USER') && has('SMTP_PASS'))
 
-    const [migrationOk, reviewerTableOk] = await Promise.all([
+    const [migrationOk, reviewerTableOk, scoringConfig] = await Promise.all([
       columnExists('st_assignments', 'scheduled_at'),
       columnExists('st_reviewer_assignments', 'id'),
+      getScoringConfig({ bypassCache: true }),
     ])
 
     const health: HealthItem[] = [
@@ -70,6 +73,7 @@ export async function GET(req: NextRequest) {
     ]
 
     return ok({
+      scoring_weights: scoringConfig,
       settings: {
         LLM_PROVIDER: process.env.LLM_PROVIDER ?? 'gemini',
         CANDIDATE_AI_MODEL: process.env.CANDIDATE_AI_MODEL ?? '',
@@ -90,12 +94,34 @@ export async function GET(req: NextRequest) {
         TOKEN_RED_PERCENT: Number(process.env.NEXT_PUBLIC_TOKEN_RED_PERCENT ?? 90),
         HIGH_CONSUMPTION_MULTIPLIER: Number(process.env.HIGH_CONSUMPTION_MULTIPLIER ?? 2.0),
         SIMILARITY_THRESHOLD: Number(process.env.SIMILARITY_THRESHOLD ?? 0.85),
-        PASS_THRESHOLD: Math.max(70, Number(process.env.PASS_THRESHOLD ?? 70) || 70),
+        PASS_THRESHOLD: scoringConfig.pass_threshold,
+        MIN_TEST_PASS_RATIO: scoringConfig.min_test_pass_ratio,
         DEFAULT_TIME_LIMIT_MINUTES: Number(process.env.DEFAULT_TIME_LIMIT_MINUTES ?? 30),
         APP_TIMEZONE: process.env.APP_TIMEZONE ?? 'Asia/Kolkata',
         DEV_OTP_BYPASS: process.env.DEV_OTP_BYPASS === 'true',
       },
       health,
     })
+  } catch (e) { return handleError(e) }
+}
+
+// PUT /api/skilltest/admin/settings  { prompt_quality, prompt_improvement, test_cases, debug, pass_threshold?, min_test_pass_ratio? }
+export async function PUT(req: NextRequest) {
+  try {
+    const profile = await requireAuth(req)
+    if (profile.role !== 'admin') return err('Admin access required', 403)
+
+    const body = await req.json().catch(() => null)
+    if (!body || typeof body !== 'object') return err('Invalid request body.')
+
+    const payload = (body.scoring_weights && typeof body.scoring_weights === 'object'
+      ? body.scoring_weights
+      : body) as Record<string, unknown>
+
+    const validated = validateScoringWeightsInput(payload)
+    if (!validated.ok) return err(validated.error, 400)
+
+    const saved = await saveScoringConfig(validated.weights, profile.id)
+    return ok({ scoring_weights: saved, saved: true })
   } catch (e) { return handleError(e) }
 }

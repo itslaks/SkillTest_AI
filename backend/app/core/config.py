@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     SIMILARITY_THRESHOLD: float = 0.85
     DEBUG_TOKEN_PENALTY_PERCENT: int = 30
     PASS_THRESHOLD: int = 70
+    MIN_TEST_PASS_RATIO: float = 0.6
+    PROMPT_QUALITY_WEIGHT: float = 40.0
+    PROMPT_IMPROVEMENT_WEIGHT: float = 10.0
+    TEST_CASES_WEIGHT: float = 30.0
+    DEBUG_WEIGHT: float = 20.0
     DEFAULT_TIME_LIMIT_MINUTES: int = 30
 
     @property

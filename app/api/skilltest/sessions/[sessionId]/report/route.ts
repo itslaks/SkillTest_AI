@@ -2,7 +2,8 @@ import { NextRequest } from 'next/server'
 import { ok, err, handleError } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
-import { effectiveTestCasesScore, evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
+import { effectiveTestCasesScore, evaluateAssessmentPass, parseScoreMax } from '@/lib/skilltest/pure-helpers'
+import { getScoringConfig } from '@/lib/skilltest/settings'
 
 // GET /api/skilltest/sessions/[sessionId]/report
 export async function GET(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -14,13 +15,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     if (sErr || !session) return err('Session not found', 404)
     if (profile.role !== 'candidate' || session.candidate_id !== profile.id) return err('Candidate access required.', 403)
 
-    const [{ data: ch }, { data: sc }, { data: runs }, { data: turns }] = await Promise.all([
+    const [{ data: ch }, { data: sc }, { data: runs }, { data: turns }, weights] = await Promise.all([
       svc().from('st_challenges').select('title,difficulty').eq('id', session.challenge_id).maybeSingle(),
       svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle(),
       svc().from('st_test_runs').select('scope,passed_count,total_count,results,created_at').eq('session_id', sessionId).order('created_at', { ascending: true }),
       svc().from('st_prompt_turns').select('turn_index,total_tokens,test_pass_rate_after,warning_flag').eq('session_id', sessionId).order('turn_index', { ascending: true }),
+      getScoringConfig(),
     ])
     if (!sc) return err('Scorecard not generated yet', 404)
+
+    const pqMax = parseScoreMax(sc.prompt_quality_reason, weights.prompt_quality)
+    const piMax = parseScoreMax(sc.prompt_improvement_reason, weights.prompt_improvement)
+    const tcMax = parseScoreMax(sc.test_cases_reason, weights.test_cases)
+    const dbgMax = parseScoreMax(sc.debug_reason, weights.debug)
 
     const runList = (runs ?? []) as Array<{
       scope: string
@@ -31,7 +38,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     const preRun = [...runList].reverse().find((r) => r.scope === 'hidden_pre_bug')
     const postRun = [...runList].reverse().find((r) => r.scope === 'hidden_post_bug')
     const finalRun = postRun ?? preRun
-    const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
+    const passThreshold = weights.pass_threshold
     const rawTotal = Number(sc.total_score ?? 0)
     const storedTc = Number(sc.test_cases_score ?? 0)
     const reconciledTc = preRun || postRun
@@ -42,6 +49,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
             preBugTotal: Number(preRun?.total_count ?? postRun?.total_count ?? 0),
             postBugPassed: postRun ? Number(postRun.passed_count ?? 0) : null,
             postBugTotal: postRun ? Number(postRun.total_count ?? 0) : null,
+            maxPoints: tcMax,
           }),
         )
       : storedTc
@@ -54,6 +62,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
           preBugTotal: Number(preRun?.total_count ?? postRun?.total_count ?? 0),
           postBugPassed: postRun ? Number(postRun.passed_count ?? 0) : null,
           postBugTotal: postRun ? Number(postRun.total_count ?? 0) : null,
+          minTestPassRatio: weights.min_test_pass_ratio,
         })
       : Boolean(sc.passed) && totalScore >= passThreshold
 
@@ -63,7 +72,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       runtime_ms: typeof r.runtime_ms === 'number' ? r.runtime_ms : 0,
     }))
     const tcReasonAdjusted = reconciledTc < storedTc && finalRun
-      ? `Score ${reconciledTc}/30. Reason: Passed ${finalRun.passed_count}/${finalRun.total_count} public+hidden tests on final submitted solution.`
+      ? `Score ${reconciledTc}/${tcMax}. Reason: Passed ${finalRun.passed_count}/${finalRun.total_count} public+hidden tests on final submitted solution.`
       : sc.test_cases_reason
 
     return ok({
@@ -87,10 +96,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
         warning_flag: Boolean(t.warning_flag),
       })),
       components: [
-        { label: 'Prompt Quality', score: sc.prompt_quality_score, max: 40, reason: sc.prompt_quality_reason, breakdown: sc.prompt_quality_breakdown ?? [] },
-        { label: 'Prompt Improvement', score: sc.prompt_improvement_score, max: 10, reason: sc.prompt_improvement_reason },
-        { label: 'Test Cases', score: reconciledTc, max: 30, reason: tcReasonAdjusted },
-        { label: 'Debug Test Cases', score: sc.debug_score, max: 20, reason: sc.debug_reason },
+        { label: 'Prompt Quality', score: sc.prompt_quality_score, max: pqMax, reason: sc.prompt_quality_reason, breakdown: sc.prompt_quality_breakdown ?? [] },
+        { label: 'Prompt Improvement', score: sc.prompt_improvement_score, max: piMax, reason: sc.prompt_improvement_reason },
+        { label: 'Test Cases', score: reconciledTc, max: tcMax, reason: tcReasonAdjusted },
+        { label: 'Debug Test Cases', score: sc.debug_score, max: dbgMax, reason: sc.debug_reason },
       ],
       token_efficiency_rating: sc.token_efficiency_rating,
       token_efficiency_notes: sc.token_efficiency_notes,

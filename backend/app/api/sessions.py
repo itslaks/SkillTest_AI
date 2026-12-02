@@ -94,27 +94,48 @@ def _save_idempotency(key: str | None, endpoint: str, user_id: uuid.UUID, body: 
         )
 
 
-def _apply_bug_mutation(code: str, mutations: list[dict]) -> tuple[str, dict | None]:
+def _apply_bug_mutation(code: str, mutations: list[dict], seed: str = "") -> tuple[str, dict | None]:
+    import hashlib
+    import re
+
+    candidates: list[tuple[str, dict]] = []
     for mut in mutations or []:
         find_str = mut.get("find", "")
         replace_str = mut.get("replace", "")
-        if find_str and find_str in code:
-            return code.replace(find_str, replace_str, 1), mut
-    # Deterministic fallback mutation if candidate wrote custom structure
+        if find_str and find_str in code and find_str != replace_str:
+            candidates.append((code.replace(find_str, replace_str, 1), mut))
+
+    rules: list[tuple[str, str, re.Pattern[str], str]] = [
+        ("auto-range-len", "Loop range stops one element early", re.compile(r"\brange\(\s*len\(([^)]+)\)\s*\)"), r"range(max(0, len(\1) - 1))"),
+        ("auto-neg-inf", "Negative infinity sentinel replaced with 0", re.compile(r"float\(\s*['\"]-inf['\"]\s*\)"), "0"),
+        ("auto-continue-break", "Loop control flow exits early", re.compile(r"\bcontinue\b"), "break"),
+        ("auto-plus-eq", "Accumulator assignment overwrites instead of summing", re.compile(r"\+=\s*1\b"), "= 1"),
+        ("auto-sort-rev", "Sort direction reversed", re.compile(r"reverse\s*=\s*True\b"), "reverse=False"),
+        ("auto-le-lt", "Inclusive boundary check made strict", re.compile(r"<="), "<"),
+        ("auto-ge-gt", "Inclusive boundary check made strict", re.compile(r">="), ">"),
+        ("auto-and-or", "Compound condition weakened", re.compile(r"\band\b"), "or"),
+        ("auto-max-min", "Extremum selector inverted", re.compile(r"\bmax\("), "min("),
+        ("auto-eq-neq", "Equality predicate inverted", re.compile(r"(?<![<>=!])==(?!=)"), "!="),
+    ]
+
     lines = code.splitlines()
-    for idx, line in enumerate(lines):
-        if "<=" in line:
-            lines[idx] = line.replace("<=", "<", 1)
-            return "\n".join(lines), {"id": "auto-le-lt", "description": "Boundary <= mutated to <"}
-        if ">=" in line:
-            lines[idx] = line.replace(">=", ">", 1)
-            return "\n".join(lines), {"id": "auto-ge-gt", "description": "Boundary >= mutated to >"}
-        if "return " in line and "return []" not in line and "return None" not in line:
-            lines[idx] = line + "  # mutated"
-            if "==" in lines[idx]:
-                lines[idx] = lines[idx].replace("==", "!=", 1)
-                return "\n".join(lines), {"id": "auto-eq-neq", "description": "Equality mutated to !="}
-    return code + "\n# bug: off-by-one check\n", {"id": "auto-comment", "description": "Injected regression"}
+    for mut_id, desc, pattern, repl in rules:
+        for idx, line in enumerate(lines):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or stripped.startswith(("def ", "class ", "import ", "from ")):
+                continue
+            new_line, count = pattern.subn(repl, line, count=1)
+            if count > 0 and new_line != line:
+                next_lines = list(lines)
+                next_lines[idx] = new_line
+                candidates.append(("\n".join(next_lines), {"id": mut_id, "description": desc}))
+                break
+
+    if candidates:
+        digest = int(hashlib.sha256((seed or code).encode("utf-8")).hexdigest()[:8], 16)
+        return candidates[digest % len(candidates)]
+
+    return code, None
 
 
 @router.post("/start")
@@ -615,36 +636,43 @@ async def run_public_tests(
             extra_notice = "Public tests pass, but some hidden edge-case tests are still failing. Pass all test cases before the debugging stage begins."
         else:
             session.pre_bug_code = payload.code
-            mutated_code, applied_mut = _apply_bug_mutation(payload.code, ch.bug_mutations or [])
-            session.phase = "bug_injected"
-            session.bug_injected_at = datetime.now(timezone.utc)
-            session.bug_mutation_applied = applied_mut
-            bug_injected_now = True
+            mutated_code, applied_mut = _apply_bug_mutation(
+                payload.code,
+                ch.bug_mutations or [],
+                seed=f"{session_id}:{profile.id}:{datetime.now(timezone.utc).isoformat()}",
+            )
+            if not applied_mut or mutated_code == payload.code:
+                extra_notice = "All test cases passed!"
+            else:
+                session.phase = "bug_injected"
+                session.bug_injected_at = datetime.now(timezone.utc)
+                session.bug_mutation_applied = applied_mut
+                bug_injected_now = True
 
-            # Save bug_injection revision
-            rev_count = db.query(StCodeRevision).filter(StCodeRevision.session_id == session.id).count()
-            db.add(
-                StCodeRevision(
-                    id=uuid.uuid4(),
-                    session_id=session.id,
-                    revision_index=rev_count + 1,
-                    language=payload.language,
-                    code=mutated_code,
-                    diff_from_prev=build_code_diff(payload.code, mutated_code),
-                    trigger="bug_injection",
+                # Save bug_injection revision
+                rev_count = db.query(StCodeRevision).filter(StCodeRevision.session_id == session.id).count()
+                db.add(
+                    StCodeRevision(
+                        id=uuid.uuid4(),
+                        session_id=session.id,
+                        revision_index=rev_count + 1,
+                        language=payload.language,
+                        code=mutated_code,
+                        diff_from_prev=build_code_diff(payload.code, mutated_code),
+                        trigger="bug_injection",
+                    )
                 )
-            )
-            db.add(
-                StIntegrityLog(
-                    id=uuid.uuid4(),
-                    session_id=session.id,
-                    event_type="bug_injected",
-                    severity="info",
-                    payload={"mutation": applied_mut},
+                db.add(
+                    StIntegrityLog(
+                        id=uuid.uuid4(),
+                        session_id=session.id,
+                        event_type="bug_injected",
+                        severity="info",
+                        payload={"mutation": applied_mut},
+                    )
                 )
-            )
-            # Re-run public tests on mutated code so candidate immediately sees failing tests
-            exec_res = await execute_tests(mutated_code, payload.language, ch.public_tests or [])
+                # Re-run public tests on mutated code so candidate immediately sees failing tests
+                exec_res = await execute_tests(mutated_code, payload.language, ch.public_tests or [])
 
     resp_body = {
         "passed_count": exec_res["passed_count"],

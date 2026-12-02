@@ -1,42 +1,89 @@
-# skilltest
+# SkillTest_AI
 
-AI-assisted coding assessment platform. Candidates solve a problem by prompting an AI assistant inside a monitored workspace. The platform scores how well they prompt, test and debug, then gives reviewers an explainable scorecard.
+AI-assisted coding & MCQ assessment platform. Candidates solve coding challenges by prompting an AI assistant inside a proctored Monaco IDE workspace, unlock a realistic debugging regression once all public and hidden test cases pass, and receive an explainable, interactive scorecard.
 
-Roles: **Candidate**, **Reviewer**, **Admin**. Sign in is by email code only.
+Roles: **Candidate**, **Reviewer**, **Admin**.
 
-## Session flow
+---
 
-1. The admin assigns a test (skillset, date and time, token budget). The candidate gets an email, and a reminder 15 minutes before the start.
-2. Pre-test checks: fullscreen, camera, microphone, face reference. Recording starts.
-3. The candidate prompts the AI. Every turn is charged to the live token meter.
-4. Generated code runs against public tests in the sandbox. The candidate refines it.
-5. On the first full public pass a bug is injected: "A bug has been introduced. Find and fix it."
-6. The candidate debugs and resubmits. Hidden tests run on submit.
-7. Scorecard (40 prompt quality, 10 prompt improvement, 30 test cases, 20 debug) is shown instantly and emailed with a candidate ID.
+## Core Features
+
+1. **Coding Assessment & Sandbox Execution**
+   - Supports Python and JavaScript execution across `docker`, `local`, `judge0`, `piston`, and `wandbox` runners.
+   - Multi-question assignments: admins and reviewers can assign single or multiple coding challenges (plus scheduled open/due windows and proctoring toggles) to candidates in one batch.
+   - **Strict Debugging Gate**: Bug injection only triggers **after 100% of both public and hidden test cases pass**.
+   - **Varied Algorithmic Bug Injection**: Rotates across loop boundaries (`range(len(...))`, index starts), sentinel initializers (`-Infinity`/`float('-inf')`), control flow (`continue`/`break`, boolean predicates), sorting comparators, and boundary comparisons, preferring subtle edge-case failures over trivial wrappers.
+
+2. **Configurable Scoring Criteria (Admin Settings)**
+   - Admins can edit the 100-point scoring weights in real time via **Admin -> Settings** (`PUT /api/skilltest/admin/settings` and FastAPI `PUT /admin/settings`):
+     - **Prompt Quality (%)** (default `40%`)
+     - **Prompt Improvement (%)** (default `10%`)
+     - **Code Quality / Test Cases (%)** (default `30%`)
+     - **Debugging / Bug Fix (%)** (default `20%`)
+   - Passing requires meeting both the configurable **Minimum Pass Score** (minimum `70%`) and the **Test-Case Pass Gate** on both pre-bug and final submitted code.
+
+3. **Bulk Candidate Onboarding (Excel, CSV, TXT, PDF)**
+   - Admins can upload candidate rosters in `.xlsx`, `.xls`, `.csv`, `.txt`, or `.pdf` format from **Admin -> Candidates -> Bulk Upload Candidates**.
+   - Supports live preview & validation before account creation, duplicate handling (`Skip` or `Update existing accounts`), and downloadable Excel/CSV templates.
+
+4. **Quizzes & Interactive Reports**
+   - Full MCQ quiz creation (AI-generated, CSV/Excel/PDF upload, or manual) and candidate quiz player (`/quizzes/[quizId]`).
+   - Interactive candidate scorecard & analytics (`/candidate/reports/[sessionId]`) with Recharts pillar vs. threshold charts and prompt-token progression.
+   - Webcam vision proctoring (`face-detection`, `face-landmarks-detection`, `coco-ssd` `mobilenet_v2` object detection for mobile phones/books) and reviewer media evidence viewer.
+
+---
+
+## Bulk Candidate / Employee Upload Template
+
+Accepted file formats: **Excel (`.xlsx`, `.xls`)**, **CSV (`.csv`)**, **Text (`.txt` — comma, tab, or pipe separated)**, and **PDF (`.pdf` tabular text)**.
+
+Required column headers (case-insensitive):
+
+| s.no | name | mail id | password | phone number |
+| --- | --- | --- | --- | --- |
+| 1 | Aarav Sharma | aarav.sharma@example.com | Pass@1234 | +919876543210 |
+| 2 | Priya Nair | priya.nair@example.com | Pass@5678 | +919812345678 |
+
+**CSV template example (`skilltest-bulk-candidates-template.csv`):**
+
+```csv
+s.no,name,mail id,password,phone number
+1,Aarav Sharma,aarav.sharma@example.com,Pass@1234,+919876543210
+2,Priya Nair,priya.nair@example.com,Pass@5678,+919812345678
+```
+
+**Notes:**
+- `password` must be at least 6 characters.
+- `mail id` must be a valid email address; duplicates in the same file are flagged in the preview.
+- Download pre-formatted `.xlsx` or `.csv` templates directly from the **Bulk Upload Candidates** dialog in **Admin -> Candidates** (or `GET /api/skilltest/admin/candidates/bulk/template?format=xlsx|csv`).
+
+---
 
 ## Stack
 
-Next.js 16 (App Router), React 19, Tailwind 4, TypeScript, Monaco editor, Phosphor icons, Supabase (Postgres, Storage), nodemailer or Resend, recharts, xlsx.
+- **Frontend / Next.js API**: Next.js 16 (App Router), React 19, Tailwind CSS 4, TypeScript, Monaco Editor, Phosphor Icons, Recharts, SheetJS (`xlsx`), `pdf-parse`, Supabase (Postgres, Auth, Storage).
+- **Python Backend (`backend/`)**: FastAPI, SQLAlchemy, Alembic, Pydantic Settings, `openpyxl`, `pypdf`, `bcrypt`.
+
+---
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `app/login`, `register`, `verify`, `onboarding` | Email-code sign in, candidate registration, skillset |
-| `app/candidate` | Dashboard, assigned tests, reports, resume upload |
-| `app/test/[sessionId]` | Pre-test checks and the coding workspace |
-| `app/reviewer` | Assigned candidates, scorecards, AI assessment, exports |
-| `app/admin` | Candidates and tests, reviewers, questions, settings, documents |
-| `app/api/skilltest` | All application APIs |
-| `app/api/cron/coding-test-reminders` | 15 minute reminder sweep |
-| `app/api/health`, `app/api/ready` | Health and readiness |
-| `lib/skilltest` | Tokens, scoring, sandbox, LLM and token engine, proctor report, notifications |
-| `components/skilltest` | Workspace, token meter, proctor monitor, shells |
-| `supabase/migrations` | Database schema, run in name order |
-| `sandbox/Dockerfile` | Isolated runner image for `SANDBOX_MODE=docker` |
-| `scripts/seed-supabase.mjs` | Optional demo data |
+| `app/login`, `register`, `verify`, `onboarding` | Sign in, candidate registration, skillset |
+| `app/candidate` | Dashboard, assigned coding tests & quizzes, interactive reports, resume upload |
+| `app/test/[sessionId]` | Pre-test checks and the coding + AI debugging workspace |
+| `app/quizzes/[quizId]` | Candidate MCQ quiz player & results |
+| `app/reviewer` | Assigned candidates, scorecards, AI assessment, Excel/CSV exports |
+| `app/admin` | Candidates (single & bulk import), challenges, quizzes, reviewers, editable scoring settings |
+| `app/api/skilltest` | Next.js API routes |
+| `backend/` | FastAPI backend service |
+| `lib/skilltest` | Scoring engine, settings store, bulk parser, sandbox, varied bug injection, proctoring |
+| `supabase/migrations` | Database schema SQL migrations, run in filename order |
 
-## Local setup
+---
+
+## Local Setup
 
 ```bash
 npm install
@@ -44,16 +91,22 @@ cp .env.example .env.local   # fill in the values
 npm run dev
 ```
 
-Run every file in `supabase/migrations` in the Supabase SQL editor first. Optional demo data: `npm run seed:skilltest`.
+Run every file in `supabase/migrations` in order in the Supabase SQL editor (including `20261202_skilltest_scoring_settings.sql` for persistent scoring criteria). Optional demo data: `npm run seed:skilltest`.
 
-## Deploy on Vercel
+For the Python FastAPI backend (`backend/`):
 
-See [docs/SKILLTEST_DEPLOY.md](docs/SKILLTEST_DEPLOY.md). In short:
+```bash
+cd backend
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
 
-1. Import the repository in Vercel (framework: Next.js, no build overrides).
-2. Add the variables from `.env.example`. Required: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_APP_URL`, `SKILLTEST_TOKEN_SECRET`, a mail provider, an AI key, `CRON_SECRET`, and `JUDGE0_URL` or `PISTON_URL` (Vercel has no Docker).
-3. `vercel.json` registers a daily reminder sweep. For the 15 minute cadence, add the GitHub secrets `APP_URL` and `CRON_SECRET`; `.github/workflows/coding-test-reminders.yml` then calls the endpoint every 5 minutes.
+---
 
-## Configuration
+## Verification
 
-Every tunable (token thresholds, summarise-after-turns, proctoring limits, idle prompt, hotkey, time limit) is an environment variable. The admin Settings tab shows the live values and a configuration health check.
+```bash
+npm run typecheck
+node --experimental-strip-types --test tests/skilltest-fixes.test.ts tests/scoring-and-integrity.test.ts tests/quiz-performance-analysis.test.ts
+npm run build
+```

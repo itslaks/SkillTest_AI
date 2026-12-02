@@ -3,7 +3,8 @@ import { ok, err, handleError } from '@/lib/skilltest/helpers'
 import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
 import { canAccessSession } from '@/lib/skilltest/access'
-import { evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
+import { evaluateAssessmentPass, parseScoreMax } from '@/lib/skilltest/pure-helpers'
+import { getScoringConfig } from '@/lib/skilltest/settings'
 
 // POST /api/skilltest/reviewer/sessions/[sessionId]/override
 export async function POST(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -18,19 +19,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     if (typeof reason !== 'string' || !reason.trim()) return err('Override reason is mandatory')
     if (!Number.isFinite(Number(new_score))) return err('A numeric score is required')
 
-    const [{ data: sc }, { data: preRun }, { data: postRun }] = await Promise.all([
+    const [{ data: sc }, { data: preRun }, { data: postRun }, weights] = await Promise.all([
       svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle(),
       svc().from('st_test_runs').select('passed_count,total_count').eq('session_id', sessionId).eq('scope', 'hidden_pre_bug').order('created_at', { ascending: false }).limit(1).maybeSingle(),
       svc().from('st_test_runs').select('passed_count,total_count').eq('session_id', sessionId).eq('scope', 'hidden_post_bug').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      getScoringConfig(),
     ])
     if (!sc) return err('Scorecard not found', 404)
 
-    const PASS_THRESHOLD = resolvePassThreshold(process.env.PASS_THRESHOLD)
+    const PASS_THRESHOLD = weights.pass_threshold
     const fieldMap: Record<string, [string, number]> = {
-      prompt_quality: ['prompt_quality_score', 40],
-      prompt_improvement: ['prompt_improvement_score', 10],
-      test_cases: ['test_cases_score', 30],
-      debug: ['debug_score', 20],
+      prompt_quality: ['prompt_quality_score', parseScoreMax(sc.prompt_quality_reason, weights.prompt_quality)],
+      prompt_improvement: ['prompt_improvement_score', parseScoreMax(sc.prompt_improvement_reason, weights.prompt_improvement)],
+      test_cases: ['test_cases_score', parseScoreMax(sc.test_cases_reason, weights.test_cases)],
+      debug: ['debug_score', parseScoreMax(sc.debug_reason, weights.debug)],
     }
     if (!fieldMap[component]) return err('Invalid score component')
 

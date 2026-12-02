@@ -40,6 +40,13 @@ interface AiAssessment {
 }
 
 interface DetailPayload {
+  scoring_weights?: {
+    prompt_quality: number
+    prompt_improvement: number
+    test_cases: number
+    debug: number
+    pass_threshold: number
+  }
   summary: {
     session_id: string
     candidate_name: string
@@ -131,13 +138,6 @@ interface MediaPayload {
   recordings: Array<{ name: string; url: string }>
   evidence: Array<{ id: string; event_type: string; severity: string; created_at: string; url: string }>
 }
-
-const COMPONENTS: Array<{ key: 'prompt_quality' | 'prompt_improvement' | 'test_cases' | 'debug'; label: string; max: number }> = [
-  { key: 'prompt_quality', label: 'Prompt Quality', max: 40 },
-  { key: 'prompt_improvement', label: 'Prompt Improvement', max: 10 },
-  { key: 'test_cases', label: 'Test Cases', max: 30 },
-  { key: 'debug', label: 'Debug', max: 20 },
-]
 
 function fmtDate(value: string | null | undefined): string {
   if (!value) return 'n/a'
@@ -318,6 +318,15 @@ export default function ReviewerSessionDetailPage() {
     [detail],
   )
 
+  const components = useMemo(
+    () => [
+      { key: 'prompt_quality' as const, label: 'Prompt Quality', max: detail?.scoring_weights?.prompt_quality ?? 40 },
+      { key: 'prompt_improvement' as const, label: 'Prompt Improvement', max: detail?.scoring_weights?.prompt_improvement ?? 10 },
+      { key: 'test_cases' as const, label: 'Test Cases', max: detail?.scoring_weights?.test_cases ?? 30 },
+      { key: 'debug' as const, label: 'Debug', max: detail?.scoring_weights?.debug ?? 20 },
+    ],
+    [detail?.scoring_weights],
+  )
   const revision = detail?.revisions[selectedRevision] ?? null
   const isAdmin = profile?.role === 'admin'
 
@@ -458,7 +467,7 @@ export default function ReviewerSessionDetailPage() {
               <section className="space-y-3">
                 <h2 className="text-[15px] font-semibold text-zinc-900">Explainable Scorecard</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {COMPONENTS.map((c) => {
+                  {components.map((c) => {
                     const sc = detail.scorecard as NonNullable<DetailPayload['scorecard']>
                     const score = Number(sc[`${c.key}_score` as const] ?? 0)
                     const reason = String(sc[`${c.key}_reason` as const] ?? '')
@@ -492,7 +501,7 @@ export default function ReviewerSessionDetailPage() {
               )}
               <form onSubmit={handleOverride} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <select value={overrideComp} onChange={(e) => setOverrideComp(e.target.value)} className="st-input">
-                  {COMPONENTS.map((c) => (
+                  {components.map((c) => (
                     <option key={c.key} value={c.key}>{c.label} (max {c.max})</option>
                   ))}
                 </select>

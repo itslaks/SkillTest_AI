@@ -126,7 +126,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
             mutations: (ch.bug_mutations ?? []) as BugMutation[],
             tests: publicTests,
             compareMode,
-            seed: `${sessionId}:${profile.id}`,
+            seed: `${sessionId}:${profile.id}:${Date.now()}`,
             allTestsPassed: true,
           })
         } catch (e) {

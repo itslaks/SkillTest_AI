@@ -1,10 +1,10 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { CheckCircle, PencilSimple, Plus, UserPlus, WarningCircle, X } from '@phosphor-icons/react'
+import { CheckCircle, DownloadSimple, Eye, EyeSlash, PencilSimple, Plus, UploadSimple, UserPlus, WarningCircle, X } from '@phosphor-icons/react'
 import { AdminShell } from '@/components/skilltest/AdminShell'
-import { apiFetch } from '@/lib/skilltest/api'
+import { apiFetch, BACKEND_URL, getAuthToken } from '@/lib/skilltest/api'
 
 interface Candidate {
   id: string
@@ -59,6 +59,29 @@ interface Reviewer {
   last_name: string
   email: string
   active: boolean
+}
+
+interface BulkPreviewRow {
+  row_number: number
+  s_no: string
+  name: string
+  email: string
+  password: string
+  phone: string
+  valid: boolean
+  error: string | null
+  exists?: boolean
+}
+
+interface BulkResultRow {
+  row_number: number
+  s_no: string
+  name: string
+  email: string
+  phone: string
+  status: 'created' | 'updated' | 'skipped' | 'failed'
+  detail: string
+  cid?: string
 }
 
 type Tab = 'candidates' | 'assignments'
@@ -134,6 +157,107 @@ export default function AdminCandidatesPage() {
   const [reviewerId, setReviewerId] = useState('')
   const [reviewBusy, setReviewBusy] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
+
+  // Bulk upload modal
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkFileName, setBulkFileName] = useState<string | null>(null)
+  const [bulkPreview, setBulkPreview] = useState<BulkPreviewRow[]>([])
+  const [bulkResults, setBulkResults] = useState<{
+    total_rows: number
+    created_count: number
+    updated_count: number
+    skipped_count: number
+    failed_count: number
+    results: BulkResultRow[]
+  } | null>(null)
+  const [bulkUpdateExisting, setBulkUpdateExisting] = useState(false)
+  const [bulkShowPasswords, setBulkShowPasswords] = useState(false)
+  const [bulkError, setBulkError] = useState<string | null>(null)
+  const bulkInputRef = useRef<HTMLInputElement | null>(null)
+
+  async function downloadBulkTemplate(format: 'xlsx' | 'csv') {
+    setBulkError(null)
+    try {
+      const token = getAuthToken()
+      const res = await fetch(`${BACKEND_URL}/admin/candidates/bulk/template?format=${format}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      })
+      if (!res.ok) throw new Error('Could not download template.')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `skilltest-bulk-candidates-template.${format}`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setBulkError(err instanceof Error ? err.message : 'Template download failed.')
+    }
+  }
+
+  function openBulkModal() {
+    setBulkFileName(null)
+    setBulkPreview([])
+    setBulkResults(null)
+    setBulkError(null)
+    setBulkUpdateExisting(false)
+    setBulkShowPasswords(false)
+    setBulkOpen(true)
+  }
+
+  async function handleBulkFileSelect(file: File | null) {
+    if (!file) return
+    setBulkError(null)
+    setBulkResults(null)
+    setBulkFileName(file.name)
+    setBulkBusy(true)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      form.append('mode', 'preview')
+      const res = await apiFetch<{ rows: BulkPreviewRow[] }>('/admin/candidates/bulk', {
+        method: 'POST',
+        body: form,
+      })
+      setBulkPreview(res.rows ?? [])
+    } catch (err) {
+      setBulkPreview([])
+      setBulkError(err instanceof Error ? err.message : 'Could not read the uploaded file.')
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  async function confirmBulkImport() {
+    const validRows = bulkPreview.filter((r) => r.valid)
+    if (!validRows.length) {
+      setBulkError('No valid rows to import.')
+      return
+    }
+    setBulkBusy(true)
+    setBulkError(null)
+    try {
+      const res = await apiFetch<{
+        total_rows: number
+        created_count: number
+        updated_count: number
+        skipped_count: number
+        failed_count: number
+        results: BulkResultRow[]
+      }>('/admin/candidates/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ rows: bulkPreview, update_existing: bulkUpdateExisting }),
+      })
+      setBulkResults(res)
+      flash(`Bulk import finished: ${res.created_count} created, ${res.updated_count} updated, ${res.skipped_count} skipped.`)
+      await loadAll()
+    } catch (err) {
+      setBulkError(err instanceof Error ? err.message : 'Bulk import failed.')
+    } finally {
+      setBulkBusy(false)
+    }
+  }
 
   const loadAll = useCallback(async () => {
     setError(null)
@@ -343,12 +467,18 @@ export default function AdminCandidatesPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">Candidates</h1>
-            <p className="text-[13px] text-zinc-600">Edit details, assign tests, track activity, and send submitted tests to reviewers.</p>
+            <p className="text-[13px] text-zinc-600">Bulk onboard candidates, assign coding assessments, track progress, and assign reviewers.</p>
           </div>
-          <button type="button" className="st-btn st-btn-primary px-4" onClick={() => openAssign(selected)} disabled={challenges.length === 0}>
-            <Plus size={14} />
-            <span>{selected.length ? `Assign test (${selected.length})` : 'Assign test'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="st-btn px-4" onClick={openBulkModal}>
+              <UploadSimple size={14} weight="bold" />
+              <span>Bulk Upload Candidates</span>
+            </button>
+            <button type="button" className="st-btn st-btn-primary px-4" onClick={() => openAssign(selected)} disabled={challenges.length === 0}>
+              <Plus size={14} />
+              <span>{selected.length ? `Assign test (${selected.length})` : 'Assign test'}</span>
+            </button>
+          </div>
         </div>
 
         {notice && (
@@ -724,6 +854,237 @@ export default function AdminCandidatesPage() {
             </div>
           </form>
         </Modal>
+      )}
+
+      {bulkOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[1px] px-4" role="dialog" aria-modal="true">
+          <div className="st-floating w-full max-w-[780px] max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-[16px] font-semibold text-zinc-900">Bulk Upload Candidates</h2>
+                <p className="text-[12px] text-zinc-600">
+                  Import candidates from Excel (.xlsx, .xls), CSV, TXT, or PDF files.
+                </p>
+              </div>
+              <button type="button" onClick={() => setBulkOpen(false)} className="st-btn px-2" aria-label="Close">
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="st-tile p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Required Columns</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {['s.no', 'name', 'mail id', 'password', 'phone number'].map((col) => (
+                    <span key={col} className="st-mono text-[11px] px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-800">
+                      {col}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button type="button" className="st-btn px-3 text-[12px]" onClick={() => downloadBulkTemplate('xlsx')}>
+                  <DownloadSimple size={14} /> Excel Template
+                </button>
+                <button type="button" className="st-btn px-3 text-[12px]" onClick={() => downloadBulkTemplate('csv')}>
+                  <DownloadSimple size={14} /> CSV Template
+                </button>
+              </div>
+            </div>
+
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault()
+                void handleBulkFileSelect(e.dataTransfer.files?.[0] ?? null)
+              }}
+              className="border-2 border-dashed border-slate-300 hover:border-[#15803D] rounded-lg p-6 text-center space-y-2 transition-colors bg-slate-50/70"
+            >
+              <UploadSimple size={22} className="mx-auto text-[#15803D]" />
+              <div className="text-[13px] font-medium text-slate-900">
+                {bulkFileName ? `Selected: ${bulkFileName}` : 'Drop Excel, CSV, TXT, or PDF file here'}
+              </div>
+              <p className="text-[12px] text-slate-500">Up to 500 candidates per batch · Passwords must be 6+ characters</p>
+              <div>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => bulkInputRef.current?.click()}
+                  className="st-btn px-4 text-[12px]"
+                >
+                  {bulkBusy ? 'Reading file...' : 'Choose file'}
+                </button>
+                <input
+                  ref={bulkInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv,.txt,.pdf"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null
+                    e.target.value = ''
+                    void handleBulkFileSelect(f)
+                  }}
+                />
+              </div>
+            </div>
+
+            {bulkError && (
+              <div className="flex items-center gap-2 text-[12px] text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+                <WarningCircle size={14} /> <span>{bulkError}</span>
+              </div>
+            )}
+
+            {bulkPreview.length > 0 && !bulkResults && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[12px]">
+                    <span className="px-2.5 py-0.5 rounded-full bg-green-50 border border-green-200 text-green-800 font-medium st-num">
+                      {bulkPreview.filter((r) => r.valid).length} valid
+                    </span>
+                    {bulkPreview.some((r) => !r.valid) && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 font-medium st-num">
+                        {bulkPreview.filter((r) => !r.valid).length} invalid
+                      </span>
+                    )}
+                    {bulkPreview.some((r) => r.exists) && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-medium st-num">
+                        {bulkPreview.filter((r) => r.exists).length} already exist
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setBulkShowPasswords((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[12px] text-slate-600 hover:text-slate-900"
+                    >
+                      {bulkShowPasswords ? <EyeSlash size={14} /> : <Eye size={14} />}
+                      {bulkShowPasswords ? 'Hide passwords' : 'Show passwords'}
+                    </button>
+                    <label className="inline-flex items-center gap-1.5 text-[12px] text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={bulkUpdateExisting}
+                        onChange={(e) => setBulkUpdateExisting(e.target.checked)}
+                        className="accent-[#15803D]"
+                      />
+                      Update existing accounts
+                    </label>
+                  </div>
+                </div>
+
+                <div className="max-h-[260px] overflow-auto border border-slate-200 rounded-lg">
+                  <table className="w-full text-left border-collapse text-[12px]">
+                    <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                      <tr>
+                        <th className="py-2 px-3">S.No</th>
+                        <th className="py-2 px-3">Name</th>
+                        <th className="py-2 px-3">Mail ID</th>
+                        <th className="py-2 px-3">Password</th>
+                        <th className="py-2 px-3">Phone Number</th>
+                        <th className="py-2 px-3">Validation</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bulkPreview.map((r) => (
+                        <tr key={`${r.row_number}-${r.email}`} className="border-b border-slate-100 last:border-0">
+                          <td className="py-2 px-3 st-num text-slate-500">{r.s_no}</td>
+                          <td className="py-2 px-3 font-medium text-slate-900">{r.name || '—'}</td>
+                          <td className="py-2 px-3 st-mono text-slate-700">{r.email || '—'}</td>
+                          <td className="py-2 px-3 st-mono text-slate-600">{bulkShowPasswords ? r.password || '—' : r.password ? '••••••••' : '—'}</td>
+                          <td className="py-2 px-3 st-mono text-slate-600">{r.phone || '—'}</td>
+                          <td className="py-2 px-3">
+                            {!r.valid ? (
+                              <span className="text-red-600 font-medium">{r.error}</span>
+                            ) : r.exists ? (
+                              <span className="text-amber-700">{bulkUpdateExisting ? 'Will update' : 'Existing (skip)'}</span>
+                            ) : (
+                              <span className="text-green-700 font-medium">Ready</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button type="button" className="st-btn px-4" onClick={() => setBulkOpen(false)}>Cancel</button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy || bulkPreview.filter((r) => r.valid).length === 0}
+                    onClick={confirmBulkImport}
+                    className="st-btn st-btn-primary px-4"
+                  >
+                    {bulkBusy ? 'Importing...' : `Import ${bulkPreview.filter((r) => r.valid).length} candidate(s)`}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {bulkResults && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-4 gap-2 text-center">
+                  <div className="st-tile p-2.5">
+                    <div className="st-num text-[18px] font-semibold text-green-700">{bulkResults.created_count}</div>
+                    <div className="text-[11px] text-slate-500">Created</div>
+                  </div>
+                  <div className="st-tile p-2.5">
+                    <div className="st-num text-[18px] font-semibold text-slate-900">{bulkResults.updated_count}</div>
+                    <div className="text-[11px] text-slate-500">Updated</div>
+                  </div>
+                  <div className="st-tile p-2.5">
+                    <div className="st-num text-[18px] font-semibold text-amber-600">{bulkResults.skipped_count}</div>
+                    <div className="text-[11px] text-slate-500">Skipped</div>
+                  </div>
+                  <div className="st-tile p-2.5">
+                    <div className="st-num text-[18px] font-semibold text-red-600">{bulkResults.failed_count}</div>
+                    <div className="text-[11px] text-slate-500">Failed</div>
+                  </div>
+                </div>
+                <div className="max-h-[220px] overflow-auto border border-slate-200 rounded-lg">
+                  <table className="w-full text-left border-collapse text-[12px]">
+                    <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                      <tr>
+                        <th className="py-2 px-3">Name</th>
+                        <th className="py-2 px-3">Mail ID</th>
+                        <th className="py-2 px-3">CID</th>
+                        <th className="py-2 px-3">Status</th>
+                        <th className="py-2 px-3">Detail</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bulkResults.results.map((r) => (
+                        <tr key={`${r.row_number}-${r.email}`} className="border-b border-slate-100 last:border-0">
+                          <td className="py-2 px-3 font-medium text-slate-900">{r.name || '—'}</td>
+                          <td className="py-2 px-3 st-mono text-slate-600">{r.email || '—'}</td>
+                          <td className="py-2 px-3 st-mono text-slate-500">{r.cid || '—'}</td>
+                          <td className="py-2 px-3">
+                            <span
+                              className={`font-semibold uppercase text-[11px] ${
+                                r.status === 'created' || r.status === 'updated'
+                                  ? 'text-green-700'
+                                  : r.status === 'skipped'
+                                    ? 'text-amber-700'
+                                    : 'text-red-600'
+                              }`}
+                            >
+                              {r.status}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-slate-600">{r.detail}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex justify-end">
+                  <button type="button" className="st-btn st-btn-primary px-4" onClick={() => setBulkOpen(false)}>Done</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {reviewFor && (

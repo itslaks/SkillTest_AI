@@ -21,7 +21,7 @@ from app.db.session import get_db
 from app.api.sessions import _check_idempotency, _get_session_for_user, _save_idempotency
 from app.services.email_service import send_email
 from app.services.sandbox import execute_tests
-from app.services.scoring import score_session
+from app.services.scoring import get_scoring_weights, score_session
 
 router = APIRouter(prefix="/sessions", tags=["reports"])
 
@@ -92,6 +92,7 @@ async def submit_session(
         pre_bug_total=pre_res["total_count"],
         post_bug_passed=post_res["passed_count"],
         post_bug_total=post_res["total_count"],
+        weights=get_scoring_weights(db),
     )
 
     now = datetime.now(timezone.utc)
@@ -160,6 +161,7 @@ def get_candidate_report(
     if not sc:
         raise HTTPException(status_code=404, detail="Scorecard not generated yet")
 
+    weights = get_scoring_weights(db)
     # Proctoring summary is intentionally omitted for candidate report (Section 9)
     return {
         "session_id": str(session.id),
@@ -169,30 +171,31 @@ def get_candidate_report(
         "token_budget": session.token_budget,
         "total_score": sc.total_score,
         "passed": sc.passed,
+        "pass_threshold": weights["pass_threshold"],
         "components": [
             {
                 "label": "Prompt Quality",
                 "score": sc.prompt_quality_score,
-                "max": 40,
+                "max": weights["prompt_quality"],
                 "reason": sc.prompt_quality_reason,
                 "breakdown": sc.prompt_quality_breakdown or [],
             },
             {
                 "label": "Prompt Improvement",
                 "score": sc.prompt_improvement_score,
-                "max": 10,
+                "max": weights["prompt_improvement"],
                 "reason": sc.prompt_improvement_reason,
             },
             {
                 "label": "Test Cases",
                 "score": sc.test_cases_score,
-                "max": 30,
+                "max": weights["test_cases"],
                 "reason": sc.test_cases_reason,
             },
             {
                 "label": "Debug Test Cases",
                 "score": sc.debug_score,
-                "max": 20,
+                "max": weights["debug"],
                 "reason": sc.debug_reason,
             },
         ],

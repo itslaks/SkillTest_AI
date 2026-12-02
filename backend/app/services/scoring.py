@@ -4,10 +4,51 @@ import json
 import re
 from typing import Any
 
+from sqlalchemy.orm import Session
+
 from app.core.config import get_settings
-from app.db.models import StChallenge, StPromptTurn, StSession
+from app.db.models import StChallenge, StPromptTurn, StSession, StSetting
 from app.services.llm_provider import get_llm_provider
 from app.services.token_optimizer import jaccard_similarity
+
+DEFAULT_SCORING_WEIGHTS: dict[str, float] = {
+    "prompt_quality": 40.0,
+    "prompt_improvement": 10.0,
+    "test_cases": 30.0,
+    "debug": 20.0,
+    "pass_threshold": 70.0,
+    "min_test_pass_ratio": 0.6,
+}
+
+
+def get_scoring_weights(db: Session | None = None) -> dict[str, float]:
+    s = get_settings()
+    weights: dict[str, float] = {
+        "prompt_quality": float(s.PROMPT_QUALITY_WEIGHT),
+        "prompt_improvement": float(s.PROMPT_IMPROVEMENT_WEIGHT),
+        "test_cases": float(s.TEST_CASES_WEIGHT),
+        "debug": float(s.DEBUG_WEIGHT),
+        "pass_threshold": float(max(70, s.PASS_THRESHOLD)),
+        "min_test_pass_ratio": float(s.MIN_TEST_PASS_RATIO),
+    }
+    if db is not None:
+        try:
+            row = db.query(StSetting).filter(StSetting.key == "scoring_config").first()
+            if row and isinstance(row.value, dict):
+                pq = float(row.value.get("prompt_quality", weights["prompt_quality"]))
+                pi = float(row.value.get("prompt_improvement", weights["prompt_improvement"]))
+                tc = float(row.value.get("test_cases", weights["test_cases"]))
+                dbg = float(row.value.get("debug", weights["debug"]))
+                if abs((pq + pi + tc + dbg) - 100.0) <= 0.05:
+                    weights["prompt_quality"] = round(pq, 1)
+                    weights["prompt_improvement"] = round(pi, 1)
+                    weights["test_cases"] = round(tc, 1)
+                    weights["debug"] = round(dbg, 1)
+                weights["pass_threshold"] = round(max(70.0, min(100.0, float(row.value.get("pass_threshold", weights["pass_threshold"])))), 1)
+                weights["min_test_pass_ratio"] = round(max(0.1, min(1.0, float(row.value.get("min_test_pass_ratio", weights["min_test_pass_ratio"])))), 2)
+        except Exception:
+            pass
+    return weights
 
 CRITERIA_LIST = [
     "clarity of instructions",
@@ -110,34 +151,49 @@ async def score_session(
     pre_bug_total: int,
     post_bug_passed: int,
     post_bug_total: int,
+    weights: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     settings = get_settings()
+    w = weights or get_scoring_weights(None)
+    pq_weight = float(w.get("prompt_quality", 40.0))
+    pi_weight = float(w.get("prompt_improvement", 10.0))
+    tc_weight = float(w.get("test_cases", 30.0))
+    dbg_weight = float(w.get("debug", 20.0))
 
-    # 4.1 Prompt Quality (40)
-    pq_score, pq_breakdown, pq_deductions = _heuristic_prompt_quality(turns, challenge)
-    pq_reason = f"Score {pq_score}/40. Reason: " + (
+    # 4.1 Prompt Quality (scaled to pq_weight)
+    pq_raw, pq_breakdown_raw, pq_deductions = _heuristic_prompt_quality(turns, challenge)
+    pq_scale = pq_weight / 40.0
+    pq_score = round(min(pq_weight, max(0.0, pq_raw * pq_scale)), 1)
+    pq_breakdown = [
+        {"criterion": b["criterion"], "score": round(b["score"] * pq_scale, 1), "max": round(b["max"] * pq_scale, 1)}
+        for b in pq_breakdown_raw
+    ]
+    pq_reason = f"Score {pq_score}/{pq_weight}. Reason: " + (
         "; ".join(pq_deductions) if pq_deductions else "Strong clarity, constraints, I/O expectations, and technical precision."
     )
 
-    # 4.2 Prompt Improvement (10)
-    pi_score, pi_reason = _score_prompt_improvement(turns)
+    # 4.2 Prompt Improvement (scaled to pi_weight)
+    pi_raw, pi_reason_raw = _score_prompt_improvement(turns)
+    pi_score = round(min(pi_weight, max(0.0, pi_raw * (pi_weight / 10.0))), 1)
+    pi_body = re.sub(r"^Score\s+[\d.]+/10\.\s*Reason:\s*", "", pi_reason_raw, flags=re.I)
+    pi_reason = f"Score {pi_score}/{pi_weight}. Reason: {pi_body}"
 
-    # 4.3 Test Cases (30)
+    # 4.3 Test Cases / Code Quality (scaled to tc_weight)
     pre_ratio = (pre_bug_passed / pre_bug_total) if pre_bug_total > 0 else 0.0
     post_ratio = (post_bug_passed / post_bug_total) if post_bug_total > 0 else pre_ratio
     tc_ratio = min(pre_ratio, post_ratio) if post_bug_total > 0 else pre_ratio
-    tc_score = round(tc_ratio * 30.0, 1)
+    tc_score = round(tc_ratio * tc_weight, 1)
     final_passed = post_bug_passed if post_bug_total > 0 else pre_bug_passed
     final_total = post_bug_total if post_bug_total > 0 else pre_bug_total
     tc_missed = max(0, final_total - final_passed)
     tc_reason = (
-        f"Score {tc_score}/30. Reason: Passed {final_passed}/{final_total} public+hidden tests on final submitted solution."
-        + (f" Failed {tc_missed} test case(s) (-{round(30.0 - tc_score, 1)})." if tc_missed > 0 else " Full edge-case coverage.")
+        f"Score {tc_score}/{tc_weight}. Reason: Passed {final_passed}/{final_total} public+hidden tests on final submitted solution."
+        + (f" Failed {tc_missed} test case(s) (-{round(tc_weight - tc_score, 1)})." if tc_missed > 0 else " Full edge-case coverage.")
     )
 
-    # 4.4 Debug Test Cases (20)
+    # 4.4 Debug Test Cases (scaled to dbg_weight)
     dbg_ratio = (post_bug_passed / post_bug_total) if post_bug_total > 0 else 0.0
-    dbg_score = round(dbg_ratio * 20.0, 1) if session.bug_injected_at else 0.0
+    dbg_score = round(dbg_ratio * dbg_weight, 1) if session.bug_injected_at else 0.0
     debug_tokens = sum(
         t.total_tokens
         for t in turns
@@ -147,19 +203,21 @@ async def score_session(
     dbg_notes = (
         [f"Passed {post_bug_passed}/{post_bug_total} tests after bug injection"]
         if session.bug_injected_at
-        else ["The debugging stage was never reached because not all test cases passed, so no bug was introduced (-20.0)"]
+        else [f"The debugging stage was never reached because not all test cases passed, so no bug was introduced (-{dbg_weight})"]
     )
-    if session.bug_injected_at and debug_pct > settings.DEBUG_TOKEN_PENALTY_PERCENT:
-        dbg_score = max(0.0, round(dbg_score - 2.0, 1))
+    if session.bug_injected_at and debug_pct > settings.DEBUG_TOKEN_PENALTY_PERCENT and dbg_weight > 0:
+        penalty_pts = round(max(0.5, dbg_weight * 0.1), 1)
+        dbg_score = max(0.0, round(dbg_score - penalty_pts, 1))
         dbg_notes.append(
-            f"Debug tokens ({debug_tokens}, {debug_pct:.0f}% of budget) exceeded {settings.DEBUG_TOKEN_PENALTY_PERCENT}% (-2.0)"
+            f"Debug tokens ({debug_tokens}, {debug_pct:.0f}% of budget) exceeded {settings.DEBUG_TOKEN_PENALTY_PERCENT}% (-{penalty_pts})"
         )
-    dbg_reason = f"Score {dbg_score}/20. Reason: " + "; ".join(dbg_notes) + "."
+    dbg_reason = f"Score {dbg_score}/{dbg_weight}. Reason: " + "; ".join(dbg_notes) + "."
 
     total_score = round(pq_score + pi_score + tc_score + dbg_score, 1)
-    min_threshold = max(70, settings.PASS_THRESHOLD)
-    pre_ok = pre_bug_total > 0 and pre_ratio >= 0.6 and (pre_bug_total == 1 or pre_bug_passed > 1)
-    post_ok = True if post_bug_total <= 0 else (post_ratio >= 0.6 and (post_bug_total == 1 or post_bug_passed > 1))
+    min_threshold = max(70.0, float(w.get("pass_threshold", settings.PASS_THRESHOLD)))
+    min_ratio = float(w.get("min_test_pass_ratio", 0.6))
+    pre_ok = pre_bug_total > 0 and pre_ratio >= min_ratio and (pre_bug_total == 1 or pre_bug_passed > 1)
+    post_ok = True if post_bug_total <= 0 else (post_ratio >= min_ratio and (post_bug_total == 1 or post_bug_passed > 1))
     passed = total_score >= min_threshold and pre_ok and post_ok
 
     # 4.5 Token Efficiency (informational)
@@ -195,7 +253,7 @@ async def score_session(
             judge_prompt = (
                 f"Challenge: {challenge.title}\n"
                 f"Candidate turns: {json.dumps([{'turn': t.turn_index, 'prompt': t.user_prompt, 'tokens': t.total_tokens, 'warning': t.warning_reason} for t in turns])}\n"
-                f"Scores: PQ={pq_score}/40, PI={pi_score}/10, TC={tc_score}/30, Debug={dbg_score}/20.\n"
+                f"Scores: PQ={pq_score}/{pq_weight}, PI={pi_score}/{pi_weight}, TC={tc_score}/{tc_weight}, Debug={dbg_score}/{dbg_weight}.\n"
                 "Return JSON only with keys: 'ai_tips' (list of 3 short personalized tips referencing their actual prompts) "
                 "and 'what_went_well' (list of 2 specifics) and 'areas_of_improvement' (list of 2 specifics)."
             )

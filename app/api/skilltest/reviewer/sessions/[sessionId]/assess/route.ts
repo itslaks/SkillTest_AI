@@ -4,6 +4,8 @@ import { requireAuth } from '@/lib/skilltest/auth'
 import { svc } from '@/lib/skilltest/db'
 import { canAccessSession } from '@/lib/skilltest/access'
 import { callLLM, jaccardSimilarity } from '@/lib/skilltest/llm'
+import { parseScoreMax } from '@/lib/skilltest/pure-helpers'
+import { getScoringConfig } from '@/lib/skilltest/settings'
 
 export const maxDuration = 60
 
@@ -89,6 +91,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       }
     }
 
+    const weights = await getScoringConfig()
     const finalCode = clip(s.final_code ?? revs[revs.length - 1]?.code ?? '', 3500)
     const journey = {
       challenge: { title: ch?.title, difficulty: ch?.difficulty, statement: clip(ch?.statement, 800) },
@@ -108,10 +111,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       proctoring_events: eventCounts,
       scorecard: sc
         ? {
-            prompt_quality: `${sc.prompt_quality_score}/40`,
-            prompt_improvement: `${sc.prompt_improvement_score}/10`,
-            test_cases: `${sc.test_cases_score}/30`,
-            debug: `${sc.debug_score}/20`,
+            prompt_quality: `${sc.prompt_quality_score}/${parseScoreMax(sc.prompt_quality_reason, weights.prompt_quality)}`,
+            prompt_improvement: `${sc.prompt_improvement_score}/${parseScoreMax(sc.prompt_improvement_reason, weights.prompt_improvement)}`,
+            test_cases: `${sc.test_cases_score}/${parseScoreMax(sc.test_cases_reason, weights.test_cases)}`,
+            debug: `${sc.debug_score}/${parseScoreMax(sc.debug_reason, weights.debug)}`,
             total: `${sc.total_score}/100`,
             passed: sc.passed,
             efficiency: sc.token_efficiency_rating,

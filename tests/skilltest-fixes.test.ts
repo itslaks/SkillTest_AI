@@ -8,8 +8,16 @@ import {
   evaluateAssessmentPass,
   MIN_PASS_THRESHOLD,
   normalizeQuestions,
+  normalizeScoringWeights,
   resolvePassThreshold,
+  validateScoringWeightsInput,
 } from '../lib/skilltest/pure-helpers.ts'
+import {
+  buildBulkTemplateCsv,
+  buildBulkTemplateXlsx,
+  parseBulkCandidateBuffer,
+  parsePlainTextCandidates,
+} from '../lib/skilltest/bulk-candidates.ts'
 
 const root = process.cwd()
 
@@ -183,4 +191,59 @@ test('test-case score and report reflect final submitted test failures (never st
   const reportApi = fs.readFileSync(path.join(root, 'app/api/skilltest/sessions/[sessionId]/report/route.ts'), 'utf8')
   assert.match(reportApi, /const finalRun = postRun \?\? preRun/)
   assert.match(reportApi, /test_cases_passed:\s*finalRun\?\.passed_count/)
+})
+
+test('editable scoring criteria weights validate sum=100%, scale scores, and enforce >=70 threshold', () => {
+  const badSum = validateScoringWeightsInput({ prompt_quality: 40, prompt_improvement: 20, test_cases: 30, debug: 20, pass_threshold: 70 })
+  assert.equal(badSum.ok, false)
+
+  const lowThresh = validateScoringWeightsInput({ prompt_quality: 30, prompt_improvement: 10, test_cases: 40, debug: 20, pass_threshold: 65 })
+  assert.equal(lowThresh.ok, false)
+
+  const valid = validateScoringWeightsInput({ prompt_quality: 30, prompt_improvement: 10, test_cases: 40, debug: 20, pass_threshold: 75 })
+  assert.equal(valid.ok, true)
+  if (valid.ok) {
+    assert.equal(valid.weights.test_cases, 40)
+    assert.equal(valid.weights.pass_threshold, 75)
+  }
+
+  assert.equal(normalizeScoringWeights({ prompt_quality: 10, prompt_improvement: 10, test_cases: 10, debug: 10 }).prompt_quality, 40)
+  assert.equal(effectiveTestCasesScore({ preBugPassed: 4, preBugTotal: 4, postBugPassed: 2, postBugTotal: 4, maxPoints: 40 }), 20)
+})
+
+test('bulk candidate parser handles CSV, Excel, TXT/PDF lines with s.no, name, mail id, password, phone number', async () => {
+  const csv = buildBulkTemplateCsv()
+  assert.match(csv, /s\.no,name,mail id,password,phone number/)
+  const fromCsv = await parseBulkCandidateBuffer(Buffer.from(csv, 'utf-8'), 'candidates.csv')
+  assert.equal(fromCsv.length, 2)
+  assert.equal(fromCsv[0].valid, true)
+  assert.equal(fromCsv[0].email, 'aarav.sharma@example.com')
+
+  const xlsxBuf = buildBulkTemplateXlsx()
+  const fromXlsx = await parseBulkCandidateBuffer(xlsxBuf, 'candidates.xlsx')
+  assert.equal(fromXlsx.length, 2)
+  assert.equal(fromXlsx[1].first_name, 'Priya')
+  assert.equal(fromXlsx[1].valid, true)
+
+  const txtRows = parsePlainTextCandidates(
+    's.no | name | mail id | password | phone number\n1 | Rohan Verma | rohan@example.com | Secret123 | +919988776655\n2 | Bad User | bad-email | 123 | abc',
+  )
+  assert.equal(txtRows.length, 2)
+  assert.equal(txtRows[0].valid, true)
+  assert.equal(txtRows[1].valid, false)
+})
+
+test('varied bug injection includes deep algorithmic categories and prioritizes subtle edge-case bugs', () => {
+  const bugInj = fs.readFileSync(path.join(root, 'lib/skilltest/bug-injection.ts'), 'utf8')
+  const pySessions = fs.readFileSync(path.join(root, 'backend/app/api/sessions.py'), 'utf8')
+  assert.match(bugInj, /category:\s*'loop_bounds'/)
+  assert.match(bugInj, /category:\s*'init_sentinel'/)
+  assert.match(bugInj, /subtleEdgeBug/)
+  assert.equal(pySessions.includes('# bug: off-by-one check'), false)
+})
+
+test('README documents bulk upload template and configurable scoring features', () => {
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8')
+  assert.match(readme, /s\.no,name,mail id,password,phone number/)
+  assert.match(readme, /Scoring Calculation Criteria|Configurable Scoring Criteria/)
 })

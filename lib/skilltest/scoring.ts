@@ -1,10 +1,17 @@
 /**
  * lib/skilltest/scoring.ts
- * Explainable scorecard: 40 prompt quality, 10 prompt improvement, 30 test cases, 20 debug.
+ * Explainable scorecard with configurable weights (default: 40 prompt quality,
+ * 10 prompt improvement, 30 test cases / code quality, 20 debug).
  */
 import { callLLM, jaccardSimilarity, countTokens } from './llm'
 import type { StPromptTurnLite } from './llm'
-import { effectiveTestCasesRatio, effectiveTestCasesScore, evaluateAssessmentPass, resolvePassThreshold } from './pure-helpers'
+import {
+  effectiveTestCasesRatio,
+  effectiveTestCasesScore,
+  evaluateAssessmentPass,
+  type ScoringWeights,
+} from './pure-helpers'
+import { getScoringConfig } from './settings'
 
 const CRITERIA_LIST = [
   'clarity of instructions',
@@ -120,36 +127,56 @@ export interface ScoreSessionParams {
   postBugTotal: number
   /** True when the bug could not be injected (infrastructure); the debug stage is then scored on the final code. */
   bugInjectionSkipped?: boolean
+  /** Optional explicit weights override (defaults to active admin scoring settings). */
+  weights?: ScoringWeights
 }
 
 export async function scoreSession(params: ScoreSessionParams) {
   const { challengeTitle, challengeStatement, turns, tokensUsed, tokenBudget, bugInjectedAt, preBugPassed, preBugTotal, postBugPassed, postBugTotal } = params
+  void challengeStatement
 
+  const weights = params.weights ?? (await getScoringConfig())
   const DEBUG_TOKEN_PENALTY_PERCENT = Number(process.env.DEBUG_TOKEN_PENALTY_PERCENT ?? 30)
-  const PASS_THRESHOLD = resolvePassThreshold(process.env.PASS_THRESHOLD)
-  const MIN_TEST_PASS_RATIO = Number(process.env.MIN_TEST_PASS_RATIO ?? 0.6)
+  const PASS_THRESHOLD = weights.pass_threshold
+  const MIN_TEST_PASS_RATIO = weights.min_test_pass_ratio
 
-  // 4.1 Prompt Quality (40)
-  const { score: pqScore, breakdown: pqBreakdown, deductions: pqDeductions } = heuristicPromptQuality(turns, challengeTitle)
-  const pqReason = `Score ${pqScore}/40. Reason: ${pqDeductions.length ? pqDeductions.join('; ') : 'Strong clarity, constraints, I/O expectations, and technical precision.'}`
+  const pqWeight = weights.prompt_quality
+  const piWeight = weights.prompt_improvement
+  const tcWeight = weights.test_cases
+  const dbgWeight = weights.debug
 
-  // 4.2 Prompt Improvement (10)
-  const { score: piScore, reason: piReason } = scorePromptImprovement(turns)
+  // 4.1 Prompt Quality (scaled from base 40 to pqWeight)
+  const pqBase = heuristicPromptQuality(turns, challengeTitle)
+  const pqScale = pqWeight / 40
+  const pqScore = Math.round(Math.min(pqWeight, Math.max(0, pqBase.score * pqScale)) * 10) / 10
+  const pqBreakdown = pqBase.breakdown.map((b) => ({
+    criterion: b.criterion,
+    score: Math.round(b.score * pqScale * 10) / 10,
+    max: Math.round(b.max * pqScale * 10) / 10,
+  }))
+  const pqReason = `Score ${pqScore}/${pqWeight}. Reason: ${pqBase.deductions.length ? pqBase.deductions.join('; ') : 'Strong clarity, constraints, I/O expectations, and technical precision.'}`
 
-  // 4.3 Test Cases (30) — reflects final submitted code pass rate so failed submissions never score 30/30
+  // 4.2 Prompt Improvement (scaled from base 10 to piWeight)
+  const piBase = scorePromptImprovement(turns)
+  const piScale = piWeight / 10
+  const piScore = Math.round(Math.min(piWeight, Math.max(0, piBase.score * piScale)) * 10) / 10
+  const piReasonBody = piBase.reason.replace(/^Score\s+[\d.]+\/10\.\s*Reason:\s*/i, '')
+  const piReason = `Score ${piScore}/${piWeight}. Reason: ${piReasonBody}`
+
+  // 4.3 Test Cases / Code Quality (scaled to tcWeight) — reflects final submitted code pass rate
   const tcRatio = effectiveTestCasesRatio({ preBugPassed, preBugTotal, postBugPassed, postBugTotal })
-  const tcScore = effectiveTestCasesScore({ preBugPassed, preBugTotal, postBugPassed, postBugTotal })
+  const tcScore = effectiveTestCasesScore({ preBugPassed, preBugTotal, postBugPassed, postBugTotal, maxPoints: tcWeight })
   const finalPassed = postBugTotal > 0 ? postBugPassed : preBugPassed
   const finalTotal = postBugTotal > 0 ? postBugTotal : preBugTotal
   const tcMissed = Math.max(0, finalTotal - finalPassed)
-  const tcReason = `Score ${tcScore}/30. Reason: Passed ${finalPassed}/${finalTotal} public+hidden tests on final submitted solution` +
+  const tcReason = `Score ${tcScore}/${tcWeight}. Reason: Passed ${finalPassed}/${finalTotal} public+hidden tests on final submitted solution` +
     (bugInjectedAt && preBugTotal > 0 ? ` (pre-bug: ${preBugPassed}/${preBugTotal}).` : '.') +
-    (tcMissed > 0 ? ` Failed ${tcMissed} test case(s) (-${Math.round((30 - tcScore) * 10) / 10}).` : ' Full edge-case coverage.')
+    (tcMissed > 0 ? ` Failed ${tcMissed} test case(s) (-${Math.round((tcWeight - tcScore) * 10) / 10}).` : ' Full edge-case coverage.')
 
-  // 4.4 Debug (20)
+  // 4.4 Debug (scaled to dbgWeight)
   const dbgRatio = postBugTotal > 0 ? postBugPassed / postBugTotal : 0
   const debugStageReached = Boolean(bugInjectedAt) || Boolean(params.bugInjectionSkipped)
-  let dbgScore = debugStageReached ? Math.round(dbgRatio * 20 * 10) / 10 : 0
+  let dbgScore = debugStageReached ? Math.round(dbgRatio * dbgWeight * 10) / 10 : 0
   let debugTokens = 0
   if (bugInjectedAt) {
     const bugTs = new Date(bugInjectedAt).getTime()
@@ -160,13 +187,15 @@ export async function scoreSession(params: ScoreSessionParams) {
   const debugPct = tokenBudget > 0 ? (debugTokens / tokenBudget) * 100 : 0
   const dbgNotes = debugStageReached
     ? [`Passed ${postBugPassed}/${postBugTotal} tests after bug injection`]
-    : ['The debugging stage was never reached because not all test cases passed, so no bug was introduced (-20.0)']
-  if (debugStageReached && debugPct > DEBUG_TOKEN_PENALTY_PERCENT) {
-    dbgScore = Math.max(0, Math.round((dbgScore - 2) * 10) / 10)
-    dbgNotes.push(`Debug tokens (${debugTokens}) exceeded ${DEBUG_TOKEN_PENALTY_PERCENT}% of budget (-2.0)`)
+    : [`The debugging stage was never reached because not all test cases passed, so no bug was introduced (-${dbgWeight})`]
+  if (debugStageReached && debugPct > DEBUG_TOKEN_PENALTY_PERCENT && dbgWeight > 0) {
+    const tokenPenalty = Math.round(Math.max(0.5, dbgWeight * 0.1) * 10) / 10
+    dbgScore = Math.max(0, Math.round((dbgScore - tokenPenalty) * 10) / 10)
+    dbgNotes.push(`Debug tokens (${debugTokens}) exceeded ${DEBUG_TOKEN_PENALTY_PERCENT}% of budget (-${tokenPenalty})`)
   }
-  const dbgReason = `Score ${dbgScore}/20. Reason: ${dbgNotes.join('; ')}.`
+  const dbgReason = `Score ${dbgScore}/${dbgWeight}. Reason: ${dbgNotes.join('; ')}.`
 
+  const pqDeductions = pqBase.deductions
   const totalScore = Math.round((pqScore + piScore + tcScore + dbgScore) * 10) / 10
   // Require overall score threshold and test coverage on BOTH pre-bug and final submitted code
   const passed = evaluateAssessmentPass({
@@ -215,7 +244,7 @@ export async function scoreSession(params: ScoreSessionParams) {
     const judgePrompt =
       `Challenge: ${challengeTitle}\n` +
       `Candidate turns: ${JSON.stringify(turns.map((t) => ({ turn: t.turn_index, prompt: t.user_prompt.slice(0, 150), tokens: t.total_tokens, warning: t.warning_reason })))}\n` +
-      `Scores: PQ=${pqScore}/40, PI=${piScore}/10, TC=${tcScore}/30, Debug=${dbgScore}/20.\n` +
+      `Scores: PQ=${pqScore}/${pqWeight}, PI=${piScore}/${piWeight}, TC=${tcScore}/${tcWeight}, Debug=${dbgScore}/${dbgWeight}.\n` +
       "Return JSON only with keys: 'ai_tips' (list of 3 short personalized tips referencing their actual prompts) and 'what_went_well' (list of 2 specifics) and 'areas_of_improvement' (list of 2 specifics)."
 
     const res = await Promise.race([

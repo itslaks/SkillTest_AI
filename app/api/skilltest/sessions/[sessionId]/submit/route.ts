@@ -6,6 +6,7 @@ import type { TestCase } from '@/lib/skilltest/db'
 import { executeTests, compareModeFor, normalizeLanguage, SandboxUnavailableError } from '@/lib/skilltest/sandbox'
 import type { ExecuteResult } from '@/lib/skilltest/sandbox'
 import { scoreSession } from '@/lib/skilltest/scoring'
+import { getScoringConfig } from '@/lib/skilltest/settings'
 import { sendCandidateReportEmail, sendMalpracticeAlert } from '@/lib/skilltest/notifications'
 import { alertRecipientsFor, summarizeIntegrity } from '@/lib/skilltest/proctor-report'
 import { cidFor } from '@/lib/skilltest/db-compat'
@@ -84,9 +85,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       throw e
     }
 
-    const [{ data: turnsData }, { data: skipLogs }] = await Promise.all([
+    const [{ data: turnsData }, { data: skipLogs }, scoringWeights] = await Promise.all([
       svc().from('st_prompt_turns').select('*').eq('session_id', sessionId).order('turn_index', { ascending: true }),
       svc().from('st_integrity_logs').select('id').eq('session_id', sessionId).eq('event_type', 'bug_injection_skipped').limit(1),
+      getScoringConfig(),
     ])
 
     const turns: StPromptTurnLite[] = (turnsData ?? []).map((t: Record<string, unknown>) => ({
@@ -108,6 +110,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
       postBugPassed: postRes.passed_count,
       postBugTotal: postRes.total_count,
       bugInjectionSkipped: Boolean(skipLogs?.length),
+      weights: scoringWeights,
     })
 
     const now = new Date().toISOString()
@@ -158,10 +161,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
             totalScore: scored.total_score,
             passed: scored.passed,
             lines: [
-              { label: 'Prompt Quality', score: scored.prompt_quality_score, max: 40, reason: stripScorePrefix(scored.prompt_quality_reason) },
-              { label: 'Prompt Improvement', score: scored.prompt_improvement_score, max: 10, reason: stripScorePrefix(scored.prompt_improvement_reason) },
-              { label: 'Test Cases', score: scored.test_cases_score, max: 30, reason: stripScorePrefix(scored.test_cases_reason) },
-              { label: 'Debug', score: scored.debug_score, max: 20, reason: stripScorePrefix(scored.debug_reason) },
+              { label: 'Prompt Quality', score: scored.prompt_quality_score, max: scoringWeights.prompt_quality, reason: stripScorePrefix(scored.prompt_quality_reason) },
+              { label: 'Prompt Improvement', score: scored.prompt_improvement_score, max: scoringWeights.prompt_improvement, reason: stripScorePrefix(scored.prompt_improvement_reason) },
+              { label: 'Test Cases', score: scored.test_cases_score, max: scoringWeights.test_cases, reason: stripScorePrefix(scored.test_cases_reason) },
+              { label: 'Debug', score: scored.debug_score, max: scoringWeights.debug, reason: stripScorePrefix(scored.debug_reason) },
             ],
             tokenEfficiency: scored.token_efficiency_rating,
             tokenNotes: scored.token_efficiency_notes,

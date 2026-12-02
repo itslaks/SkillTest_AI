@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import csv
 import io
+import re
 import uuid
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+import bcrypt
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
@@ -20,10 +23,12 @@ from app.db.models import (
     StPromptTurn,
     StScorecard,
     StSession,
+    StSetting,
 )
 from app.db.seed import RUBRIC_DEFAULT
 from app.db.session import get_db
 from app.services.email_service import send_email
+from app.services.scoring import get_scoring_weights
 
 router = APIRouter(tags=["portals"])
 
@@ -300,11 +305,12 @@ def override_component_score(
     if not sc:
         raise HTTPException(status_code=404, detail="Scorecard not found")
 
+    weights = get_scoring_weights(db)
     field_map = {
-        "prompt_quality": ("prompt_quality_score", 40.0),
-        "prompt_improvement": ("prompt_improvement_score", 10.0),
-        "test_cases": ("test_cases_score", 30.0),
-        "debug": ("debug_score", 20.0),
+        "prompt_quality": ("prompt_quality_score", weights["prompt_quality"]),
+        "prompt_improvement": ("prompt_improvement_score", weights["prompt_improvement"]),
+        "test_cases": ("test_cases_score", weights["test_cases"]),
+        "debug": ("debug_score", weights["debug"]),
     }
     if payload.component not in field_map:
         raise HTTPException(status_code=400, detail="Invalid score component")
@@ -330,7 +336,7 @@ def override_component_score(
         sc.prompt_quality_score + sc.prompt_improvement_score + sc.test_cases_score + sc.debug_score,
         1,
     )
-    sc.passed = sc.total_score >= get_settings().PASS_THRESHOLD
+    sc.passed = sc.total_score >= max(70.0, weights["pass_threshold"])
     db.commit()
     return {"total_score": sc.total_score, "passed": sc.passed, "overrides": sc.overrides}
 
@@ -564,10 +570,218 @@ def assign_challenge(
     return {"assigned_count": created}
 
 
-@router.get("/admin/settings")
-def get_safe_settings(_: StProfile = Depends(require_role("admin"))):
-    s = get_settings()
+class UpdateScoringSettingsRequest(BaseModel):
+    prompt_quality: float = 40.0
+    prompt_improvement: float = 10.0
+    test_cases: float = 30.0
+    debug: float = 20.0
+    pass_threshold: float = 70.0
+    min_test_pass_ratio: float = 0.6
+
+
+def _normalize_bulk_header(raw: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9]", "", raw.strip().lower())
+    if cleaned in {"sno", "slno", "serialno", "serialnumber", "srno", "no", "id", "snumber"}:
+        return "s_no"
+    if cleaned in {"name", "fullname", "candidatename", "employeename", "studentname"}:
+        return "name"
+    if cleaned in {"mailid", "email", "emailid", "mail", "emailaddress", "mailaddress"}:
+        return "email"
+    if cleaned in {"password", "pass", "pwd", "passcode"}:
+        return "password"
+    if cleaned in {"phonenumber", "phone", "phoneno", "mobile", "mobilenumber", "contact", "contactnumber"}:
+        return "phone"
+    return cleaned
+
+
+def _parse_bulk_candidate_bytes(raw: bytes, filename: str) -> list[dict]:
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    parsed: list[dict] = []
+
+    def add_mapped(row_idx: int, obj: dict):
+        name = str(obj.get("name", "")).strip()
+        email = str(obj.get("email", "")).strip().lower()
+        password = str(obj.get("password", "")).strip()
+        phone = str(obj.get("phone", "")).strip()
+        s_no = str(obj.get("s_no", row_idx)).strip()
+        if not any([name, email, password, phone]):
+            return
+        parsed.append({"row_number": row_idx, "s_no": s_no, "name": name, "email": email, "password": password, "phone": phone})
+
+    if ext in {"xlsx", "xls"}:
+        wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        ws = wb.active
+        all_rows = list(ws.iter_rows(values_only=True))
+        if all_rows:
+            headers = [_normalize_bulk_header(str(c or "")) for c in all_rows[0]]
+            for idx, r in enumerate(all_rows[1:], start=1):
+                obj = {headers[i]: ("" if i >= len(r) or r[i] is None else str(r[i])) for i in range(len(headers))}
+                add_mapped(idx, obj)
+        return parsed
+
+    if ext == "pdf":
+        text = ""
+        try:
+            from pypdf import PdfReader
+            reader = PdfReader(io.BytesIO(raw))
+            text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        except Exception:
+            text = raw.decode("utf-8", errors="ignore")
+    else:
+        text = raw.decode("utf-8", errors="ignore")
+
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    headers_detected: list[str] | None = None
+    email_re = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+    for line in lines:
+        delim = "\t" if "\t" in line else "|" if "|" in line else ";" if ";" in line else "," if "," in line else None
+        cells = next(csv.reader([line], delimiter=delim)) if delim else re.split(r"\s{2,}", line)
+        cells = [c.strip() for c in cells]
+        norm_cells = [_normalize_bulk_header(c) for c in cells]
+        if len(cells) >= 3 and "email" in norm_cells and ("name" in norm_cells or "password" in norm_cells):
+            headers_detected = norm_cells
+            continue
+        if headers_detected and len(cells) >= 3:
+            obj = {headers_detected[i]: (cells[i] if i < len(cells) else "") for i in range(len(headers_detected))}
+            add_mapped(len(parsed) + 1, obj)
+            continue
+        m = email_re.search(line)
+        if not m:
+            continue
+        email = m.group(0)
+        before = line[: m.start()].strip(" ,|\t;")
+        after = line[m.end() :].strip(" ,|\t;")
+        sno_m = re.match(r"^(\d+[.)]?)\s+(.+)$", before)
+        s_no = sno_m.group(1).rstrip(".)") if sno_m else str(len(parsed) + 1)
+        name = (sno_m.group(2) if sno_m else before).strip()
+        parts = [p.strip() for p in re.split(r"[,|\t;]+", after) if p.strip()] if any(d in after for d in ",|\t;") else after.split()
+        password = parts[0] if len(parts) >= 1 else ""
+        phone = " ".join(parts[1:]) if len(parts) >= 2 else ""
+        add_mapped(len(parsed) + 1, {"s_no": s_no, "name": name, "email": email, "password": password, "phone": phone})
+    return parsed
+
+
+@router.get("/admin/candidates/bulk/template")
+def download_bulk_candidates_template(
+    format: str = "xlsx",
+    _: StProfile = Depends(require_role("admin")),
+):
+    headers = ["s.no", "name", "mail id", "password", "phone number"]
+    samples = [
+        ["1", "Aarav Sharma", "aarav.sharma@example.com", "Pass@1234", "+919876543210"],
+        ["2", "Priya Nair", "priya.nair@example.com", "Pass@5678", "+919812345678"],
+    ]
+    if format.lower() == "csv":
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(headers)
+        writer.writerows(samples)
+        return StreamingResponse(
+            io.BytesIO(out.getvalue().encode("utf-8")),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="skilltest-bulk-candidates-template.csv"'},
+        )
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Candidates"
+    ws.append(headers)
+    for row in samples:
+        ws.append(row)
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="skilltest-bulk-candidates-template.xlsx"'},
+    )
+
+
+@router.post("/admin/candidates/bulk")
+async def bulk_upload_candidates(
+    file: UploadFile = File(...),
+    update_existing: bool = Form(default=False),
+    _: StProfile = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    raw = await file.read()
+    rows = _parse_bulk_candidate_bytes(raw, file.filename or "candidates.csv")
+    if not rows:
+        raise HTTPException(status_code=422, detail="No candidate rows found. Expected columns: s.no, name, mail id, password, phone number.")
+
+    created, updated, skipped, failed = 0, 0, 0, 0
+    results: list[dict] = []
+    seen_emails: set[str] = set()
+    for r in rows:
+        email = r["email"]
+        name = r["name"]
+        password = r["password"]
+        phone = r["phone"]
+        if not name or not re.match(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", email) or email in seen_emails or len(password) < 6 or not phone:
+            failed += 1
+            results.append({**r, "status": "failed", "detail": "Invalid/duplicate candidate data"})
+            seen_emails.add(email)
+            continue
+        seen_emails.add(email)
+        parts = name.split()
+        first_name = parts[0]
+        last_name = " ".join(parts[1:]) if len(parts) > 1 else ""
+        pw_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+        existing = db.query(StProfile).filter(StProfile.email == email).first()
+        if existing:
+            if not update_existing:
+                skipped += 1
+                results.append({**r, "status": "skipped", "detail": "Email already exists"})
+                continue
+            existing.first_name = first_name
+            existing.last_name = last_name
+            existing.phone = phone
+            existing.password_hash = pw_hash
+            existing.active = True
+            existing.email_verified = True
+            updated += 1
+            results.append({**r, "status": "updated", "detail": "Updated candidate profile"})
+            continue
+
+        db.add(
+            StProfile(
+                id=uuid.uuid4(),
+                email=email,
+                password_hash=pw_hash,
+                role="candidate",
+                first_name=first_name,
+                last_name=last_name,
+                phone=phone,
+                skills=[],
+                onboarded=False,
+                active=True,
+                email_verified=True,
+            )
+        )
+        created += 1
+        results.append({**r, "status": "created", "detail": "Candidate account created"})
+
+    db.commit()
     return {
+        "total_rows": len(rows),
+        "created_count": created,
+        "updated_count": updated,
+        "skipped_count": skipped,
+        "failed_count": failed,
+        "results": results,
+    }
+
+
+@router.get("/admin/settings")
+def get_safe_settings(
+    _: StProfile = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    s = get_settings()
+    weights = get_scoring_weights(db)
+    return {
+        "scoring_weights": weights,
         "LLM_PROVIDER": s.LLM_PROVIDER,
         "CANDIDATE_AI_MODEL": s.CANDIDATE_AI_MODEL,
         "ADMIN_REVIEWER_AI_MODEL": s.ADMIN_REVIEWER_AI_MODEL,
@@ -584,7 +798,41 @@ def get_safe_settings(_: StProfile = Depends(require_role("admin"))):
         "HIGH_CONSUMPTION_MULTIPLIER": s.HIGH_CONSUMPTION_MULTIPLIER,
         "SIMILARITY_THRESHOLD": s.SIMILARITY_THRESHOLD,
         "DEBUG_TOKEN_PENALTY_PERCENT": s.DEBUG_TOKEN_PENALTY_PERCENT,
-        "PASS_THRESHOLD": s.PASS_THRESHOLD,
+        "PASS_THRESHOLD": weights["pass_threshold"],
         "DEFAULT_TIME_LIMIT_MINUTES": s.DEFAULT_TIME_LIMIT_MINUTES,
         "DEV_OTP_BYPASS": s.DEV_OTP_BYPASS,
     }
+
+
+@router.put("/admin/settings")
+def update_scoring_settings(
+    payload: UpdateScoringSettingsRequest,
+    admin: StProfile = Depends(require_role("admin")),
+    db: Session = Depends(get_db),
+):
+    total = round(payload.prompt_quality + payload.prompt_improvement + payload.test_cases + payload.debug, 1)
+    if any(v < 0 or v > 100 for v in [payload.prompt_quality, payload.prompt_improvement, payload.test_cases, payload.debug]):
+        raise HTTPException(status_code=400, detail="Scoring weights must be between 0 and 100.")
+    if abs(total - 100.0) > 0.05:
+        raise HTTPException(status_code=400, detail=f"Scoring criteria percentages must sum to 100% (currently {total}%).")
+    if payload.pass_threshold < 70 or payload.pass_threshold > 100:
+        raise HTTPException(status_code=400, detail="Passing threshold must be between 70% and 100%.")
+    if payload.min_test_pass_ratio < 0.1 or payload.min_test_pass_ratio > 1.0:
+        raise HTTPException(status_code=400, detail="Minimum test pass ratio must be between 0.1 and 1.0.")
+
+    val = {
+        "prompt_quality": round(payload.prompt_quality, 1),
+        "prompt_improvement": round(payload.prompt_improvement, 1),
+        "test_cases": round(payload.test_cases, 1),
+        "debug": round(payload.debug, 1),
+        "pass_threshold": round(payload.pass_threshold, 1),
+        "min_test_pass_ratio": round(payload.min_test_pass_ratio, 2),
+    }
+    row = db.query(StSetting).filter(StSetting.key == "scoring_config").first()
+    if row:
+        row.value = val
+        row.updated_by = admin.id
+    else:
+        db.add(StSetting(key="scoring_config", value=val, updated_by=admin.id))
+    db.commit()
+    return {"scoring_weights": val, "saved": True}

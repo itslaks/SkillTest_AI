@@ -5,7 +5,8 @@ import { svc } from '@/lib/skilltest/db'
 import { cidFor } from '@/lib/skilltest/db-compat'
 import { sendDueReminders } from '@/lib/skilltest/reminders'
 import { resolveLegacyUserIds } from '@/lib/skilltest/quiz-bridge'
-import { effectiveTestCasesScore, evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
+import { effectiveTestCasesScore, evaluateAssessmentPass, parseScoreMax } from '@/lib/skilltest/pure-helpers'
+import { getScoringConfig } from '@/lib/skilltest/settings'
 
 // GET /api/skilltest/candidate/dashboard
 export async function GET(req: NextRequest) {
@@ -36,16 +37,17 @@ export async function GET(req: NextRequest) {
       ]),
     )
 
-    const [chRes, scRes, runRes] = await Promise.all([
+    const [chRes, scRes, runRes, weights] = await Promise.all([
       allChallengeIds.length
         ? svc().from('st_challenges').select('id,title,difficulty,time_limit_minutes,token_budget').in('id', allChallengeIds)
         : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
       completedIds.length
-        ? svc().from('st_scorecards').select('session_id,total_score,test_cases_score,passed,areas_of_improvement').in('session_id', completedIds)
+        ? svc().from('st_scorecards').select('session_id,total_score,test_cases_score,test_cases_reason,passed,areas_of_improvement').in('session_id', completedIds)
         : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
       completedIds.length
         ? svc().from('st_test_runs').select('session_id,scope,passed_count,total_count').in('session_id', completedIds).in('scope', ['hidden_pre_bug', 'hidden_post_bug'])
         : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
+      getScoringConfig(),
     ])
 
     const chMap = new Map<string, Record<string, unknown>>()
@@ -85,7 +87,7 @@ export async function GET(req: NextRequest) {
 
     const previousTests: unknown[] = []
     const improvementAreas: string[] = []
-    const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
+    const passThreshold = weights.pass_threshold
     for (const s of completed) {
       const sid = String(s.id)
       const ch = chMap.get(String(s.challenge_id))
@@ -93,6 +95,7 @@ export async function GET(req: NextRequest) {
       if (sc) improvementAreas.push(...((sc.areas_of_improvement ?? []) as string[]))
       const rawTotal = Number(sc?.total_score ?? 0)
       const storedTc = Number(sc?.test_cases_score ?? 0)
+      const tcMax = parseScoreMax(sc?.test_cases_reason, weights.test_cases)
       const preRun = preRunMap.get(sid)
       const postRun = postRunMap.get(sid)
       const reconciledTc = sc && (preRun || postRun)
@@ -103,6 +106,7 @@ export async function GET(req: NextRequest) {
               preBugTotal: preRun?.total ?? postRun?.total ?? 0,
               postBugPassed: postRun ? postRun.passed : null,
               postBugTotal: postRun ? postRun.total : null,
+              maxPoints: tcMax,
             }),
           )
         : storedTc
@@ -116,6 +120,7 @@ export async function GET(req: NextRequest) {
               preBugTotal: preRun?.total ?? postRun?.total ?? 0,
               postBugPassed: postRun ? postRun.passed : null,
               postBugTotal: postRun ? postRun.total : null,
+              minTestPassRatio: weights.min_test_pass_ratio,
             })
           : Boolean(sc.passed) && totalScore >= passThreshold
         : false

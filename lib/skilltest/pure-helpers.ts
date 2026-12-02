@@ -26,10 +26,100 @@ export function normalizeQuizDifficulty(
 
 export const MIN_PASS_THRESHOLD = 70
 
+export interface ScoringWeights {
+  prompt_quality: number
+  prompt_improvement: number
+  test_cases: number
+  debug: number
+  pass_threshold: number
+  min_test_pass_ratio: number
+}
+
+export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
+  prompt_quality: 40,
+  prompt_improvement: 10,
+  test_cases: 30,
+  debug: 20,
+  pass_threshold: 70,
+  min_test_pass_ratio: 0.6,
+}
+
 export function resolvePassThreshold(raw?: unknown): number {
   const n = Number(raw ?? MIN_PASS_THRESHOLD)
   if (!Number.isFinite(n) || n <= 0) return MIN_PASS_THRESHOLD
-  return Math.max(MIN_PASS_THRESHOLD, n)
+  return Math.max(MIN_PASS_THRESHOLD, Math.min(100, n))
+}
+
+export function normalizeScoringWeights(raw?: Partial<Record<string, unknown>> | null): ScoringWeights {
+  const r = raw ?? {}
+  const num = (v: unknown, fallback: number, min = 0, max = 100) => {
+    const n = Number(v)
+    return Number.isFinite(n) ? Math.round(Math.max(min, Math.min(max, n)) * 10) / 10 : fallback
+  }
+  const pq = num(r.prompt_quality, DEFAULT_SCORING_WEIGHTS.prompt_quality)
+  const pi = num(r.prompt_improvement, DEFAULT_SCORING_WEIGHTS.prompt_improvement)
+  const tc = num(r.test_cases, DEFAULT_SCORING_WEIGHTS.test_cases)
+  const dbg = num(r.debug, DEFAULT_SCORING_WEIGHTS.debug)
+  const sum = Math.round((pq + pi + tc + dbg) * 10) / 10
+  const pass_threshold = resolvePassThreshold(r.pass_threshold)
+  const minRatioRaw = Number(r.min_test_pass_ratio)
+  const min_test_pass_ratio = Number.isFinite(minRatioRaw)
+    ? Math.max(0.1, Math.min(1, Math.round(minRatioRaw * 100) / 100))
+    : DEFAULT_SCORING_WEIGHTS.min_test_pass_ratio
+
+  if (Math.abs(sum - 100) > 0.05) {
+    return { ...DEFAULT_SCORING_WEIGHTS, pass_threshold, min_test_pass_ratio }
+  }
+  return {
+    prompt_quality: pq,
+    prompt_improvement: pi,
+    test_cases: tc,
+    debug: dbg,
+    pass_threshold,
+    min_test_pass_ratio,
+  }
+}
+
+export function validateScoringWeightsInput(raw: Partial<Record<string, unknown>>):
+  | { ok: true; weights: ScoringWeights }
+  | { ok: false; error: string } {
+  const fields: Array<[keyof Pick<ScoringWeights, 'prompt_quality' | 'prompt_improvement' | 'test_cases' | 'debug'>, string]> = [
+    ['prompt_quality', 'Prompt Quality'],
+    ['prompt_improvement', 'Prompt Improvement'],
+    ['test_cases', 'Code Quality / Test Cases'],
+    ['debug', 'Debugging / Bug Fix'],
+  ]
+  const parsed: Record<string, number> = {}
+  for (const [k, label] of fields) {
+    const val = Number(raw[k])
+    if (!Number.isFinite(val) || val < 0 || val > 100) {
+      return { ok: false, error: `${label} percentage must be between 0 and 100.` }
+    }
+    parsed[k] = Math.round(val * 10) / 10
+  }
+  const total = Math.round((parsed.prompt_quality + parsed.prompt_improvement + parsed.test_cases + parsed.debug) * 10) / 10
+  if (Math.abs(total - 100) > 0.05) {
+    return { ok: false, error: `Scoring criteria percentages must sum to 100% (currently ${total}%).` }
+  }
+  const passRaw = raw.pass_threshold !== undefined ? Number(raw.pass_threshold) : MIN_PASS_THRESHOLD
+  if (!Number.isFinite(passRaw) || passRaw < MIN_PASS_THRESHOLD || passRaw > 100) {
+    return { ok: false, error: `Passing threshold must be between ${MIN_PASS_THRESHOLD}% and 100%.` }
+  }
+  const minRatioRaw = raw.min_test_pass_ratio !== undefined ? Number(raw.min_test_pass_ratio) : 0.6
+  if (!Number.isFinite(minRatioRaw) || minRatioRaw < 0.1 || minRatioRaw > 1) {
+    return { ok: false, error: 'Minimum test pass ratio must be between 0.1 and 1.0.' }
+  }
+  return {
+    ok: true,
+    weights: {
+      prompt_quality: parsed.prompt_quality,
+      prompt_improvement: parsed.prompt_improvement,
+      test_cases: parsed.test_cases,
+      debug: parsed.debug,
+      pass_threshold: Math.round(passRaw * 10) / 10,
+      min_test_pass_ratio: Math.round(minRatioRaw * 100) / 100,
+    },
+  }
 }
 
 export function effectiveTestCasesRatio(args: {
@@ -51,8 +141,17 @@ export function effectiveTestCasesScore(args: {
   preBugTotal: number
   postBugPassed?: number | null
   postBugTotal?: number | null
+  maxPoints?: number
 }): number {
-  return Math.round(effectiveTestCasesRatio(args) * 30 * 10) / 10
+  const maxPts = typeof args.maxPoints === 'number' && Number.isFinite(args.maxPoints) && args.maxPoints >= 0 ? args.maxPoints : 30
+  return Math.round(effectiveTestCasesRatio(args) * maxPts * 10) / 10
+}
+
+export function parseScoreMax(reason: unknown, fallback: number): number {
+  const m = String(reason ?? '').match(/^Score\s+[\d.]+\/([\d.]+)/i)
+  if (!m) return fallback
+  const n = Number(m[1])
+  return Number.isFinite(n) && n >= 0 ? n : fallback
 }
 
 export function evaluateAssessmentPass(args: {

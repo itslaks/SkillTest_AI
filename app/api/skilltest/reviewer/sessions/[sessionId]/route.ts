@@ -5,7 +5,8 @@ import { svc } from '@/lib/skilltest/db'
 import { canAccessSession } from '@/lib/skilltest/access'
 import { cidFor } from '@/lib/skilltest/db-compat'
 import { jaccardSimilarity } from '@/lib/skilltest/llm'
-import { effectiveTestCasesScore, evaluateAssessmentPass, resolvePassThreshold } from '@/lib/skilltest/pure-helpers'
+import { effectiveTestCasesScore, evaluateAssessmentPass, parseScoreMax } from '@/lib/skilltest/pure-helpers'
+import { getScoringConfig } from '@/lib/skilltest/settings'
 
 // GET /api/skilltest/reviewer/sessions/[sessionId]
 export async function GET(req: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     const { data: s } = await svc().from('st_sessions').select('*').eq('id', sessionId).maybeSingle()
     if (!s) return err('Session not found', 404)
 
-    const [candRes, chRes, scRes, turnRes, revRes, logRes, runRes] = await Promise.all([
+    const [candRes, chRes, scRes, turnRes, revRes, logRes, runRes, weights] = await Promise.all([
       svc().from('st_profiles').select('*').eq('id', s.candidate_id).maybeSingle(),
       svc().from('st_challenges').select('title,difficulty').eq('id', s.challenge_id).maybeSingle(),
       svc().from('st_scorecards').select('*').eq('session_id', sessionId).maybeSingle(),
@@ -26,6 +27,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
       svc().from('st_code_revisions').select('*').eq('session_id', sessionId).order('revision_index', { ascending: true }),
       svc().from('st_integrity_logs').select('*').eq('session_id', sessionId).order('created_at', { ascending: true }),
       svc().from('st_test_runs').select('*').eq('session_id', sessionId).order('created_at', { ascending: true }),
+      getScoringConfig(),
     ])
     const cand = candRes.data as Record<string, unknown> | null
     const ch = chRes.data as Record<string, unknown> | null
@@ -53,7 +55,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
     const preBugRun = [...runs].reverse().find((r) => r.scope === 'hidden_pre_bug')
     const postBugRun = [...runs].reverse().find((r) => r.scope === 'hidden_post_bug')
     const finalTestRun = postBugRun ?? preBugRun
-    const passThreshold = resolvePassThreshold(process.env.PASS_THRESHOLD)
+    const passThreshold = weights.pass_threshold
+    const pqMax = parseScoreMax(sc?.prompt_quality_reason, weights.prompt_quality)
+    const piMax = parseScoreMax(sc?.prompt_improvement_reason, weights.prompt_improvement)
+    const tcMax = parseScoreMax(sc?.test_cases_reason, weights.test_cases)
+    const dbgMax = parseScoreMax(sc?.debug_reason, weights.debug)
     const rawTotal = Number(sc?.total_score ?? 0)
     const storedTc = Number(sc?.test_cases_score ?? 0)
     const reconciledTc = sc && (preBugRun || postBugRun)
@@ -64,6 +70,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
             preBugTotal: Number(preBugRun?.total_count ?? postBugRun?.total_count ?? 0),
             postBugPassed: postBugRun ? Number(postBugRun.passed_count ?? 0) : null,
             postBugTotal: postBugRun ? Number(postBugRun.total_count ?? 0) : null,
+            maxPoints: tcMax,
           }),
         )
       : storedTc
@@ -77,14 +84,22 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sess
             preBugTotal: Number(preBugRun?.total_count ?? postBugRun?.total_count ?? 0),
             postBugPassed: postBugRun ? Number(postBugRun.passed_count ?? 0) : null,
             postBugTotal: postBugRun ? Number(postBugRun.total_count ?? 0) : null,
+            minTestPassRatio: weights.min_test_pass_ratio,
           })
         : Boolean(sc.passed) && effectiveTotal >= passThreshold
       : false
     const effectiveTcReason = sc && reconciledTc < storedTc && finalTestRun
-      ? `Score ${reconciledTc}/30. Reason: Passed ${finalTestRun.passed_count}/${finalTestRun.total_count} public+hidden tests on final submitted solution.`
+      ? `Score ${reconciledTc}/${tcMax}. Reason: Passed ${finalTestRun.passed_count}/${finalTestRun.total_count} public+hidden tests on final submitted solution.`
       : sc?.test_cases_reason
 
     return ok({
+      scoring_weights: {
+        prompt_quality: pqMax,
+        prompt_improvement: piMax,
+        test_cases: tcMax,
+        debug: dbgMax,
+        pass_threshold: passThreshold,
+      },
       summary: {
         session_id: s.id,
         candidate_name: candidateName,

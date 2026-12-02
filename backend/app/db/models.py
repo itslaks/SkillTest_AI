@@ -189,3 +189,12 @@ class StIdempotencyKey(Base):
     response_status = Column(Integer, nullable=False, default=200)
     response_body = Column(JSONB, nullable=False, default=dict)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class StSetting(Base):
+    __tablename__ = "st_settings"
+
+    key = Column(String(120), primary_key=True)
+    value = Column(JSONB, nullable=False, default=dict)
+    updated_by = Column(UUID(as_uuid=True), ForeignKey("st_profiles.id", ondelete="SET NULL"), nullable=True)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
