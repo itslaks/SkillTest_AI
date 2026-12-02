@@ -10,17 +10,17 @@ const footerLinks = [
     links: [
       { name: "Features", href: "#features" },
       { name: "How it works", href: "#how-it-works" },
-      { name: "Gamification", href: "#gamification" },
+      { name: "Highlights", href: "#highlights" },
       { name: "Security", href: "#security" },
     ],
   },
   {
-    title: "Resources",
+    title: "Portals",
     links: [
-      { name: "Managers", href: "#managers" },
-      { name: "Highlights", href: "#highlights" },
-      { name: "Sign in", href: "/auth/login" },
-      { name: "Create account", href: "/auth/sign-up" },
+      { name: "Sign in", href: "/login" },
+      { name: "Register candidate", href: "/register" },
+      { name: "Admin workflow", href: "#managers" },
+      { name: "Why SkillTest_AI", href: "#why-skilltest-ai" },
     ],
   },
   {
@@ -47,10 +47,10 @@ export function FooterSection() {
               <BrandLogo className="w-52 transition-transform group-hover:scale-[1.02]" imageClassName="aspect-[1100/360]" />
             </Link>
             <p className="text-muted-foreground max-w-xs mb-4">
-              skilltest for coding assessments and reviews.
+              SkillTest_AI for AI-assisted coding assessments, MCQ quizzes, and review analytics.
             </p>
             <p className="text-xs text-muted-foreground mb-6">
-              SkillTest_AI Technologies · Bengaluru, Karnataka, India · support@skilltest.ai
+              Candidate, Reviewer &amp; Admin Workspaces · Built on Next.js, Monaco IDE &amp; Supabase
             </p>
             <div className="flex gap-4">
               <a href="https://twitter.com" aria-label="Open SkillTest_AI on Twitter" className="p-2 border border-foreground/10 hover:border-foreground/30 transition-colors">

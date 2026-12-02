@@ -2,34 +2,34 @@
 
 const features = [
   {
+    icon: '💻',
+    title: 'AI Coding Sandbox IDE',
+    description: 'Monaco IDE with Python & JavaScript execution, live token budget tracking, code revision diffs, and isolated test runners.',
+  },
+  {
+    icon: '🪲',
+    title: 'Gated Bug Injection',
+    description: 'Varied algorithmic bugs (loop bounds, sentinels, control flow, boundaries) unlock only after 100% of public and hidden tests pass.',
+  },
+  {
+    icon: '⚖️',
+    title: 'Editable Scoring Criteria',
+    description: 'Admins customize Prompt Quality, Prompt Improvement, Test Cases, and Debugging percentages (min 70% pass score).',
+  },
+  {
+    icon: '📥',
+    title: 'Bulk Roster Onboarding',
+    description: 'Import candidates in bulk via Excel (.xlsx/.xls), CSV, TXT, or PDF with downloadable templates and validation preview.',
+  },
+  {
+    icon: '📝',
+    title: 'Quizzes & Multi-Test Batches',
+    description: 'Create MCQ quizzes via AI, file upload, or manually, and assign multiple coding assessments in one batch.',
+  },
+  {
     icon: '🛡️',
-    title: 'AI Proctoring',
-    description: 'Camera, gaze, device, focus, evidence, and auto-submit signals flow into a single integrity review center.',
-  },
-  {
-    icon: '🤖',
-    title: 'AI Quiz Generation',
-    description: 'Generate adaptive MCQs with difficulty-aware distribution and manager review before publishing.',
-  },
-  {
-    icon: '📊',
-    title: 'Analytics',
-    description: 'Trainer scorecards, learner readiness, leaderboard signals, and operational reports stay connected.',
-  },
-  {
-    icon: '🏆',
-    title: 'Gamification',
-    description: 'Points, badges, streaks, ranks, and certificates make assessment progress visible and motivating.',
-  },
-  {
-    icon: '📄',
-    title: 'Audit Evidence',
-    description: 'Attendance, imports, feedback, notifications, audits, and exports support full operational traceability.',
-  },
-  {
-    icon: '🔐',
-    title: 'Enterprise RBAC',
-    description: 'Employee, trainer, coordinator, manager, and admin workflows are scoped through role-aware access.',
+    title: 'Vision Proctoring & Exports',
+    description: 'Webcam mobile-phone detection (mobilenet_v2), multi-face/gaze alerts, interactive charts, and PDF/Excel report exports.',
   },
 ]
 

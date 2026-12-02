@@ -5,54 +5,49 @@ import { FileSpreadsheet, PlusCircle, BarChart, Users } from "lucide-react";
 
 const managerCapabilities = [
   {
-    label: "Step 1: Import",
-    code: `// Manager uploads Excel
-const employeeList = [
-  { name: "Amit Sharma", email: "amit.sharma@yourcompany.com", domain: "Tech" },
-  { name: "Neha Patel", email: "neha.patel@yourcompany.com", domain: "HR" }
-]
+    label: "Step 1: Bulk Import",
+    code: `// Bulk upload Excel, CSV, TXT, or PDF
+const columns = ["s.no", "name", "mail id", "password", "phone number"];
+await apiFetch("/admin/candidates/bulk", { method: "POST", body: form });
 
-// System auto-categorizes by domain`,
+// Validates rows and provisions candidate accounts`,
   },
   {
-    label: "Step 2: Quiz",
-    code: `// Define Quiz Parameters
-const quizSettings = {
-  topic: "React Advanced",
-  difficulty: "Hard",
-  numQuestions: 20,
-  feedbackLink: "https://forms.gle/xyz"
-}
-
-// AI generates MCQ questions`,
+    label: "Step 2: Configure & Assign",
+    code: `// Editable Scoring Criteria (sum = 100%)
+const rubric = {
+  prompt_quality: 40,
+  prompt_improvement: 10,
+  test_cases: 30,
+  debug: 20,
+  pass_threshold: 70
+};`,
   },
   {
-    label: "Step 3: Analyze",
-    code: `// View Dynamic Leaderboard
-const leaderboard = getLeaderboard(quizId);
-
-// Export to Excel
-exportToExcel(leaderboard);
-// (Includes Name, Score, Time, Rank)`,
+    label: "Step 3: Review & Export",
+    code: `// Candidate + Reviewer Scorecards
+await exportAssessmentPdf(report);
+await exportAssessmentExcel(report);
+// Includes multi-color Recharts + proctor logs`,
   },
 ];
 
 const managerFeatures = [
   { 
-    title: "Excel Workflow", 
-    description: "Upload employees and download results in seconds."
+    title: "Bulk Candidate Import", 
+    description: "Upload Excel, CSV, TXT, or PDF rosters with downloadable templates."
   },
   { 
-    title: "AI Question Bank", 
-    description: "Automatically generate high-quality MCQs by topic."
+    title: "Editable Rubric Weights", 
+    description: "Adjust Prompt, Test Cases, and Debug percentages anytime."
   },
   { 
-    title: "Role Management", 
-    description: "Full control over employee access and domains."
+    title: "Gated Bug Injection", 
+    description: "Bugs unlock only after 100% public and hidden tests pass."
   },
   { 
-    title: "Instant Reports", 
-    description: "Real-time analytics and time-based rankings."
+    title: "PDF & Excel Reports", 
+    description: "Interactive charts plus multi-sheet Excel and PDF exports."
   },
 ];
 

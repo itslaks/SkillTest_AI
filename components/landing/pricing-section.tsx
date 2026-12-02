@@ -5,46 +5,49 @@ import Link from "next/link";
 
 const capabilities = [
   {
-    name: "Assessment",
-    description: "Core testing capabilities",
-    highlight: "AI-Powered",
+    name: "Coding Assessments",
+    description: "AI pair programming + bug fixing",
+    highlight: "Sandbox IDE",
     features: [
-      "Dynamic MCQ Generation",
-      "5 Difficulty Levels",
-      "Timer & Progress Sync",
-      "Domain Categorization",
-      "Secure Proctored Mode",
+      "Monaco Python & JavaScript IDE",
+      "Live Token Budget Meter",
+      "Public & Hidden Test Execution",
+      "Post-Pass Varied Bug Injection",
+      "Multi-Question Batch Assignment",
     ],
-    cta: "Start Assessing",
+    cta: "Candidate Portal",
+    href: "/login",
   },
   {
-    name: "Gamification",
-    description: "Engagement & Motivation",
-    highlight: "Interactive",
+    name: "Admin & Onboarding",
+    description: "Bulk import & scoring control",
+    highlight: "End-to-End",
     features: [
-      "Streak Multipliers",
-      "Animated Badges",
-      "Exp & Point System",
-      "Milestone Celebrations",
-      "Daily Challenges",
-      "Rank Progression",
+      "Bulk Upload (Excel, CSV, TXT, PDF)",
+      "Downloadable Excel & CSV Templates",
+      "Editable Criteria Weights (Sum 100%)",
+      "AI / File / Manual Challenge Builder",
+      "MCQ Quiz Generator & Assignments",
+      "Reviewer Access Scoping",
     ],
-    cta: "Boost Engagement",
+    cta: "Create Account",
+    href: "/register",
     popular: true,
   },
   {
-    name: "Analytics",
-    description: "Data & Reporting",
-    highlight: "Detailed",
+    name: "Reports & Proctoring",
+    description: "Explainable scoring & exports",
+    highlight: "PDF & Excel",
     features: [
-      "Real-time Leaderboard",
-      "Excel Data Export",
-      "Time-based Tie-breaking",
-      "Group Performance Analysis",
-      "Individual Growth Tracking",
-      "Excel Employee Import",
+      "Interactive Multi-Color Recharts",
+      "One-Click PDF & Excel Scorecard Export",
+      "Reviewer Score Overrides with Reason",
+      "Webcam Face, Gaze & Phone Detection",
+      "Session Recording & Evidence Playback",
+      "Cohort Scatter & Pillar Comparisons",
     ],
-    cta: "View Reports",
+    cta: "Sign In",
+    href: "/login",
   },
 ];
 
@@ -107,7 +110,7 @@ export function PricingSection() {
               </ul>
 
               <Link
-                href="/auth/sign-up"
+                href={item.href}
                 className={`w-full py-4 flex items-center justify-center gap-2 text-sm font-medium transition-all group ${
                   item.popular
                     ? "bg-foreground text-primary-foreground hover:bg-foreground/90"

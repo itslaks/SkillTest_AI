@@ -6,10 +6,14 @@ import { useRouter } from 'next/navigation'
 import {
   ArrowRight,
   ArrowsDownUp,
+  ChartBar,
   CheckCircle,
   DownloadSimple,
   FilePdf,
   Flag,
+  MagnifyingGlass,
+  Trophy,
+  UsersThree,
 } from '@phosphor-icons/react'
 import {
   Bar,
@@ -77,6 +81,8 @@ export default function ReviewerDashboardPage() {
   const [toastMsg, setToastMsg] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'passed' | 'failed' | 'flagged'>('all')
 
   useEffect(() => {
     const p = getStoredProfile()
@@ -104,14 +110,36 @@ export default function ReviewerDashboardPage() {
       .finally(() => setLoading(false))
   }, [router])
 
+  const kpiStats = useMemo(() => {
+    const total = sessions.length
+    const passed = sessions.filter((s) => s.passed).length
+    const flagged = sessions.filter((s) => s.proctor_flag_count > 0).length
+    const avgScore = total
+      ? Math.round((sessions.reduce((sum, s) => sum + s.total_score, 0) / total) * 10) / 10
+      : 0
+    const passRate = total ? Math.round((passed / total) * 100) : 0
+    return { total, passed, flagged, avgScore, passRate }
+  }, [sessions])
+
+  const filteredSessions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return sessions.filter((s) => {
+      if (statusFilter === 'passed' && !s.passed) return false
+      if (statusFilter === 'failed' && s.passed) return false
+      if (statusFilter === 'flagged' && s.proctor_flag_count === 0) return false
+      if (q && !`${s.candidate_name} ${s.candidate_email} ${s.challenge_title}`.toLowerCase().includes(q)) return false
+      return true
+    })
+  }, [sessions, searchQuery, statusFilter])
+
   const sorted = useMemo(() => {
-    const copy = [...sessions]
+    const copy = [...filteredSessions]
     copy.sort((a, b) => {
       const diff = a[sortBy] - b[sortBy]
       return sortAsc ? diff : -diff
     })
     return copy
-  }, [sessions, sortBy, sortAsc])
+  }, [filteredSessions, sortBy, sortAsc])
 
   const scatterData = useMemo(
     () =>
@@ -219,13 +247,16 @@ export default function ReviewerDashboardPage() {
       ]}
     >
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-[22px] font-semibold tracking-tight text-zinc-900">
-              Reviewer Dashboard
+        <section className="st-card p-5 md:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-t-2 border-t-[#15803D]">
+          <div className="space-y-1">
+            <span className="inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">
+              Reviewer Portal
+            </span>
+            <h1 className="text-[22px] md:text-[26px] font-semibold tracking-tight text-slate-900">
+              Reviewer Evaluation Workspace
             </h1>
-            <p className="text-[13px] text-zinc-600">
-              Review the candidates assigned to you: scorecards, prompt histories, token efficiency and proctoring logs.
+            <p className="text-[13px] text-slate-600">
+              Inspect assigned sessions, analyze prompt and code diffs, override scores with reasons, and export PDF or Excel reports.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -247,6 +278,54 @@ export default function ReviewerDashboardPage() {
               <DownloadSimple size={15} weight="bold" />
               <span>{exporting ? 'Exporting...' : 'Export Excel'}</span>
             </button>
+          </div>
+        </section>
+
+        {/* Live Reviewer KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="st-card p-4 flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/70 shrink-0">
+              <UsersThree size={20} weight="bold" />
+            </span>
+            <div>
+              <div className="st-num text-[22px] font-semibold text-slate-900 leading-none">
+                {loading ? '…' : kpiStats.total}
+              </div>
+              <div className="text-[12px] text-slate-600 mt-1">Assigned sessions</div>
+            </div>
+          </div>
+          <div className="st-card p-4 flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/70 shrink-0">
+              <Trophy size={20} weight="bold" />
+            </span>
+            <div>
+              <div className="st-num text-[22px] font-semibold text-slate-900 leading-none">
+                {loading ? '…' : `${kpiStats.passRate}%`}
+              </div>
+              <div className="text-[12px] text-slate-600 mt-1">{kpiStats.passed} passed</div>
+            </div>
+          </div>
+          <div className="st-card p-4 flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-violet-50 text-violet-700 border border-violet-200/70 shrink-0">
+              <ChartBar size={20} weight="bold" />
+            </span>
+            <div>
+              <div className="st-num text-[22px] font-semibold text-slate-900 leading-none">
+                {loading ? '…' : `${kpiStats.avgScore}/100`}
+              </div>
+              <div className="text-[12px] text-slate-600 mt-1">Cohort mean score</div>
+            </div>
+          </div>
+          <div className="st-card p-4 flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-amber-50 text-amber-700 border border-amber-200/70 shrink-0">
+              <Flag size={20} weight="bold" />
+            </span>
+            <div>
+              <div className="st-num text-[22px] font-semibold text-slate-900 leading-none">
+                {loading ? '…' : kpiStats.flagged}
+              </div>
+              <div className="text-[12px] text-slate-600 mt-1">Proctor flagged</div>
+            </div>
           </div>
         </div>
 
@@ -401,7 +480,39 @@ export default function ReviewerDashboardPage() {
         </div>
 
         {/* Candidate Table */}
-        <section className="st-card p-5 overflow-x-auto">
+        <section className="st-card p-5 space-y-4 overflow-x-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="inline-flex p-1 rounded-lg bg-slate-100 border border-slate-200/80">
+              {(
+                [
+                  { id: 'all', label: `All (${sessions.length})` },
+                  { id: 'passed', label: `Passed (${kpiStats.passed})` },
+                  { id: 'failed', label: `Did not pass (${Math.max(0, kpiStats.total - kpiStats.passed)})` },
+                  { id: 'flagged', label: `Flagged (${kpiStats.flagged})` },
+                ] as Array<{ id: 'all' | 'passed' | 'failed' | 'flagged'; label: string }>
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-md text-[12px] font-medium transition-all ${
+                    statusFilter === tab.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <div className="relative sm:w-[260px]">
+              <MagnifyingGlass size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search candidate or challenge..."
+                className="st-input pl-8 min-h-[36px] text-[12px]"
+              />
+            </div>
+          </div>
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
               <tr className="border-b border-zinc-200 text-[11px] uppercase text-zinc-500">
@@ -449,8 +560,10 @@ export default function ReviewerDashboardPage() {
                   </td>
                   <td className="pr-4 text-zinc-600">{s.challenge_title}</td>
                   <td className="pr-4 st-num">
-                    <span className={s.passed ? 'text-emerald-600' : 'text-red-600'}>
-                      {s.total_score}/100
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                      s.passed ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'
+                    }`}>
+                      {s.total_score}/100 · {s.passed ? 'Passed' : 'Fail'}
                     </span>
                   </td>
                   <td className="pr-4 st-num text-zinc-600">

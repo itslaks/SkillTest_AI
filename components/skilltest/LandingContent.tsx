@@ -18,28 +18,28 @@ import {
 
 const ROLES = [
   {
-    icon: <Code size={20} weight="regular" className="text-emerald-600" />,
+    icon: <Code size={20} weight="bold" className="text-[#16A34A]" />,
     name: 'Candidate',
-    text: 'Take the tests assigned to you, work with an AI assistant inside a monitored workspace, and get an explainable scorecard the moment you submit.',
+    text: 'Take coding assessments and MCQ quizzes assigned to you, work with an AI assistant inside a monitored Monaco workspace, debug mid-test regressions, and export PDF/Excel scorecards.',
   },
   {
-    icon: <UserCheck size={20} weight="regular" className="text-emerald-600" />,
+    icon: <UserCheck size={20} weight="bold" className="text-[#2563EB]" />,
     name: 'Reviewer',
-    text: 'Open the candidates assigned to you, replay prompts, code versions and test runs, and generate an AI assessment before you decide.',
+    text: 'Inspect assigned candidate sessions, replay prompt turns, code revisions and test runs, generate AI reviewer summaries, override scores with reasons, and export PDF or Excel reports.',
   },
   {
-    icon: <UsersThree size={20} weight="regular" className="text-emerald-600" />,
+    icon: <UsersThree size={20} weight="bold" className="text-[#7C3AED]" />,
     name: 'Admin',
-    text: 'Register reviewers, assign tests by skillset with a schedule, create questions with AI, and watch proctoring and results from one portal.',
+    text: 'Bulk onboard candidates via Excel/CSV/TXT/PDF, create coding challenges and MCQ quizzes (manual, file, or AI), customize 100-pt scoring criteria, assign multi-question batches, and review proctoring.',
   },
 ]
 
 const STEPS = [
-  'Write a prompt. The AI replies with code and the token meter updates.',
-  'Run the public tests in an isolated sandbox and refine the prompt.',
-  'On the first full pass, a bug is introduced. Find it and fix it.',
-  'Submit. Hidden tests run and the scorecard is generated.',
-  'The report is emailed to you with your unique candidate ID.',
+  'Bulk onboard candidates via Excel/CSV/TXT/PDF and assign multiple coding tests or MCQ quizzes.',
+  'Pre-test checks verify fullscreen, camera, microphone, and reference face before opening the workspace.',
+  'Candidates prompt the AI assistant and run public tests in Python or JavaScript inside the sandbox.',
+  'Only after 100% of public and hidden tests pass, a varied algorithmic bug is injected to debug.',
+  'On submit, hidden tests and configurable scoring rules generate multi-chart PDF and Excel reports.',
 ]
 
 const SCORES = [
@@ -96,7 +96,7 @@ export function LandingContent() {
               </Link>
               <Link href="/register" className="st-btn px-6">Register as a candidate</Link>
             </div>
-            <p className="text-[12px] text-zinc-500">Passwordless access. A 6-digit code is sent to your email.</p>
+            <p className="text-[12px] text-zinc-500">Email &amp; password sign in with role-based Candidate, Reviewer, and Admin portals.</p>
           </div>
 
           <div className="st-card p-5 space-y-4" aria-label="Scoring overview">

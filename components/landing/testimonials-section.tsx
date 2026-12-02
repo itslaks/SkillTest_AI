@@ -4,22 +4,22 @@ import { useState } from "react";
 
 const workflows = [
   {
-    summary: "Centralize batch attendance, quiz assignments, coding challenges, and trainer signals in one governance console.",
-    roleLabel: "L&D & Training Managers",
-    scope: "Batch Execution & Analytics",
-    capability: "Unified TMS + Coding Console",
+    summary: "Bulk upload candidate rosters via Excel, CSV, TXT, or PDF, customize the 100-point rubric weights, and assign coding challenges and MCQ quizzes.",
+    roleLabel: "Admins",
+    scope: "Onboarding, Criteria & Scheduling",
+    capability: "Bulk Import + Editable Weights",
   },
   {
-    summary: "Evaluate candidates on problem solving, prompt discipline, token budgeting, and bug diagnosis with explainable scorecards.",
+    summary: "Inspect prompt evolution, code diffs, and hidden test outcomes with AI summaries, score overrides, and cohort PDF/Excel exports.",
     roleLabel: "Technical Reviewers",
-    scope: "AI-Assisted Coding Review",
-    capability: "40 / 10 / 30 / 20 Rubric",
+    scope: "Code & Prompt Evaluation",
+    capability: "Multi-Chart Review Console",
   },
   {
-    summary: "Complete proctored quizzes and live sandbox coding assessments with clear pre-test checks and immediate feedback.",
-    roleLabel: "Employees & Candidates",
-    scope: "Assessment & Skill Growth",
-    capability: "Proctored Quiz & Sandbox IDE",
+    summary: "Solve challenges in a proctored Python/JS workspace, unlock mid-test bug fixes once all tests pass, and download interactive PDF/Excel reports.",
+    roleLabel: "Candidates",
+    scope: "Coding & MCQ Assessments",
+    capability: "Sandbox IDE + Bug Debugging",
   },
 ];
 

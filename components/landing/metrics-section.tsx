@@ -4,20 +4,20 @@ import { useEffect, useState, useRef } from "react";
 
 const specs = [
   {
-    value: "40 / 10 / 30 / 20",
-    label: "Structured AI coding rubric (Prompt, Improvement, Tests, Debug)",
+    value: "Editable 100%",
+    label: "Admin-configurable scoring rubric (default 40/10/30/20, min 70% pass gate)",
   },
   {
-    value: "3-Layer",
-    label: "Proctoring across camera vision, audio check, and browser integrity",
+    value: "XLSX · PDF · CSV",
+    label: "Bulk candidate import templates plus PDF and Excel scorecard exports",
   },
   {
-    value: "5 Levels",
-    label: "Adaptive quiz difficulty tiers with topic-level coaching signals",
+    value: "Public + Hidden",
+    label: "Varied bug injection unlocks only after all public and hidden tests pass",
   },
   {
-    value: "CSV & Excel",
-    label: "Audit-ready exports for attendance, proctoring, and scorecards",
+    value: "3 Portals",
+    label: "Dedicated Candidate, Reviewer, and Admin workspaces with role scoping",
   },
 ];
 

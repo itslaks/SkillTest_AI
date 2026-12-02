@@ -5,21 +5,21 @@ import { useState } from "react";
 const steps = [
   {
     number: "I",
-    title: "Upload your team",
-    description: "Managers upload an Excel file with employee email, name, and domain. The system automatically categorizes employees based on their domain.",
-    detail: "Supported columns:\n- Employee Email\n- Full Name\n- Domain / Department\n\nAuto-categorization enabled",
+    title: "Bulk onboard & configure",
+    description: "Admins import candidate rosters from Excel, CSV, TXT, or PDF files and customize the 100-point scoring weights and pass threshold.",
+    detail: "Bulk Columns:\n- s.no\n- name\n- mail id\n- password (6+ chars)\n- phone number\n\nTemplates: .xlsx & .csv ready",
   },
   {
     number: "II",
-    title: "Create a quiz",
-    description: "Define the topic, select a difficulty level, set the number of questions, and attach a feedback form link. AI dynamically generates MCQs.",
-    detail: "Quiz Configuration:\n- Topic & Description\n- Difficulty Level\n- Question Count\n- Feedback Form URL\n- Time Limit (minutes)",
+    title: "Assign coding & MCQ tests",
+    description: "Create coding challenges or MCQ quizzes (AI-generated, file parsed, or manual) and assign one or multiple assessments with scheduling.",
+    detail: "Assessment Controls:\n- Multi-question assignment\n- Token budget & timer\n- Open window & due deadline\n- Vision proctoring toggle\n- Automated email invites",
   },
   {
     number: "III",
-    title: "Assess & rank",
-    description: "Employees take the test through a smooth, gamified interface. Scores are calculated automatically and a dynamic leaderboard is generated.",
-    detail: "After Completion:\n- Auto-scored results\n- Time-based tie-breaking\n- Dynamic leaderboard\n- Excel export available\n- Feedback form shown",
+    title: "Code, debug & export",
+    description: "Candidates code with an AI assistant in Monaco IDE, pass all public + hidden tests to unlock debugging, and receive interactive PDF/Excel reports.",
+    detail: "After Submission:\n- Public + hidden test scoring\n- Configurable criteria breakdown\n- AI reviewer summary & overrides\n- Multi-color Recharts analytics\n- PDF & Excel workbook export",
   },
 ];
 

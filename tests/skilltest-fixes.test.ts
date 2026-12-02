@@ -265,3 +265,14 @@ test('reports provide PDF/Excel exports and multi-color chart palettes', () => {
   assert.match(revDash, /exportCohortPdf/)
   assert.match(revDash, /REPORT_PILLAR_COLORS/)
 })
+
+test('landing pages reflect real features with zero false claims', () => {
+  const hero = fs.readFileSync(path.join(root, 'components/landing/hero-section.tsx'), 'utf8')
+  const features = fs.readFileSync(path.join(root, 'components/landing/features-section.tsx'), 'utf8')
+  const content = fs.readFileSync(path.join(root, 'components/skilltest/LandingContent.tsx'), 'utf8')
+  assert.equal(hero.includes('Face integrity'), false)
+  assert.equal(content.includes('Passwordless access'), false)
+  assert.match(features, /Editable Scoring Criteria/)
+  assert.match(features, /Bulk Roster Onboarding/)
+  assert.match(features, /Gated Bug Injection/)
+})

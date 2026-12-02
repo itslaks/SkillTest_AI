@@ -3,18 +3,18 @@
 import { useEffect, useState, useRef } from "react";
 
 const gamificationFeatures = [
-  { name: "Countdown Timer", category: "Engagement" },
-  { name: "Streak Bonuses", category: "Motivation" },
-  { name: "Point System", category: "Scoring" },
-  { name: "Animated Badges", category: "Rewards" },
-  { name: "Progress Bar", category: "Tracking" },
-  { name: "Instant Feedback", category: "Learning" },
-  { name: "Dynamic Leaderboard", category: "Competition" },
-  { name: "Score Animations", category: "Experience" },
-  { name: "Difficulty Badges", category: "Rewards" },
-  { name: "Completion Certificates", category: "Recognition" },
-  { name: "Time Tracking", category: "Analytics" },
-  { name: "Rank Indicators", category: "Competition" },
+  { name: "Monaco Coding IDE", category: "Python & JS" },
+  { name: "Live Token Meter", category: "Efficiency" },
+  { name: "Gated Bug Injection", category: "Debugging" },
+  { name: "Editable Criteria %", category: "Scoring" },
+  { name: "Multi-Question Batches", category: "Assignments" },
+  { name: "MCQ Quiz Player", category: "Quizzes" },
+  { name: "Bulk Roster Import", category: "Onboarding" },
+  { name: "Multi-Color Recharts", category: "Analytics" },
+  { name: "PDF Scorecard Export", category: "Reporting" },
+  { name: "Excel Workbook Export", category: "Reporting" },
+  { name: "Mobile Phone Vision", category: "Proctoring" },
+  { name: "Reviewer Overrides", category: "Governance" },
 ];
 
 export function IntegrationsSection() {
@@ -47,24 +47,24 @@ export function IntegrationsSection() {
         >
           <span className="inline-flex items-center gap-3 text-sm font-mono text-muted-foreground mb-6">
             <span className="w-8 h-px bg-foreground/30" />
-            Gamification
+            Platform Capabilities
             <span className="w-8 h-px bg-foreground/30" />
           </span>
           <h2 className="text-4xl lg:text-6xl font-display tracking-tight mb-6">
-            Engagement features
+            Every capability connected
             <br />
-            with a focused interface.
+            in one focused workspace.
           </h2>
           <p className="text-xl text-background/65">
-            These layers are designed to keep progress visible while the product stays fast, readable, and practical.
+            From bulk onboarding and sandboxed bug debugging to multi-color analytics and PDF/Excel reports.
           </p>
         </div>
 
         <div className="mb-10 grid gap-4 md:grid-cols-3">
           {[
-            "Readable rewards, progress, and leaderboard signals.",
-            "Consistent card language across manager and learner surfaces.",
-            "Performance-first restraint so the interface stays crisp.",
+            "Candidate IDE with real-time sandbox tests & AI pair prompts.",
+            "Reviewer drilldown with prompt history, diffs & score overrides.",
+            "Admin controls for bulk imports, challenges, quizzes & rubric weights.",
           ].map((item) => (
             <div key={item} className="rounded-[1.5rem] border border-white/10 bg-white/5 p-4 text-sm leading-relaxed text-white/70">
               {item}

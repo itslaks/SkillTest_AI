@@ -7,26 +7,26 @@ import type { CSSProperties } from "react";
 
 const proofTrail = [
   {
-    label: "Assess",
-    detail: "Adaptive quiz signal",
+    label: "Build",
+    detail: "AI + Monaco Sandbox",
     icon: BadgeCheck,
   },
   {
-    label: "Verify",
-    detail: "Integrity evidence",
+    label: "Debug",
+    detail: "Post-pass regression",
     icon: ShieldCheck,
   },
   {
-    label: "Certify",
-    detail: "Export-ready proof",
+    label: "Export",
+    detail: "PDF & Excel reports",
     icon: FileCheck2,
   },
 ]
 
 const evidencePackets = [
-  { label: "Face integrity", value: "98%", tone: "cyan" },
-  { label: "Score sync", value: "Live", tone: "violet" },
-  { label: "Certificate proof", value: "Queued", tone: "amber" },
+  { label: "Face, gaze & phone vision", value: "Monitored", tone: "cyan" },
+  { label: "Configurable 100-pt rubric", value: "Min 70% pass", tone: "violet" },
+  { label: "Candidate & cohort reports", value: "PDF + XLSX", tone: "amber" },
 ]
 
 export function HeroSection() {
@@ -79,10 +79,10 @@ export function HeroSection() {
           <div className="space-y-7 hero-rise" style={{ animationDelay: "240ms" }}>
             <div>
               <h1 className="max-w-[840px] text-[clamp(3rem,7vw,6.15rem)] font-display leading-[0.94] tracking-tight text-slate-950">
-                <span className="block">Execute, Assess,</span>
-                <span className="block text-[#15803D]">and Prove Learning Outcomes.</span>
+                <span className="block">Execute, Debug,</span>
+                <span className="block text-[#15803D]">and Evaluate Real AI Skill.</span>
               </h1>
-              <p className="mt-4 max-w-xl text-xl font-medium text-slate-600">SkillTest_AI combines assessments, AI proctoring, attendance, certifications, analytics, and compliance evidence into a single training operations platform.</p>
+              <p className="mt-4 max-w-xl text-xl font-medium text-slate-600">SkillTest_AI combines sandboxed Python/JavaScript coding challenges, MCQ quizzes, AI vision proctoring, configurable rubrics, and PDF/Excel analytics in one platform.</p>
             </div>
 
             <div className="xl:hidden">
@@ -90,19 +90,19 @@ export function HeroSection() {
             </div>
 
             <p className="text-xl lg:text-2xl text-slate-700 leading-relaxed max-w-xl">
-              Run training operations from mission control: assign assessments, verify integrity, track learner progress, and export evidence-ready reports from one enterprise workspace.
+              Bulk onboard candidates via Excel/CSV/TXT/PDF, assign multi-question tests, gate mid-test bug injection on 100% passing tests, and export multi-chart reports.
             </p>
 
             <div className="helper-strip signal-sheen rounded-2xl p-4 text-sm leading-relaxed shadow-sm">
-              <p className="font-semibold text-slate-950">How SkillTest_AI works</p>
-              <p className="mt-1 text-slate-700">Create batch - assign candidates - mark attendance - AI generates quizzes - upload scores - AI analyses results - export reports.</p>
+              <p className="font-semibold text-slate-950">End-to-End Assessment Flow</p>
+              <p className="mt-1 text-slate-700">Bulk onboard candidates &rarr; Assign coding &amp; MCQ tests &rarr; Prompt AI in sandbox &rarr; Unlock regression after all tests pass &rarr; Score &amp; export PDF/Excel.</p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
               {[
-                { label: "AI Engine", value: "Built-in" },
-                { label: "Operations", value: "End-to-End" },
-                { label: "Insights", value: "Real-time" },
+                { label: "Coding + Quizzes", value: "Python & JS + MCQ" },
+                { label: "Rubric Criteria", value: "Admin Editable" },
+                { label: "Reports", value: "Charts + PDF / XLSX" },
               ].map((item) => (
                 <div key={item.label} className="rounded-2xl glass-panel signal-card cursor-parallax p-4">
                   <p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500">{item.label}</p>
@@ -196,10 +196,10 @@ export function HeroSection() {
           {[...Array(2)].map((_, i) => (
             <div key={i} className="flex gap-16">
               {[
-                { value: "Batches", label: "lifecycle orchestration", company: "PLANNED TO COMPLETED" },
-                { value: "Live", label: "attendance and reminders", company: "REAL-TIME OPS" },
-                { value: "AI", label: "behavioral assessment layer", company: "READINESS + DNA" },
-                { value: "360", label: "feedback and trainer insights", company: "CLOSED LOOP" },
+                { value: "Sandbox", label: "Python & JavaScript runner", company: "DOCKER / LOCAL / JUDGE0" },
+                { value: "Vision", label: "Face, gaze & phone checks", company: "MOBILENET_V2 PROCTORING" },
+                { value: "Rubric", label: "Editable 100-pt criteria", company: "MIN 70% PASS THRESHOLD" },
+                { value: "Exports", label: "Multi-color charts & tables", company: "PDF & EXCEL WORKBOOKS" },
               ].map((stat) => (
                 <div key={`${stat.company}-${i}`} className="flex items-baseline gap-4">
                   <span className="text-4xl lg:text-5xl font-display">{stat.value}</span>
